@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Algorithm Training Tool - 离线算法训练助手</title>
+<style>
+:root {
+  /* === ATT PrimeDark 2.0 === */
+  --bg: #0f1117; --bg2: #151823; --bg3: #1c2030;
+  --bg-glass: rgba(28, 32, 48, .55);
+  --fg: #e2e8f5; --fg2: #aab2c8; --fg3: #666e85;
+  --accent: #6d8cff; --accent2: #8fb1ff; --green: #57d9a3; --red: #ff6b81;
+  --yellow: #ffd479; --orange: #ffab70; --teal: #5bd6c9; --purple: #c39bff;
+  --border: #262b3d; --border2: #333a55;
+  --radius: 10px; --radius2: 14px;
+  --shadow: 0 8px 28px rgba(0,0,0,.42);
+  --ring: 0 0 0 1px rgba(109,140,255,.22);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgba(109,140,255,.10), transparent 60%),
+    radial-gradient(900px 420px at -10% 110%, rgba(90,214,201,.06), transparent 60%),
+    var(--bg);
+  color: var(--fg);
+  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-size: 14px; overflow: hidden; height: 100vh;
+}
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--fg3); background-clip: padding-box; }
+
+/* Layout */
+.app { display: flex; height: 100vh; }
+.sidebar { width: 290px; background: linear-gradient(180deg, var(--bg2), #121522); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+.sidebar-header { padding: 16px 16px 12px; border-bottom: 1px solid var(--border); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .logo {
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--accent), var(--purple));
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 800; font-size: 15px; letter-spacing: -.5px;
+  box-shadow: 0 4px 14px rgba(109,140,255,.4);
+}
+.brand h1 { font-size: 15.5px; font-weight: 700; letter-spacing: .2px; }
+.brand h1 span { color: var(--accent2); }
+.sidebar-header .sub { font-size: 11px; color: var(--fg3); margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+.sub b { color: var(--fg2); }
+/* 搜索 + 进度环 */
+.sidebar-tools { padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--border); }
+.search-box { display: flex; align-items: center; gap: 8px; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; transition: all .15s; }
+.search-box:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
+.search-box svg { flex-shrink: 0; opacity: .55; }
+.search-box input { flex: 1; background: transparent; border: none; outline: none; color: var(--fg); font-size: 13px; }
+.search-box input::placeholder { color: var(--fg3); }
+.progress-ring { display: flex; align-items: center; gap: 10px; }
+.ring { position: relative; width: 46px; height: 46px; flex-shrink: 0; }
+.ring svg { transform: rotate(-90deg); }
+.ring .rv { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--accent2); }
+.progress-ring .pt { flex: 1; }
+.progress-ring .pt .l1 { font-size: 12px; color: var(--fg2); }
+.progress-ring .pt .l1 b { color: var(--green); font-size: 13px; }
+.progress-ring .pt .l2 { font-size: 11px; color: var(--fg3); margin-top: 2px; }
+.sidebar-filters { padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-btn { padding: 3px 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--fg2); cursor: pointer; font-size: 12px; transition: all .15s; }
+.filter-btn:hover { border-color: var(--accent); color: var(--accent2); }
+.filter-btn.active { background: linear-gradient(135deg, var(--accent), #7c9bff); color: #fff; border-color: transparent; box-shadow: 0 3px 10px rgba(109,140,255,.35); }
+.problem-list { flex: 1; overflow-y: auto; padding: 4px 8px; }
+.problem-item { padding: 8px 12px; border-radius: var(--radius); cursor: pointer; display: flex; align-items: center; gap: 10px; transition: all .13s; margin-bottom: 3px; border: 1px solid transparent; }
+.problem-item:hover { background: var(--bg3); border-color: var(--border); }
+.problem-item.active { background: linear-gradient(90deg, rgba(109,140,255,.16), rgba(109,140,255,.04)); border-color: rgba(109,140,255,.4); }
+.problem-item.active .ptitle { color: var(--accent2); font-weight: 600; }
+.problem-item .pid { font-size: 11px; color: var(--fg3); min-width: 30px; font-variant-numeric: tabular-nums; }
+.problem-item .ptitle { font-size: 13px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.problem-item .src-badge { font-size: 10px; padding: 1px 8px; border-radius: 999px; background: rgba(195,155,255,.14); color: var(--purple); flex-shrink: 0; }
+.problem-item .pstatus { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 8px transparent; }
+.pstatus.solved { background: var(--green); box-shadow: 0 0 8px rgba(87,217,163,.55); }
+.pstatus.attempted { background: var(--yellow); box-shadow: 0 0 8px rgba(255,212,121,.45); }
+
+/* Main */
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.main-header { padding: 10px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; background: var(--bg-glass); backdrop-filter: blur(8px); z-index: 10; }
+.main-header .title { font-size: 15px; font-weight: 700; flex: 1; letter-spacing: .2px; }
+.main-header .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.badge { padding: 2.5px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .3px; }
+.badge.easy { background: rgba(87,217,163,.14); color: var(--green); border: 1px solid rgba(87,217,163,.25); }
+.badge.medium { background: rgba(255,212,121,.13); color: var(--yellow); border: 1px solid rgba(255,212,121,.25); }
+.badge.hard { background: rgba(255,107,129,.13); color: var(--red); border: 1px solid rgba(255,107,129,.27); }
+.badge.tag { background: rgba(109,140,255,.12); color: var(--accent2); border: 1px solid rgba(109,140,255,.22); }
+.badge.src { background: rgba(195,155,255,.13); color: var(--purple); border: 1px solid rgba(195,155,255,.25); }
+.status-pill { display: inline-flex; align-items: center; gap: 7px; padding: 3.5px 12px 3.5px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); background: var(--bg3); }
+.status-pill .sdot { width: 8px; height: 8px; border-radius: 50%; }
+.status-pill.online { border-color: rgba(87,217,163,.4); color: var(--green); }
+.status-pill.online .sdot { background: var(--green); box-shadow: 0 0 8px rgba(87,217,163,.7); }
+.status-pill.offline { border-color: rgba(255,107,129,.4); color: var(--red); }
+.status-pill.offline .sdot { background: var(--red); box-shadow: 0 0 8px rgba(255,107,129,.6); }
+
+/* Tabs */
+.tabs { display: flex; gap: 14px; padding: 0 18px; border-bottom: 1px solid var(--border); background: var(--bg2); }
+.tab { padding: 9px 4px 8px; cursor: pointer; color: var(--fg3); border-bottom: 2px solid transparent; font-size: 13.5px; font-weight: 500; transition: all .15s; position: relative; top: 1px; }
+.tab:hover { color: var(--fg2); }
+.tab.active { color: var(--accent2); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* Content */
+.content { flex: 1; overflow: hidden; display: flex; }
+.tab-content { flex: 1; overflow: hidden; display: none; }
+.tab-content.active { display: flex; }
+
+/* Problem tab */
+.problem-tab { flex: 1; display: flex; overflow: hidden; }
+.problem-desc { flex: 0 0 35%; min-width: 240px; overflow-y: auto; padding: 16px; border-right: 1px solid var(--border); }
+.problem-desc h2 { font-size: 18px; margin-bottom: 12px; }
+.problem-desc .section { margin-bottom: 16px; }
+.problem-desc .section h3 { font-size: 13px; color: var(--accent); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+.problem-desc .section p, .problem-desc .section pre { font-size: 13px; line-height: 1.6; color: var(--fg2); }
+.problem-desc .section pre { background: var(--bg2); padding: 8px 12px; border-radius: 6px; overflow-x: auto; font-family: 'Consolas', monospace; }
+
+/* Splitter */
+.splitter { flex: 0 0 8px; cursor: col-resize; background: var(--border); transition: background .15s; z-index: 5; }
+.splitter:hover { background: var(--accent); }
+.splitter.dragging { background: var(--accent); }
+/* Buttons 统一体系 */
+.btn { padding: 6px 16px; border: none; border-radius: 9px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all .16s; font-family: inherit; letter-spacing: .2px; }
+.btn:active { transform: scale(.97); }
+.btn-primary { background: linear-gradient(135deg, var(--accent), #7c9bff); color: #fff; box-shadow: 0 3px 12px rgba(109,140,255,.35); }
+.btn-primary:hover { box-shadow: 0 5px 18px rgba(109,140,255,.5); filter: brightness(1.05); }
+.btn-primary:disabled { opacity: .35; box-shadow: none; cursor: not-allowed; }
+.btn-green { background: linear-gradient(135deg, #3ec894, var(--green)); color: #07281c; box-shadow: 0 3px 12px rgba(87,217,163,.3); }
+.btn-green:hover { filter: brightness(1.06); box-shadow: 0 5px 16px rgba(87,217,163,.42); }
+.btn-green:disabled { opacity: .35; box-shadow: none; cursor: not-allowed; }
+.btn-red { background: linear-gradient(135deg, #ff5370, var(--red)); color: #fff; box-shadow: 0 3px 12px rgba(255,107,129,.3); }
+.btn-red:hover { filter: brightness(1.06); }
+.btn-ghost { background: transparent; color: var(--fg2); border: 1px solid var(--border2); }
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent2); background: rgba(109,140,255,.08); }
+.btn-sm { padding: 3px 12px; font-size: 12px; border-radius: 7px; }
+.inputbox { background: var(--bg3); color: var(--fg); border: 1px solid var(--border); border-radius: 9px; padding: 6px 12px; font-size: 13px; outline: none; transition: all .15s; font-family: inherit; }
+.inputbox:focus { border-color: var(--accent); box-shadow: var(--ring); }.code-area { flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden; min-width: 320px; }
+.code-toolbar { padding: 7px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; background: var(--bg2); }
+.code-toolbar select { background: var(--bg3); color: var(--fg); border: 1px solid var(--border); border-radius: 7px; padding: 4px 10px; font-size: 12.5px; outline: none; cursor: pointer; transition: all .15s; font-family: inherit; }
+.code-toolbar select:hover { border-color: var(--accent); }
+.code-toolbar select:focus { border-color: var(--accent); box-shadow: var(--ring); }
+.code-toolbar .spacer { flex: 1; }
+.kbd-hint { font-size: 11px; color: var(--fg3); margin-right: 2px; }
+.kbd-hint kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--border2); border-bottom-width: 2px; border-radius: 5px; background: var(--bg3); font-family: 'Consolas', monospace; font-size: 10px; color: var(--fg2); margin: 0 1px; }
+.editor-wrap { flex: 1; display: flex; overflow: hidden; position: relative; }
+.line-numbers { padding: 8px 6px 8px 8px; text-align: right; background: var(--bg2); color: var(--fg3); font-family: 'Consolas', monospace; font-size: 13px; line-height: 1.5; user-select: none; overflow: hidden; min-width: 40px; }
+.code-input { flex: 1; background: var(--bg); color: var(--fg); border: none; outline: none; padding: 8px 12px; font-family: 'Consolas', monospace; font-size: 13px; line-height: 1.5; resize: none; overflow: auto; tab-size: 4; }
+
+/* Compile error panel */
+.compile-error-panel { background: var(--bg2); border-radius: 8px; margin-bottom: 8px; border: 1px solid var(--red); overflow: hidden; }
+.compile-error-header { padding: 8px 12px; background: rgba(243,139,168,.1); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.compile-error-header .err-icon { color: var(--red); font-size: 16px; }
+.compile-error-header .err-title { font-weight: 600; color: var(--red); }
+.compile-error-header .err-stage { color: var(--fg3); font-size: 12px; margin-left: auto; }
+.compile-error-body { padding: 8px 12px; font-family: 'Consolas', monospace; font-size: 12px; line-height: 1.6; max-height: 400px; overflow-y: auto; }
+.compile-error-body pre { white-space: pre-wrap; word-break: break-all; color: var(--fg2); }
+.compile-error-body .err-line { color: var(--red); font-weight: 600; }
+.compile-error-body .err-file { color: var(--yellow); }
+.compile-error-body .err-note { color: var(--fg3); font-style: italic; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+/* Panel tabs (样例/结果/提交) */
+.panel-tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--bg2); flex-shrink: 0; }
+.panel-tab { flex: 1; text-align: center; padding: 8px 4px 7px; cursor: pointer; font-size: 12.5px; color: var(--fg2); border-bottom: 2px solid transparent; transition: all .15s; }
+.panel-tab:hover { color: var(--fg); }
+.panel-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.panel-body { flex: 1; overflow: hidden; display: flex; }
+.panel-content { display: none; flex: 1; overflow-y: auto; padding: 8px; }
+.panel-content.active { display: block; }
+.panel-mini-header { position: sticky; top: -8px; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 7px 10px; margin: -8px -8px 8px; background: var(--bg2); border-bottom: 1px solid var(--border); font-size: 12px; }
+
+/* 测试样例卡片 (CPH风格) */
+.tc-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; overflow: hidden; }
+.tc-card-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); background: rgba(49,50,68,.45); font-size: 12px; }
+.tc-card-head .num { color: var(--accent); font-weight: 600; }
+.tc-src-badge { font-size: 10px; padding: 1px 7px; border-radius: 8px; background: rgba(137,180,250,.12); color: var(--accent); }
+.tc-src-badge.custom { background: rgba(166,227,161,.15); color: var(--green); }
+.tc-del { margin-left: auto; cursor: pointer; color: var(--fg3); padding: 2px 8px; border-radius: 4px; font-size: 11px; user-select: none; }
+.tc-del:hover { color: var(--red); background: rgba(243,139,168,.15); }
+.tc-card-body { padding: 8px 10px 10px; }
+.tc-field-label { font-size: 11px; color: var(--fg3); margin: 0 0 3px; }
+.tc-field-label.mt { margin-top: 7px; }
+.tc-textarea { width: 100%; min-height: 52px; max-height: 260px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; font-family: 'Consolas', monospace; font-size: 12px; line-height: 1.45; resize: vertical; }
+.tc-textarea:focus { outline: none; border-color: var(--accent); }
+.add-tc-btn { width: 100%; padding: 8px; border: 1px dashed var(--border); border-radius: 6px; background: transparent; color: var(--fg2); cursor: pointer; font-size: 12.5px; margin-top: 2px; transition: all .15s; }
+.add-tc-btn:hover { border-color: var(--green); color: var(--green); }
+
+/* 提交记录卡片 */
+.sub-card { background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--fg3); border-radius: 6px; margin-bottom: 8px; overflow: hidden; }
+.sub-card.AC { border-left-color: var(--green); }
+.sub-card.WA, .sub-card.CE { border-left-color: var(--red); }
+.sub-card.TLE { border-left-color: var(--yellow); }
+.sub-card.RE { border-left-color: var(--orange); }
+.sub-head2 { padding: 7px 10px; display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; flex-wrap: wrap; }
+.sub-head2 .idx { color: var(--fg3); min-width: 34px; }
+.sub-head2 .when { color: var(--fg3); font-size: 11px; }
+.verdict { font-weight: 700; font-size: 11.5px; padding: 1px 8px; border-radius: 4px; }
+.verdict.AC { background: rgba(166,227,161,.18); color: var(--green); }
+.verdict.WA { background: rgba(243,139,168,.18); color: var(--red); }
+.verdict.CE { background: rgba(243,139,168,.25); color: var(--red); }
+.verdict.TLE { background: rgba(249,226,175,.18); color: var(--yellow); }
+.verdict.RE { background: rgba(250,179,135,.18); color: var(--orange); }
+.sub-head2 .score { margin-left: auto; color: var(--fg2); font-size: 11.5px; }
+.sub-detail { padding: 8px 12px; border-top: 1px solid var(--border); display: none; }
+.sub-detail.open { display: block; }
+.sub-stat-line { font-size: 11px; color: var(--fg3); margin-bottom: 4px; }
+.code-view { background: var(--bg); border-radius: 5px; padding: 8px; font-family: 'Consolas', monospace; font-size: 11.5px; max-height: 220px; overflow: auto; white-space: pre; margin-top: 5px; color: var(--fg2); border: 1px solid var(--border); }
+
+/* Results */
+.results-panel { flex: 0 0 34%; min-width: 260px; border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+.results-header { padding: 8px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; background: var(--bg2); }
+.results-header .pass-rate { font-size: 13px; font-weight: 600; }
+.results-header .pass-rate.all-pass { color: var(--green); }
+.results-header .pass-rate.none-pass { color: var(--red); }
+.results-body { flex: 1; overflow-y: auto; padding: 8px; }
+.test-case { background: var(--bg2); border-radius: 6px; margin-bottom: 6px; overflow: hidden; border: 1px solid var(--border); }
+.test-case.pass { border-left: 3px solid var(--green); }
+.test-case.fail { border-left: 3px solid var(--red); }
+.test-case-head { padding: 6px 10px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; }
+.test-case-head .tc-id { color: var(--fg3); min-width: 50px; }
+.test-case-head .tc-status { font-weight: 600; }
+.test-case-head .tc-status.pass { color: var(--green); }
+.test-case-head .tc-status.fail { color: var(--red); }
+.test-case-head .tc-time { color: var(--fg3); margin-left: auto; }
+.test-case-body { padding: 8px 10px; display: none; font-size: 12px; }
+.test-case-body.open { display: block; }
+.test-case-body .label { color: var(--fg3); margin-bottom: 2px; margin-top: 6px; }
+.test-case-body pre { background: var(--bg); padding: 6px 8px; border-radius: 4px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+
+/* Stats tab */
+.stats-tab { flex: 1; overflow-y: auto; padding: 24px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card { background: var(--bg2); border-radius: var(--radius); padding: 16px; border: 1px solid var(--border); }
+.stat-card .stat-value { font-size: 28px; font-weight: 700; color: var(--accent); }
+.stat-card .stat-label { font-size: 12px; color: var(--fg3); margin-top: 4px; }
+.stat-card.green .stat-value { color: var(--green); }
+.stat-card.yellow .stat-value { color: var(--yellow); }
+.stat-card.red .stat-value { color: var(--red); }
+.stats-section { background: var(--bg2); border-radius: var(--radius); padding: 16px; border: 1px solid var(--border); margin-bottom: 16px; }
+.stats-section h3 { font-size: 14px; color: var(--accent); margin-bottom: 12px; }
+.diff-bar { display: flex; height: 24px; border-radius: 6px; overflow: hidden; margin-bottom: 8px; }
+.diff-bar .seg { display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--bg); }
+.diff-bar .seg.easy { background: var(--green); }
+.diff-bar .seg.medium { background: var(--yellow); }
+.diff-bar .seg.hard { background: var(--red); }
+.tag-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-item { padding: 4px 12px; border-radius: 14px; font-size: 12px; background: var(--bg3); color: var(--fg2); }
+.tag-item .count { color: var(--accent); font-weight: 600; margin-left: 4px; }
+
+/* Settings tab */
+.settings-tab { flex: 1; overflow-y: auto; padding: 24px; max-width: 600px; }
+.settings-section { background: var(--bg2); border-radius: var(--radius); padding: 16px; border: 1px solid var(--border); margin-bottom: 16px; }
+.settings-section h3 { font-size: 14px; color: var(--accent); margin-bottom: 12px; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.settings-row:last-child { border-bottom: none; }
+.settings-row label { font-size: 13px; color: var(--fg2); }
+.settings-row input, .settings-row select { background: var(--bg3); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: 13px; }
+.import-area { border: 2px dashed var(--border); border-radius: 8px; padding: 24px; text-align: center; cursor: pointer; transition: border-color .2s; }
+.import-area:hover { border-color: var(--accent); }
+.import-area p { color: var(--fg3); font-size: 13px; margin-top: 8px; }
+
+/* Crawl Tab */
+.crawl-tab { flex: 1; overflow-y: auto; padding: 24px; max-width: 700px; }
+.crawl-section { background: var(--bg2); border-radius: var(--radius); padding: 16px; border: 1px solid var(--border); margin-bottom: 16px; }
+.crawl-section h3 { font-size: 14px; color: var(--accent); margin-bottom: 12px; }
+.crawl-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.crawl-row input { flex: 1; background: var(--bg3); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+.crawl-row input:focus { outline: none; border-color: var(--accent); }
+.crawl-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.crawl-progress { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--bg3); border-radius: 6px; margin-top: 8px; }
+.crawl-progress .loader { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.crawl-problem-card { background: var(--bg3); border-radius: 6px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--border); }
+.crawl-problem-card .cp-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.crawl-problem-card .cp-meta { font-size: 12px; color: var(--fg3); }
+.crawl-problem-card .cp-desc { font-size: 12px; color: var(--fg2); margin-top: 6px; max-height: 120px; overflow-y: auto; line-height: 1.5; }
+
+/* Modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 100; }
+.modal-overlay.show { display: flex; }
+.modal { background: var(--bg2); border-radius: 12px; padding: 24px; max-width: 500px; width: 90%; border: 1px solid var(--border); }
+.modal h2 { font-size: 18px; margin-bottom: 16px; color: var(--accent); }
+.modal .btn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+
+/* Welcome */
+.welcome { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; color: var(--fg3); }
+.welcome h2 { font-size: 20px; color: var(--fg2); margin-bottom: 8px; }
+.welcome p { font-size: 14px; }
+
+/* Toast */
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bg3); color: var(--fg); padding: 10px 20px; border-radius: 8px; border: 1px solid var(--border); z-index: 200; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.toast.show { opacity: 1; }
+.toast.success { border-color: var(--green); }
+.toast.error { border-color: var(--red); }
+/* 随机一题 & 闪烁高亮 */
+#btnRandom { margin-left: auto; border-style: dashed; border-color: var(--border); color: var(--fg2); }
+#btnRandom:hover { border-color: var(--green); color: var(--green); }
+@keyframes itemFlash { 0% { background: rgba(109,140,255,.38); border-color: rgba(109,140,255,.6); } 100% { background: transparent; } }
+.problem-item.flash { animation: itemFlash 1.1s ease-out 2; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="logo">AT</div>
+        <h1>Algorithm <span>Training</span></h1>
+      </div>
+      <div class="sub">离线算法训练助手 · <b id="problemCount">0</b> 题</div>
+    </div>
+    <div class="sidebar-tools">
+      <div class="search-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16" y2="16"/></svg>
+        <input type="text" id="searchInput" placeholder="搜索题目 / 标签…" style="width:100%">
+      </div>
+      <div class="progress-ring">
+        <div class="ring">
+          <svg width="46" height="46">
+            <circle cx="23" cy="23" r="19" stroke="var(--bg3)" stroke-width="4" fill="none"/>
+            <circle id="ringFg" cx="23" cy="23" r="19" stroke="var(--accent)" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="119.4" style="transition: stroke-dashoffset .5s"/>
+          </svg>
+          <span class="rv" id="ringVal">0%</span>
+        </div>
+        <div class="pt">
+          <div class="l1">已通过 <b id="ptSolved">0</b> 题</div>
+          <div class="l2" id="ptAttempted">已尝试 0 题</div>
+        </div>
+      </div>
+    </div>
+      <div class="sidebar-filters" id="filters">
+        <button class="filter-btn active" data-diff="all">全部</button>
+        <button class="filter-btn" data-diff="easy">简单</button>
+        <button class="filter-btn" data-diff="medium">中等</button>
+        <button class="filter-btn" data-diff="hard">困难</button>
+        <button class="filter-btn" id="btnRandom" title="从「没写过」（未AC且未尝试）的题里随机抽一题，本地抽取，无需评测服务">🎲 随机一题</button>
+      </div>
+    <div class="problem-list" id="problemList"></div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="main-header">
+      <span class="status-pill offline" id="statusDot"><span class="sdot"></span><span id="statusText">未连接</span></span>
+      <span class="title" id="mainTitle">选择题目开始训练</span>
+      <span id="wsHint" style="display:none;font-size:12px;color:var(--yellow);margin-left:8px">⬅ 先运行 start.bat 启动评测服务</span>
+      <div class="badges" id="mainBadges"></div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" data-tab="problem">题目</div>
+      <div class="tab" data-tab="crawl">爬取</div>
+      <div class="tab" data-tab="stats">统计</div>
+      <div class="tab" data-tab="settings">设置</div>
+    </div>
+    <div class="content">
+      <!-- Problem Tab -->
+      <div class="tab-content active" id="tab-problem">
+        <div class="welcome brand-welcome" id="welcome">
+          <div style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:22px;box-shadow:0 8px 28px rgba(109,140,255,.45);margin-bottom:16px">AT</div>
+          <h2 style="font-size:21px;color:var(--fg)">欢迎使用 Algorithm <span style="color:var(--accent2)">Training</span></h2>
+          <p style="margin-top:6px">从左侧选择题目，或去「爬取」页拉取洛谷 / Codeforces 题目</p>
+          <p style="margin-top:16px;font-size:12px">提交 / 评测 / AI 需本地服务：双击 <b style="color:var(--yellow)">start.bat</b></p>
+        </div>
+        <div class="problem-tab" id="problemTab" style="display:none">
+          <div class="problem-desc" id="problemDesc"></div>
+          <div class="splitter" id="splitter1"></div>
+          <div class="code-area">
+            <div class="code-toolbar">
+              <select id="langSelect">
+                <option value="cpp">C++ (g++)</option>
+                <option value="c">C (gcc)</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+              </select>
+              <span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 提交 · <kbd>Ctrl</kbd>+<kbd>B</kbd> 运行</span>
+              <div class="spacer"></div>
+              <button class="btn btn-ghost btn-sm" id="btnCompile">编译</button>
+              <button class="btn btn-green btn-sm" id="btnRun">▶ 运行</button>
+              <button class="btn btn-primary btn-sm" id="btnJudge">⚡ 提交</button>
+            </div>
+            <div class="editor-wrap">
+              <div class="line-numbers" id="lineNumbers">1</div>
+              <textarea class="code-input" id="codeInput" spellcheck="false" placeholder="在此输入代码..."></textarea>
+            </div>
+          </div>
+          <div class="splitter" id="splitter2"></div>
+          <div class="results-panel">
+            <div class="panel-tabs">
+              <div class="panel-tab active" data-ptab="samples">样例</div>
+              <div class="panel-tab" data-ptab="results">结果</div>
+              <div class="panel-tab" data-ptab="submissions">提交</div>
+            </div>
+            <div class="panel-body">
+              <div class="panel-content active" id="ptab-samples">
+                <div class="panel-mini-header">
+                  <span id="sampleCount">共 0 组用例</span>
+                  <span style="margin-left:auto"></span>
+                  <button class="btn btn-ghost btn-sm" id="btnAITests" title="调用 LLM 生成用例：前 2 组作为可见样例，其余纳入隐藏测试集">✨ AI 造数据</button>
+                  <button class="btn btn-green btn-sm" id="btnAddTC">+ 新增</button>
+                </div>
+                <p id="sampleAIStatus" role="status" hidden style="padding:6px 4px;font-size:12px"></p>
+                <div id="samplesBody"></div>
+                <p style="color:var(--fg3);font-size:11px;padding:6px 4px;line-height:1.6">
+                  样例仅供「运行」调试，可自由编辑；<b style="color:var(--yellow)">提交判定使用隐藏测试集</b>（不可见、不可改），与样例结果无关。
+                </p>
+              </div>
+              <div class="panel-content" id="ptab-results">
+                <div class="panel-mini-header">
+                  <span class="pass-rate" id="passRate">- / -</span>
+                  <span style="margin-left:auto"></span>
+                  <button class="btn btn-ghost" style="font-size:11px;padding:3px 10px" id="btnClearResults">清空</button>
+                </div>
+                <div id="resultsBody">
+                  <p style="color:var(--fg3);text-align:center;padding:20px">提交后此处显示各用例结果</p>
+                </div>
+              </div>
+              <div class="panel-content" id="ptab-submissions">
+                <div class="panel-mini-header">
+                  <span id="subStats">暂无提交</span>
+                </div>
+                <div id="subsBody">
+                  <p style="color:var(--fg3);text-align:center;padding:20px">点击「提交」后此处显示评测记录<br>（AC / WA / TLE / CE / RE）</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Crawl Tab -->
+      <div class="tab-content" id="tab-crawl">
+        <div class="crawl-tab" id="crawlContent">
+          <div class="crawl-section">
+            <h3>Codeforces 爬取</h3>
+            <div class="crawl-row">
+              <input type="text" id="cfUrl" placeholder="题目 URL (如 https://codeforces.com/contest/1700/problem/A)" style="flex:1">
+              <button class="btn btn-primary" id="btnCrawlCF">爬取单题</button>
+            </div>
+            <div class="crawl-row">
+              <input type="text" id="cfContest" placeholder="比赛 ID (如 1700)" style="flex:1">
+              <button class="btn btn-ghost" id="btnCrawlCFContest">爬取整场比赛</button>
+            </div>
+          </div>
+          <div class="crawl-section">
+            <h3>洛谷 爬取</h3>
+            <div class="crawl-row">
+              <input type="text" id="lgPid" placeholder="题号 (如 P1000 或 1000)" style="flex:1">
+              <button class="btn btn-primary" id="btnCrawlLG">爬取单题</button>
+            </div>
+            <div class="crawl-row">
+              <input type="text" id="lgPsId" placeholder="题单 ID (如 100)" style="flex:1">
+              <button class="btn btn-ghost" id="btnCrawlLGPs">爬取题单</button>
+            </div>
+          </div>
+          <div class="crawl-section" id="crawlResultSection" style="display:none">
+            <h3>爬取结果 <span id="crawlResultTitle"></span></h3>
+            <div id="crawlResultBody"></div>
+            <div class="crawl-actions" id="crawlActions"></div>
+          </div>
+          <div class="crawl-section" id="agentSection" style="display:none">
+            <h3>Agent 造数据</h3>
+            <div id="agentStatus"></div>
+            <div class="crawl-actions" id="agentActions"></div>
+          </div>
+          <div class="crawl-progress" id="crawlProgress" style="display:none">
+            <div class="loader"></div>
+            <span id="crawlProgressText"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats Tab -->
+      <div class="tab-content" id="tab-stats">
+        <div class="stats-tab" id="statsContent"></div>
+      </div>
+
+      <!-- Settings Tab -->
+      <div class="tab-content" id="tab-settings">
+        <div class="settings-tab">
+          <div class="settings-section">
+            <h3>评测服务</h3>
+            <div class="settings-row">
+              <label>服务地址</label>
+              <input type="text" id="wsUrl" value="ws://localhost:9876" style="width:200px">
+            </div>
+            <div class="settings-row">
+              <label>连接状态</label>
+              <span id="wsStatus" style="color:var(--red)">未连接</span>
+            </div>
+            <div class="settings-row">
+              <label>手动连接</label>
+              <button class="btn btn-ghost" id="btnConnect">连接</button>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>LLM 接口（AI 造数据 / 外部模型）</h3>
+            <div class="settings-row">
+              <label>服务商预设</label>
+              <select class="inputbox" id="llmProvider" style="width:250px">
+                <option value="openai">OpenAI 官方</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="moonshot">Moonshot (Kimi)</option>
+                <option value="zhipu">智谱 GLM</option>
+                <option value="dashscope">阿里通义（DashScope）</option>
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="custom">自定义（OpenAI 兼容）</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label>API Key</label>
+              <input type="password" class="inputbox" id="llmApiKey" placeholder="sk-..." style="width:250px">
+            </div>
+            <div class="settings-row">
+              <label>Base URL</label>
+              <input type="text" class="inputbox" id="llmBaseUrl" placeholder="https://api.openai.com/v1" style="width:250px">
+            </div>
+            <div class="settings-row">
+              <label>Model</label>
+              <div style="display:flex;gap:8px;width:310px">
+                <input type="text" class="inputbox" id="llmModel" placeholder="gpt-4o-mini" style="flex:1" list="llmModelList">
+                <datalist id="llmModelList"></datalist>
+                <button class="btn btn-ghost btn-sm" id="btnListModels" title="从接口拉取模型列表">拉取</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label>温度</label>
+              <input type="number" class="inputbox" id="llmTemp" min="0" max="2" step="0.1" value="0.7" style="width:90px">
+            </div>
+            <div class="settings-row">
+              <label></label>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-ghost" id="btnTestLLM">测试连接</button>
+                <button class="btn btn-primary" id="btnSaveLLM">保存并同步</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label>状态</label>
+              <span id="llmStatus" style="color:var(--red)">未配置</span>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>题库管理</h3>
+            <div class="import-area" id="importArea">
+              <p><b>点击或拖拽 JSON 文件导入题目</b></p>
+              <p>格式：题目数组，每题含 id/title/difficulty/tests 等字段</p>
+              <input type="file" id="importFile" accept=".json" style="display:none">
+            </div>
+            <div class="settings-row" style="margin-top:12px">
+              <label>导出进度数据</label>
+              <button class="btn btn-ghost" id="btnExport">导出</button>
+            </div>
+            <div class="settings-row">
+              <label>重置所有进度</label>
+              <button class="btn btn-red" id="btnReset">重置</button>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>关于</h3>
+            <p style="color:var(--fg2);font-size:13px;line-height:1.6">
+              <b style="color:var(--accent)">Algorithm Training Tool</b> 是一个离线算法训练助手。<br>
+              支持 C++、C、Python、Java 四种语言的编译运行和自动评测。<br>
+              内置 130+ 道精选算法题，支持用户导入自定义题目。<br>
+              所有数据存储在本地浏览器，不上传任何信息。
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== State =====
+const state = {
+  problems: [],
+  builtinTests: new Map(),
+  importedProblems: [],
+  currentProblem: null,
+  currentLang: 'cpp',
+  results: [],
+  pendingEvaluations: new Map(),
+  visibleEvaluationId: null,
+  pendingAI: new Map(),
+  sampleAIStatus: new Map(),
+  llmRequests: {},
+  llmStatusRequestId: null,
+  crawlRequestId: null,
+  ws: null,
+  wsConnected: false,
+  filter: 'all',
+  progress: {}, // {problemId: {solved: bool, attempted: bool, code: {}, time: timestamp}}
+};
+
+const TEMPLATES = {
+  cpp: `#include <iostream>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    // 在此编写代码\n    \n    return 0;\n}`,
+  c: `#include <stdio.h>\n\nint main() {\n    // 在此编写代码\n    return 0;\n}`,
+  python: `import sys\ninput = sys.stdin.readline\n\ndef main():\n    # 在此编写代码\n    pass\n\nif __name__ == '__main__':\n    main()`,
+  java: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // 在此编写代码\n    }\n}`
+};
+
+let codeSaveTimer = null;
+
+const llmPresets = {
+  openai:     { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  deepseek:   { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' },
+  moonshot:   { baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k' },
+  zhipu:      { baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
+  dashscope:  { baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
+  anthropic:  { baseUrl: 'https://api.anthropic.com', model: 'claude-haiku-4-5' },
+  openrouter: { baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini' },
+  custom:     { baseUrl: '', model: '' },
+};
+
+const llmFields = {
+  provider: { input: 'llmProvider', storage: 'att-llm-provider' },
+  apiKey: { input: 'llmApiKey', storage: 'att-llm-key' },
+  baseUrl: { input: 'llmBaseUrl', storage: 'att-llm-url' },
+  model: { input: 'llmModel', storage: 'att-llm-model' },
+  temperature: { input: 'llmTemp', storage: 'att-llm-temp' },
+};
+
+// 识别旧版内置用例的缓存，保留用户后来生成的判题用例。
+const previousBuiltinTestHashes = {
+  40: '5eb812fd57693081674dda36c3337e8e4da807a9d8f15650395c2aff511ce0c9',
+  41: '24fcf752bc0d671d7f3b5011c8aa7cf48286bbeda818be36c3d7de890eab4b69',
+  48: '3187c85c86c615b665b2423276a1e12d24594c07307096e6cc24fd4878b9cca0',
+  58: '06594a5fdb368311b12760dce7a6b7869a2fb02b70cb52513fe5cdc18ed39fdc',
+  96: '5f41972aaea74df05f6fe0e12fada35d183c5adde000636369830ca35f88e7cc',
+  109: '9cab770e5ec374484d96918522496fb2f57dff345ab16d88ead30e685ab19a7d',
+  112: '3af0794da2b9d77be4b6b3c1fc697c71516bf64e62e567aa1dd65592428ff53f',
+  130: '82bd5659dff0ac3d059993f4a1ebc3bc9f02669a68126233e31722bdcabe9e72',
+};
+
+// ===== Init =====
+async function init() {
+  // Load problems
+  try {
+    const resp = await fetch('problems.json');
+    if (!resp.ok) throw new Error('无法读取内置题库');
+    const problems = await resp.json();
+    if (!Array.isArray(problems)) throw new Error('内置题库必须是数组');
+    state.problems = problems;
+    state.builtinTests = new Map(problems.map(p => [p.id, (p.tests || []).map(test => ({ ...test }))]));
+  } catch(e) {
+    console.warn('读取内置题库失败', e);
+  }
+  await refreshCachedBuiltinTests();
+  try {
+    mergeImportedProblems(JSON.parse(localStorage.getItem('att-imported-problems') || '[]'), false);
+  } catch (e) {
+    console.warn('读取本地题库失败', e);
+  }
+  applyCustomTests();
+  
+  // Load progress
+  const saved = localStorage.getItem('att-progress');
+  if (saved) state.progress = JSON.parse(saved);
+  
+  // Load settings
+  const wsUrl = localStorage.getItem('att-ws-url') || 'ws://localhost:9876';
+  document.getElementById('wsUrl').value = wsUrl;
+  
+  // Load LLM config
+  setupLLMSettings();
+  
+  refreshProblemList();
+  connectWS();
+  
+  // 搜索
+  document.getElementById('searchInput').addEventListener('input', () => { renderProblemList(); });
+  
+  // Event listeners
+  document.querySelectorAll('.filter-btn[data-diff]').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.filter-btn[data-diff]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.filter = btn.dataset.diff;
+      renderProblemList();
+    };
+  });
+  document.getElementById('btnRandom').onclick = pickRandomProblem;
+  
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      if (tab.dataset.tab === 'stats') renderStats();
+    };
+  });
+  
+  document.getElementById('langSelect').onchange = (e) => {
+    flushCodeSave();
+    state.currentLang = e.target.value;
+    if (state.currentProblem) loadCode();
+  };
+  
+  document.getElementById('btnJudge').onclick = judge;
+  document.getElementById('btnRun').onclick = runCode;
+  document.getElementById('btnCompile').onclick = compileCode;
+  document.getElementById('btnClearResults').onclick = () => {
+    state.visibleEvaluationId = null;
+    state.results = [];
+    renderResults();
+  };
+  
+  // Code editor
+  const codeInput = document.getElementById('codeInput');
+  codeInput.oninput = updateLineNumbers;
+  codeInput.onkeydown = (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const start = codeInput.selectionStart;
+      const end = codeInput.selectionEnd;
+      codeInput.value = codeInput.value.substring(0, start) + '    ' + codeInput.value.substring(end);
+      codeInput.selectionStart = codeInput.selectionEnd = start + 4;
+      updateLineNumbers();
+      queueCodeSave();
+    }
+  };
+  
+  // Settings
+  document.getElementById('btnConnect').onclick = connectWS;
+  
+  // Panel tabs (样例/结果/提交)
+  document.querySelectorAll('.panel-tab').forEach(t => {
+    t.onclick = () => {
+      switchPanel(t.dataset.ptab);
+      if (t.dataset.ptab === 'submissions') renderSubmissions();
+    };
+  });
+  document.getElementById('btnAddTC').onclick = addTC;
+  document.getElementById('btnAITests').onclick = aiGenerateForCurrent;
+  document.getElementById('samplesBody').addEventListener('input', onSampleEdit);
+  document.getElementById('wsUrl').onchange = (e) => {
+    localStorage.setItem('att-ws-url', e.target.value);
+    connectWS();
+  };
+  
+  // Import
+  const importArea = document.getElementById('importArea');
+  const importFile = document.getElementById('importFile');
+  importArea.onclick = () => importFile.click();
+  importFile.onchange = handleImport;
+  importArea.ondragover = (e) => { e.preventDefault(); importArea.style.borderColor = 'var(--accent)'; };
+  importArea.ondragleave = () => { importArea.style.borderColor = ''; };
+  importArea.ondrop = (e) => {
+    e.preventDefault();
+    importArea.style.borderColor = '';
+    if (e.dataTransfer.files[0]) {
+      importFile.files = e.dataTransfer.files;
+      handleImport();
+    }
+  };
+  
+  document.getElementById('btnExport').onclick = exportProgress;
+  document.getElementById('btnReset').onclick = () => {
+    if (confirm('确定要重置所有进度吗？此操作不可撤销。')) {
+      clearTimeout(codeSaveTimer);
+      codeSaveTimer = null;
+      state.progress = {};
+      localStorage.removeItem('att-progress');
+      loadCode();
+      refreshProblemList();
+      renderStats();
+      showToast('进度已重置', 'success');
+    }
+  };
+
+  // Crawl buttons
+  document.getElementById('btnCrawlCF').onclick = () => {
+    const url = document.getElementById('cfUrl').value.trim();
+    if (!url) { showToast('请输入 Codeforces 题目 URL', 'error'); return; }
+    requestCrawl({ type: 'crawl-cf', url });
+  };
+  document.getElementById('btnCrawlCFContest').onclick = () => {
+    const contestId = document.getElementById('cfContest').value.trim();
+    if (!contestId) { showToast('请输入比赛 ID', 'error'); return; }
+    requestCrawl({ type: 'crawl-cf', contestId });
+  };
+  document.getElementById('btnCrawlLG').onclick = () => {
+    const pid = document.getElementById('lgPid').value.trim();
+    if (!pid) { showToast('请输入洛谷题号', 'error'); return; }
+    requestCrawl({ type: 'crawl-lg', pid });
+  };
+  document.getElementById('btnCrawlLGPs').onclick = () => {
+    const psId = document.getElementById('lgPsId').value.trim();
+    if (!psId) { showToast('请输入题单 ID', 'error'); return; }
+    requestCrawl({ type: 'crawl-lg', psId });
+  };
+}
+
+// ===== Problem List =====
+function refreshProblemList() {
+  document.getElementById('problemCount').textContent = state.problems.length;
+  renderProblemList();
+  updateProgressRing();
+}
+
+function renderProblemList() {
+  const list = document.getElementById('problemList');
+  const kw = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+  let filtered = state.problems;
+  if (state.filter !== 'all') filtered = filtered.filter(p => p.difficulty === state.filter);
+  if (kw) filtered = filtered.filter(p =>
+    p.title.toLowerCase().includes(kw) ||
+    (p.source || '').toLowerCase().includes(kw) ||
+    (p.tags || []).some(t => String(t).toLowerCase().includes(kw))
+  );
+  
+  list.innerHTML = filtered.map(p => {
+    const prog = state.progress[p.id];
+    const status = prog?.solved ? 'solved' : (prog?.attempted ? 'attempted' : '');
+    const src = p.source === 'luogu' ? 'lg' : (p.source === 'codeforces' ? 'CF' : '');
+    return `<div class="problem-item ${state.currentProblem?.id === p.id ? 'active' : ''}" data-id="${p.id}">
+      <span class="pstatus ${status}"></span>
+      <span class="pid">${String(p.id).padStart(3,'0')}</span>
+      ${src ? `<span class="src-badge">${src}</span>` : ''}
+      <span class="ptitle">${escapeHtml(p.title)}</span>
+    </div>`;
+  }).join('') || '<p style="color:var(--fg3);text-align:center;padding:24px 10px;font-size:12.5px">无匹配题目</p>';
+  
+  list.querySelectorAll('.problem-item').forEach(item => {
+    item.onclick = () => {
+      const id = parseInt(item.dataset.id);
+      const problem = state.problems.find(p => p.id === id);
+      if (problem) selectProblem(problem);
+    };
+  });
+}
+
+function updateProgressRing() {
+  const total = state.problems.length || 1;
+  const solved = state.problems.filter(p => state.progress[p.id]?.solved).length;
+  const attempted = state.problems.filter(p => state.progress[p.id]?.attempted).length;
+  const pct = Math.round(solved / total * 100);
+  const C = 2 * Math.PI * 19;
+  document.getElementById('ringFg').style.strokeDashoffset = String(C * (1 - solved / total));
+  document.getElementById('ringVal').textContent = pct + '%';
+  document.getElementById('ptSolved').textContent = solved;
+  document.getElementById('ptAttempted').textContent = `已尝试 ${attempted} 题`;
+  document.getElementById('ringFg').style.stroke = pct >= 60 ? 'var(--green)' : 'var(--accent)';
+}
+
+// ===== 随机抽题（纯本地，无需评测服务）=====
+// 优先抽「没写过」（未AC且未尝试）；若都写过，退而抽「未AC」；全都AC则提示
+function pickRandomProblem() {
+  if (!state.problems.length) { showToast('题库为空，可先在「爬取」页导入题目', 'error'); return; }
+  const isSolved = p => !!(state.progress[p.id] || {}).solved;
+  const isAttempted = p => !!(state.progress[p.id] || {}).attempted;
+  const notWritten = state.problems.filter(p => !isSolved(p) && !isAttempted(p));
+  const unsolved = state.problems.filter(p => !isSolved(p));
+  let pool, label;
+  if (notWritten.length) { pool = notWritten; label = `还剩「没写过」${notWritten.length} 题`; }
+  else if (unsolved.length) { pool = unsolved; label = `「没写过」的已抽完，退抽未AC共 ${unsolved.length} 题`; }
+  else { showToast('🎉 题库所有题目都已通过，没有可抽的题了', 'success'); return; }
+  const p = pool[Math.floor(Math.random() * pool.length)];
+  // 重置搜索与筛选，确保抽中的题在列表中可见并可点击
+  document.getElementById('searchInput').value = '';
+  document.querySelectorAll('.filter-btn[data-diff]').forEach(b => b.classList.toggle('active', b.dataset.diff === 'all'));
+  state.filter = 'all';
+  renderProblemList();
+  selectProblem(p);
+  const el = document.querySelector(`.problem-item[data-id="${p.id}"]`);
+  if (el) {
+    if (el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 2400);
+  }
+  showToast(`🎲 随机选中 ${String(p.id).padStart(3, '0')}. ${p.title}（${label}）`, 'success');
+}
+
+// ===== Select Problem =====
+function selectProblem(problem) {
+  flushCodeSave();
+  state.currentProblem = problem;
+  state.visibleEvaluationId = null;
+  state.results = [];
+  
+  document.getElementById('welcome').style.display = 'none';
+  document.getElementById('problemTab').style.display = 'flex';
+  
+  document.getElementById('mainTitle').textContent = `${String(problem.id).padStart(3,'0')}. ${problem.title}`;
+  
+  const badges = document.getElementById('mainBadges');
+  const diffMap = { easy: '简单', medium: '中等', hard: '困难' };
+  badges.innerHTML = `<span class="badge ${problem.difficulty}">${diffMap[problem.difficulty]}</span>` +
+    problem.tags.map(t => `<span class="badge tag">${escapeHtml(t)}</span>`).join('');
+  
+  // Render problem description
+  const desc = document.getElementById('problemDesc');
+  desc.innerHTML = `
+    <h2>${escapeHtml(problem.title)}</h2>
+    <div class="section"><h3>题目描述</h3><p>${escapeHtml(problem.description)}</p></div>
+    <div class="section"><h3>输入格式</h3><pre>${escapeHtml(problem.input_format)}</pre></div>
+    <div class="section"><h3>输出格式</h3><pre>${escapeHtml(problem.output_format)}</pre></div>
+    <div class="section"><h3>数据范围</h3><p>${escapeHtml(problem.constraints)}</p></div>
+    <div class="section"><h3>时间/内存限制</h3><p>${escapeHtml(problem.time_limit ?? 1000)}ms / ${escapeHtml(problem.memory_limit ?? 256)}MB</p></div>
+    <div class="section"><h3>测试用例</h3><p>共 ${(problem.tests || []).length} 组，可在右侧「样例」标签中编辑</p></div>
+  `;
+  
+  loadCode();
+  renderResults();
+  ensureJudgeTests(problem); // 先固化隐藏集，再做任何样例编辑，防止隐藏集被样例污染
+  renderSamples();
+  renderSubmissions();
+  switchPanel('samples');
+  renderProblemList();
+}
+
+function loadCode() {
+  if (!state.currentProblem) return;
+  const prog = state.progress[state.currentProblem.id];
+  const codeInput = document.getElementById('codeInput');
+  codeInput.value = prog?.code?.[state.currentLang] ?? TEMPLATES[state.currentLang];
+  updateLineNumbers();
+}
+
+function queueCodeSave() {
+  clearTimeout(codeSaveTimer);
+  codeSaveTimer = setTimeout(saveCode, 1000);
+}
+
+function flushCodeSave() {
+  if (codeSaveTimer !== null) saveCode();
+}
+
+function saveCode() {
+  clearTimeout(codeSaveTimer);
+  codeSaveTimer = null;
+  if (!state.currentProblem) return;
+  const id = state.currentProblem.id;
+  if (!state.progress[id]) state.progress[id] = {};
+  if (!state.progress[id].code) state.progress[id].code = {};
+  state.progress[id].code[state.currentLang] = document.getElementById('codeInput').value;
+  localStorage.setItem('att-progress', JSON.stringify(state.progress));
+}
+
+function setLLMStatus(message, tone) {
+  const el = document.getElementById('llmStatus');
+  el.textContent = message;
+  el.style.color = `var(--${tone})`;
+}
+
+function getLLMConfig(saved = false) {
+  const config = {};
+  for (const [field, { input, storage }] of Object.entries(llmFields)) {
+    config[field] = saved ? localStorage.getItem(storage) : document.getElementById(input).value.trim();
+  }
+  const provider = Object.hasOwn(llmPresets, config.provider) ? config.provider : 'openai';
+  const preset = llmPresets[provider];
+  const temperature = parseFloat(config.temperature);
+  return {
+    provider, apiKey: config.apiKey || '',
+    baseUrl: config.baseUrl ?? preset.baseUrl, model: config.model ?? preset.model,
+    temperature: Number.isFinite(temperature) ? temperature : 0.7,
+    anthropic: provider === 'anthropic',
+  };
+}
+
+function validateLLMConfig(config, requireModel = true) {
+  if (!config.apiKey && config.provider !== 'custom') return '请填写 API Key';
+  try {
+    const url = new URL(config.baseUrl);
+    if (!['http:', 'https:'].includes(url.protocol)) return 'Base URL 必须使用 HTTP 或 HTTPS';
+  } catch (e) {
+    return '请填写有效的 Base URL';
+  }
+  if (requireModel && !config.model) return '请填写 Model';
+  return '';
+}
+
+function requestLLM(type, config, waitingText, offlineText) {
+  const id = ++msgId;
+  state.llmStatusRequestId = id;
+  if (!sendWS({ type, id, ...config })) {
+    delete state.llmRequests[type];
+    setLLMStatus(offlineText, 'yellow');
+    return;
+  }
+  state.llmRequests[type] = id;
+  setLLMStatus(waitingText, 'yellow');
+}
+
+function syncLLMConfig(config) {
+  requestLLM('set-llm-config', config, '已保存在浏览器，正在同步…', '已保存在浏览器，连接后同步');
+}
+
+function setupLLMSettings() {
+  const config = getLLMConfig(true);
+  for (const [field, { input }] of Object.entries(llmFields)) {
+    document.getElementById(input).value = String(config[field]);
+  }
+  setLLMStatus(config.apiKey || (config.provider === 'custom' && config.baseUrl && config.model)
+    ? '已保存在浏览器，等待连接' : '将使用评测服务配置', 'fg3');
+
+  const provider = document.getElementById('llmProvider');
+  const discardStatus = () => {
+    delete state.llmRequests['llm-test'];
+    delete state.llmRequests['llm-list-models'];
+    state.llmStatusRequestId = null;
+    setLLMStatus('配置已修改，当前表单可用于测试或造数据', 'fg3');
+  };
+  provider.onchange = () => {
+    const preset = llmPresets[provider.value];
+    document.getElementById('llmBaseUrl').value = preset.baseUrl;
+    document.getElementById('llmModel').value = preset.model;
+    document.getElementById('llmModelList').replaceChildren();
+    discardStatus();
+  };
+  for (const { input } of Object.values(llmFields)) {
+    if (input !== 'llmProvider') document.getElementById(input).oninput = discardStatus;
+  }
+  document.getElementById('btnSaveLLM').onclick = () => {
+    const updated = getLLMConfig();
+    if (updated.apiKey || updated.provider === 'custom') {
+      const error = validateLLMConfig(updated);
+      if (error) { setLLMStatus(error, 'red'); return; }
+    }
+    for (const [field, { storage }] of Object.entries(llmFields)) localStorage.setItem(storage, String(updated[field]));
+    syncLLMConfig(updated);
+  };
+  document.getElementById('btnTestLLM').onclick = () => {
+    const updated = getLLMConfig();
+    const error = validateLLMConfig(updated);
+    if (error) { setLLMStatus(error, 'red'); return; }
+    requestLLM('llm-test', updated, '测试中…', '评测服务未连接，无法测试');
+  };
+  document.getElementById('btnListModels').onclick = () => {
+    const updated = getLLMConfig();
+    const error = validateLLMConfig(updated, false);
+    if (error) { setLLMStatus(error, 'red'); return; }
+    requestLLM('llm-list-models', updated, '正在拉取模型…', '评测服务未连接，无法拉取模型');
+  };
+}
+
+function handleLLMResponse(msg, requestType) {
+  if (msg.id !== state.llmRequests[requestType]) return;
+  delete state.llmRequests[requestType];
+  if (msg.id !== state.llmStatusRequestId) return;
+  if (msg.error || msg.ok === false) {
+    setLLMStatus(msg.error || '请求失败', 'red');
+    return;
+  }
+  if (requestType === 'set-llm-config') {
+    setLLMStatus(msg.model ? `已同步到评测服务（${msg.model}）` : '已同步，将使用评测服务配置', 'green');
+  } else if (requestType === 'llm-test') {
+    setLLMStatus(`连接成功（${msg.model}，${msg.latency} ms），造数据可使用当前配置`, 'green');
+  } else {
+    const models = Array.isArray(msg.models) ? msg.models : [];
+    const names = models.map(model => typeof model === 'string' ? model : model?.id || model?.name)
+      .filter(name => typeof name === 'string' && name).slice(0, 200);
+    const options = names.map(name => {
+      const option = document.createElement('option');
+      option.value = name;
+      return option;
+    });
+    document.getElementById('llmModelList').replaceChildren(...options);
+    const input = document.getElementById('llmModel');
+    if (names.length && !input.value.trim()) input.value = names[0];
+    if (names.length) input.focus();
+    setLLMStatus(names.length ? `已拉取 ${names.length} 个模型` : '服务没有返回可选模型', names.length ? 'green' : 'yellow');
+  }
+}
+
+// ===== WebSocket =====
+function setWSStatus(cls, text) {
+  const pill = document.getElementById('statusDot');
+  pill.className = 'status-pill ' + cls;
+  document.getElementById('statusText').textContent = text;
+  document.getElementById('wsStatus').textContent = text;
+  document.getElementById('wsStatus').style.color = cls === 'online' ? 'var(--green)' : 'var(--red)';
+}
+
+let wsRetryTimer = null;
+function connectWS() {
+  const url = document.getElementById('wsUrl').value;
+  const oldSocket = state.ws;
+  state.ws = null;
+  state.wsConnected = false;
+  state.pendingEvaluations.clear();
+  state.visibleEvaluationId = null;
+  clearAIRequests();
+  if (oldSocket) oldSocket.close();
+  
+  try {
+    const socket = new WebSocket(url);
+    state.ws = socket;
+    socket.onopen = () => {
+      if (state.ws !== socket) return;
+      state.wsConnected = true;
+      if (wsRetryTimer) { clearInterval(wsRetryTimer); wsRetryTimer = null; }
+      setWSStatus('online', '已连接');
+      document.getElementById('wsHint').style.display = 'none';
+      showToast('评测服务已连接', 'success');
+      if (localStorage.getItem(llmFields.apiKey.storage) !== null) syncLLMConfig(getLLMConfig(true));
+    };
+    socket.onclose = () => {
+      if (state.ws !== socket) return;
+      state.wsConnected = false;
+      state.pendingEvaluations.clear();
+      state.visibleEvaluationId = null;
+      clearAIRequests();
+      setWSStatus('offline', '未连接');
+      document.getElementById('wsHint').style.display = 'inline';
+      // 自动重试
+      if (!wsRetryTimer) {
+        wsRetryTimer = setInterval(() => {
+          if (!state.wsConnected) connectWS();
+        }, 3000);
+      }
+    };
+    socket.onerror = () => {
+      if (state.ws !== socket) return;
+      state.wsConnected = false;
+      setWSStatus('offline', '连接失败');
+      document.getElementById('wsHint').style.display = 'inline';
+    };
+    socket.onmessage = (event) => {
+      if (state.ws !== socket) return;
+      const msg = JSON.parse(event.data);
+      handleWSMessage(msg);
+    };
+  } catch(e) {
+    setWSStatus('offline', '地址无效');
+    document.getElementById('wsHint').style.display = 'inline';
+  }
+}
+
+function sendWS(msg) {
+  if (state.ws?.readyState !== WebSocket.OPEN) {
+    showToast('评测服务未连接，请先在设置中连接', 'error');
+    return false;
+  }
+  try {
+    state.ws.send(JSON.stringify(msg));
+    return true;
+  } catch (e) {
+    showToast('无法发送评测请求，请重连后重试', 'error');
+    return false;
+  }
+}
+
+function sendEvaluation(message, request) {
+  if (!sendWS(message)) return false;
+  state.pendingEvaluations.set(message.id, request);
+  state.visibleEvaluationId = message.id;
+  return true;
+}
+
+let msgId = 0;
+function handleWSMessage(msg) {
+  if (msg.type === 'crawl-progress') {
+    const requestId = msg.requestId ?? msg.id;
+    if (state.crawlRequestId === null || (requestId != null && requestId !== state.crawlRequestId)) return;
+    document.getElementById('crawlProgress').style.display = 'flex';
+    document.getElementById('crawlProgressText').textContent = msg.message || '处理中...';
+  } else if (msg.type === 'crawl-result') {
+    if (state.crawlRequestId === null || msg.requestId !== state.crawlRequestId) return;
+    state.crawlRequestId = null;
+    document.getElementById('crawlProgress').style.display = 'none';
+    if (msg.error) showToast(msg.error, 'error');
+    else displayCrawlResult(msg);
+  } else if (msg.type === 'agent-result' || msg.type === 'agent-progress') {
+    handleAIMessage(msg);
+  } else if (msg.type === 'judge-result' || msg.type === 'run-batch-result') {
+    const request = state.pendingEvaluations.get(msg.id);
+    if (request?.resultType !== msg.type) return;
+    state.pendingEvaluations.delete(msg.id);
+    const visible = state.currentProblem?.id === request.problemId && state.visibleEvaluationId === msg.id;
+    if (msg.type === 'judge-result') handleJudgeResult(msg, request, visible);
+    else if (visible) handleSampleRunResult(msg, request.tests);
+  } else if (msg.type === 'run-result') {
+    // 兼容单个 run（旧路径/调试）
+    showToast(msg.error ? '运行失败:' + msg.error.substring(0, 80) : `运行完成 exit=${msg.code} ${msg.time}ms`, msg.error || msg.code !== 0 ? 'error' : 'success');
+  } else if (msg.type === 'compile-result') {
+    if (msg.error) {
+      showToast('编译失败: ' + msg.error.substring(0, 100), 'error');
+    } else {
+      showToast('编译成功', 'success');
+    }
+  } else if (msg.type === 'llm-test-result') {
+    handleLLMResponse(msg, 'llm-test');
+  } else if (msg.type === 'llm-models-result') {
+    handleLLMResponse(msg, 'llm-list-models');
+  } else if (msg.type === 'llm-config-set') {
+    handleLLMResponse(msg, 'set-llm-config');
+  } else if (msg.type === 'error' && msg.id != null && msg.id === state.crawlRequestId) {
+    state.crawlRequestId = null;
+    document.getElementById('crawlProgress').style.display = 'none';
+    showToast(msg.message || '抓取题目失败', 'error');
+  }
+}
+
+function showEvaluationResults(results, runMode) {
+  state.results = results;
+  state.resultsRunMode = runMode;
+  renderResults();
+  switchPanel('results');
+}
+
+function handleJudgeResult(msg, request, visible) {
+  const results = msg.results || [];
+  const verdict = msg.error ? 'CE' : computeVerdict(results);
+  const passed = results.filter(r => r.pass).length;
+  const total = results.length || request.hiddenCount;
+  const maxTime = results.reduce((max, r) => Math.max(max, r.time || 0), 0);
+  const failures = results.flatMap((r, index) => r.pass ? [] : [`#${index + 1}(${testVerdict(r)})`]);
+
+  if (!msg.error) {
+    const progress = state.progress[request.problemId] ||= {};
+    progress.attempted = true;
+    if (verdict === 'AC') progress.solved = true;
+    localStorage.setItem('att-progress', JSON.stringify(state.progress));
+    renderProblemList();
+    updateProgressRing();
+  }
+  addSubmission({
+    problemId: request.problemId,
+    requestId: msg.id,
+    at: request.at,
+    timeStr: new Date(request.at).toLocaleString('zh-CN', { hour12: false }),
+    lang: request.lang,
+    code: request.code,
+    verdict, passed, total, maxTime,
+    detail: failures.join('　'),
+  });
+
+  if (!visible) return;
+  showEvaluationResults(msg.error ? [{ error: msg.error, stage: msg.stage }] : results, false);
+  const verdictNames = { AC: '通过', WA: '答案错误', TLE: '超时', CE: '编译错误', RE: '运行时错误' };
+  showToast(`${verdictNames[verdict]} · ${passed}/${total}（隐藏集）`, verdict === 'AC' ? 'success' : 'error');
+}
+
+function handleSampleRunResult(msg, tests) {
+  if (msg.error) {
+    showEvaluationResults([{ error: msg.error, stage: 'compile' }], true);
+    showToast('编译失败（运行中止）', 'error');
+    return;
+  }
+  const results = tests.map((t, index) => {
+    const r = (msg.results || []).find(result => result.slotIndex === index) || {};
+    const expected = t.output.replace(/\r\n/g, '\n').trim();
+    const actual = (r.stdout || '').replace(/\r\n/g, '\n').trim();
+    const pass = r.code === 0 && expected === actual && !r.timeOut;
+    return { ...r, pass, code: r.code ?? -1, time: r.time || 0, expected, actual, tcInput: t.input };
+  });
+  showEvaluationResults(results, true);
+  const passed = results.filter(r => r.pass).length;
+  showToast(`样例运行 ${passed}/${tests.length}`, passed === tests.length ? 'success' : 'error');
+}
+
+// ===== Actions =====
+function judge() {
+  if (!state.currentProblem) return;
+  saveCode();
+  const code = document.getElementById('codeInput').value;
+  if (!code.trim()) { showToast('请先编写代码', 'error'); return; }
+  
+  const hidden = ensureJudgeTests(state.currentProblem);
+  if (!hidden.length) { showToast('隐藏测试集为空，无法判定', 'error'); return; }
+  
+  const message = {
+    type: 'judge',
+    id: ++msgId,
+    problem: { ...state.currentProblem, tests: hidden },
+    language: state.currentLang,
+    sourceCode: code,
+  };
+  const request = {
+    resultType: 'judge-result', problemId: state.currentProblem.id, lang: message.language,
+    code, at: Date.now(), hiddenCount: hidden.length,
+  };
+  if (!sendEvaluation(message, request)) return;
+  showToast(`已提交，正在跑 ${hidden.length} 组隐藏测试…`);
+}
+
+function runCode() {
+  if (!state.currentProblem) return;
+  saveCode();
+  const code = document.getElementById('codeInput').value;
+  if (!code.trim()) { showToast('请先编写代码', 'error'); return; }
+  const tests = (state.currentProblem.tests || [])
+    .map(t => ({ input: t.input ?? '', output: t.output ?? '', generated: t._generated }))
+    .filter(t => t.generated || t.input.trim() !== '' || t.output.trim() !== '');
+  if (!tests.length) { showToast('暂无可运行样例，请先在「样例」中填写或点击「AI 造数据」', 'error'); switchPanel('samples'); return; }
+
+  const message = {
+    type: 'run-batch',
+    id: ++msgId,
+    language: state.currentLang,
+    sourceCode: code,
+    inputs: tests.map(t => t.input),
+  };
+  const request = { resultType: 'run-batch-result', problemId: state.currentProblem.id, tests };
+  if (!sendEvaluation(message, request)) return;
+  showToast(`正在运行 ${tests.length} 组样例…`);
+}
+
+function compileCode() {
+  saveCode();
+  const code = document.getElementById('codeInput').value;
+  if (!code.trim()) { showToast('请先编写代码', 'error'); return; }
+  
+  sendWS({
+    type: 'compile',
+    id: ++msgId,
+    language: state.currentLang,
+    sourceCode: code,
+  });
+}
+
+// ===== Render Results =====
+function renderResults() {
+  const body = document.getElementById('resultsBody');
+  const passRate = document.getElementById('passRate');
+  
+  if (!state.results.length) {
+    body.innerHTML = '<p style="color:var(--fg3);text-align:center;padding:20px">提交后此处显示用例结果</p>';
+    passRate.textContent = '- / -';
+    passRate.className = 'pass-rate';
+    return;
+  }
+  
+  if (state.results[0]?.error) {
+    const err = state.results[0].error;
+    // Parse common compiler error patterns
+    const lines = err.split('\n');
+    const errLines = lines.filter(l => /error:|Error:|错误|undefined reference|ld returned/.test(l));
+    const allLines = lines.map((line, i) => {
+      const isError = /error:|Error:|错误|undefined reference|ld returned/.test(line);
+      const fileMatch = line.match(/^([^\s(]+\.(?:cpp|c|h|hpp|java|py)):(\d+):/);
+      const filePart = fileMatch ? `<span class="err-file">${escapeHtml(fileMatch[1])}</span>:${fileMatch[2]}:` : '';
+      const contentPart = fileMatch ? escapeHtml(line.substring(fileMatch[0].length)) : escapeHtml(line);
+      return `<div class="${isError ? 'err-line' : ''}">${filePart}${contentPart}</div>`;
+    }).join('');
+    
+    body.innerHTML = `<div class="compile-error-panel">
+      <div class="compile-error-header">
+        <span class="err-icon">!</span>
+        <span class="err-title">编译失败</span>
+        <span class="err-stage">${state.results[0].stage === 'compile' ? '编译阶段' : '运行阶段'}</span>
+      </div>
+      <div class="compile-error-body">
+        ${errLines.length > 0 ? `<div style="margin-bottom:8px;color:var(--fg3);font-size:11px">关键错误行 (${errLines.length} 条):</div>` : ''}
+        <pre>${allLines}</pre>
+        <div class="err-note">提示：请检查代码语法、缺少的头文件、变量声明等问题。常见原因：缺少 #include、变量未声明、括号不匹配等。</div>
+      </div>
+    </div>`;
+    passRate.textContent = '编译失败';
+    passRate.className = 'pass-rate none-pass';
+    return;
+  }
+  
+  const passed = state.results.filter(r => r.pass).length;
+  const total = state.results.length;
+  passRate.textContent = `${passed} / ${total}`;
+  passRate.className = 'pass-rate ' + (passed === total ? 'all-pass' : (passed === 0 ? 'none-pass' : ''));
+  
+  body.innerHTML = state.results.map((r, i) => {
+    const cls = r.pass ? 'pass' : 'fail';
+    const statusText = r.pass ? '通过' : '失败';
+    const isRun = state.resultsRunMode === true;
+    const expectedBlock = isRun
+      ? `<div class="label">期望输出（样例）</div><pre>${escapeHtml(r.expected || '(空)')}</pre>`
+      : (r.pass ? '' : `<div class="label">期望输出 <span style="color:var(--yellow)">（隐藏测试集，不可见）</span></div><pre style="color:var(--fg3);font-style:italic">使用隐藏测试集判定，期望输出不展示</pre>`);
+    const inputBlock = isRun
+      ? `<div class="label">输入（样例 ${i + 1}）</div><pre>${escapeHtml(r.tcInput || '(空)')}</pre>`
+      : '';
+    return `<div class="test-case ${cls}">
+      <div class="test-case-head" onclick="this.nextElementSibling.classList.toggle('open')">
+        <span class="tc-id">${isRun ? '样例' : '用例'} ${i + 1}</span>
+        <span class="tc-status ${cls}">${statusText}</span>
+        <span class="tc-time">${r.timeOut ? '超时' : r.time + 'ms'}</span>
+      </div>
+      <div class="test-case-body">
+        ${inputBlock}
+        ${r.code !== 0 ? `<div class="label">退出码: ${r.code}${r.signal ? ' (信号: ' + r.signal + ')' : ''}</div>` : ''}
+        ${r.stderr ? `<div class="label">标准错误</div><pre style="color:var(--red)">${escapeHtml(r.stderr)}</pre>` : ''}
+        <div class="label">程序输出</div>
+        <pre>${escapeHtml(r.actual || '(空)')}</pre>
+        ${expectedBlock}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ===== 隐藏测试集（提交判定专用，与样例解耦） =====
+async function refreshCachedBuiltinTests() {
+  const key = 'att-judge-tests';
+  const saved = localStorage.getItem(key);
+  if (!saved || !globalThis.crypto?.subtle) return;
+  try {
+    const testsById = JSON.parse(saved);
+    let changed = false;
+    for (const problem of state.problems) {
+      const previous = previousBuiltinTestHashes[problem.id];
+      if (!previous || !Array.isArray(testsById[problem.id])) continue;
+      const bytes = new TextEncoder().encode(JSON.stringify(testsById[problem.id]));
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      if (hash === previous) {
+        testsById[problem.id] = problem.tests;
+        changed = true;
+      }
+    }
+    if (changed && localStorage.getItem(key) === saved) localStorage.setItem(key, JSON.stringify(testsById));
+  } catch (e) {
+    console.warn('更新内置判题缓存失败', e);
+  }
+}
+
+function ensureJudgeTests(p) {
+  const map = JSON.parse(localStorage.getItem('att-judge-tests') || '{}');
+  if (!Array.isArray(map[p.id])) {
+    const original = state.importedProblems.find(problem => problem.id === p.id) || p;
+    map[p.id] = (original.tests || []).map(t => ({ input: t.input, output: t.output }));
+    localStorage.setItem('att-judge-tests', JSON.stringify(map));
+  }
+  return map[p.id];
+}
+function setJudgeTests(p, arr) {
+  const map = JSON.parse(localStorage.getItem('att-judge-tests') || '{}');
+  map[p.id] = arr;
+  localStorage.setItem('att-judge-tests', JSON.stringify(map));
+}
+// ===== 右侧面板：样例 / 结果 / 提交 =====
+function switchPanel(name) {
+  document.querySelectorAll('.panel-tab').forEach(t => t.classList.toggle('active', t.dataset.ptab === name));
+  document.querySelectorAll('.panel-content').forEach(c => c.classList.toggle('active', c.id === 'ptab-' + name));
+}
+
+// —— AI 造数据（当前题）：题面+官方样例交给模型，生成后服务端落盘 testdata/，提交时取用 ——
+function aiGenerateForCurrent() {
+  const p = state.currentProblem;
+  if (!p) { showToast('请先选择题库中的一道题', 'error'); return; }
+  startAIGeneration(p, 'samples');
+}
+
+function getOfficialTests(problem) {
+  const imported = state.importedProblems.find(entry => entry.id === problem.id);
+  return state.builtinTests.get(problem.id) ?? imported?._officialTests ?? imported?.tests ?? problem.tests ?? [];
+}
+
+function startAIGeneration(problem, mode) {
+  if ([...state.pendingAI.values()].some(request => request.problem.id === problem.id)) {
+    showToast('这道题正在生成测试数据');
+    return;
+  }
+  const tests = generatedTestCases(mode === 'crawl' ? problem.tests : getOfficialTests(problem));
+  const request = { problem, tests, mode };
+  const config = getLLMConfig();
+  const useForm = config.apiKey || config.provider === 'custom';
+  if (useForm) {
+    const error = validateLLMConfig(config);
+    if (error) {
+      setAIStatus(request, 'AI 生成失败：' + error, 'red');
+      return;
+    }
+  }
+  const id = ++msgId;
+  const message = { type: 'generate-tests', id, problem: { ...problem, tests } };
+  if (useForm) message.llmConfig = config;
+  if (!sendWS(message)) {
+    setAIStatus(request, '评测服务未连接或发送失败，连接后重试', 'red');
+    return;
+  }
+  state.pendingAI.set(id, request);
+  setAIStatus(request, 'AI 正在生成测试数据…', 'yellow');
+}
+
+function setAIStatus(request, text, tone) {
+  if (request.mode === 'samples') {
+    state.sampleAIStatus.set(request.problem.id, { text, tone });
+    if (state.currentProblem?.id === request.problem.id) renderSampleAIStatus();
+  } else if (crawledProblem === request.problem) {
+    const status = document.getElementById('agentStatus');
+    status.textContent = text;
+    status.style.color = `var(--${tone})`;
+  }
+}
+
+function renderSampleAIStatus() {
+  const status = state.sampleAIStatus.get(state.currentProblem?.id);
+  const element = document.getElementById('sampleAIStatus');
+  element.hidden = !status;
+  element.textContent = status?.text || '';
+  element.style.color = status ? `var(--${status.tone})` : '';
+}
+
+function clearAIRequests() {
+  for (const request of state.pendingAI.values()) {
+    setAIStatus(request, '评测服务已断开，连接后重新生成', 'red');
+  }
+  state.pendingAI.clear();
+  const syncing = state.llmStatusRequestId === state.llmRequests['set-llm-config'];
+  if (Object.values(state.llmRequests).includes(state.llmStatusRequestId)) {
+    setLLMStatus(syncing ? '已保存在浏览器，连接后同步' : '评测服务已断开，连接后重试', 'yellow');
+  }
+  state.llmRequests = {};
+  state.llmStatusRequestId = null;
+  state.crawlRequestId = null;
+  document.getElementById('crawlProgress').style.display = 'none';
+}
+
+function generatedTestCases(tests) {
+  return Array.isArray(tests)
+    ? tests.filter(test => test && typeof test.input === 'string' && typeof test.output === 'string')
+    : [];
+}
+
+function applyGeneratedTests(problem, tests, judgeTests) {
+  setJudgeTests(problem, judgeTests);
+  problem.tests = [...(problem.tests || []), ...tests.slice(0, 2)
+    .map(test => ({ ...test, _custom: true, _generated: true }))];
+  persistCustomTests(problem);
+  if (state.currentProblem?.id === problem.id) renderSamples();
+}
+
+function handleAIMessage(msg) {
+  const request = state.pendingAI.get(msg.id);
+  if (!request) return;
+  if (msg.type === 'agent-progress') {
+    setAIStatus(request, msg.message || 'AI 正在生成测试数据…', 'yellow');
+    return;
+  }
+  state.pendingAI.delete(msg.id);
+  const tests = generatedTestCases(msg.tests);
+  if (msg.error || !tests.length) {
+    setAIStatus(request, 'AI 生成失败：' + (msg.error || '模型没有返回有效用例'), 'red');
+    return;
+  }
+  const returnedJudgeTests = generatedTestCases(msg.judgeTests);
+  const judgeTests = returnedJudgeTests.length ? returnedJudgeTests : [...request.tests, ...tests];
+  try {
+    if (request.mode === 'samples') {
+      applyGeneratedTests(request.problem, tests, judgeTests);
+    } else {
+      const added = state.problems.find(p => p.id === request.problem.id && p.source_url === request.problem.source_url);
+      if (added) applyGeneratedTests(added, tests, judgeTests);
+      if (request.problem === crawledProblem) {
+        agentGeneratedTests = judgeTests;
+        document.getElementById('crawlActions').innerHTML =
+          `<button class="btn btn-green" onclick="addCrawledProblem()">加入题库（${judgeTests.length} 组用例）</button>`;
+        document.getElementById('agentActions').innerHTML =
+          '<button class="btn btn-ghost" onclick="aiGenerateForCrawled()">重新生成</button>';
+      }
+    }
+    setAIStatus(request, `已生成 ${tests.length} 组用例，判题共 ${judgeTests.length} 组${msg.savedTo ? '，已存入本地评测服务' : ''}`, 'green');
+  } catch (e) {
+    setAIStatus(request, '生成完成，但保存浏览器数据失败：' + e.message, 'red');
+  }
+}
+
+// -- 测试样例编辑器 (CPH 风格) --
+function applyCustomTests(problems = state.problems) {
+  try {
+    const saved = JSON.parse(localStorage.getItem('att-custom-tests') || '{}');
+    problems.forEach(p => {
+      if (!Array.isArray(saved[p.id])) return;
+      ensureJudgeTests(p);
+      p.tests = saved[p.id];
+    });
+  } catch (e) { console.warn('applyCustomTests failed', e); }
+}
+
+function renderSamples() {
+  const p = state.currentProblem;
+  if (!p) return;
+  renderSampleAIStatus();
+  const tests = p.tests || [];
+  document.getElementById('sampleCount').textContent = `共 ${tests.length} 组用例`;
+  const body = document.getElementById('samplesBody');
+  if (!tests.length) {
+    body.innerHTML = '<p style="color:var(--fg3);text-align:center;padding:20px">暂无用例，点击「+ 新增用例」</p>';
+    return;
+  }
+  body.innerHTML = tests.map((t, i) => `
+    <div class="tc-card">
+      <div class="tc-card-head">
+        <span class="num">用例 ${i + 1}</span>
+        <span class="tc-src-badge ${t._custom ? 'custom' : ''}">${t._custom ? '自定义' : '内置'}</span>
+        <span class="tc-del" onclick="deleteTC(${i})" title="删除该用例">删除</span>
+      </div>
+      <div class="tc-card-body">
+        <div class="tc-field-label">输入</div>
+        <textarea class="tc-textarea" id="tc-in-${i}" rows="2">${escapeHtml(t.input || '')}</textarea>
+        <div class="tc-field-label mt">期望输出</div>
+        <textarea class="tc-textarea" id="tc-out-${i}" rows="2">${escapeHtml(t.output || '')}</textarea>
+      </div>
+    </div>`).join('');
+}
+
+function addTC() {
+  const p = state.currentProblem;
+  if (!p) return;
+  if (!p.tests) p.tests = [];
+  p.tests.push({ input: '', output: '', _custom: true });
+  persistCustomTests();
+  renderSamples();
+  showToast('已新增用例，可直接编辑', 'success');
+}
+
+function deleteTC(i) {
+  const p = state.currentProblem;
+  if (!p || !p.tests) return;
+  if (!confirm(`确定删除用例 ${i + 1}？`)) return;
+  p.tests.splice(i, 1);
+  persistCustomTests();
+  renderSamples();
+}
+
+function persistCustomTests(p = state.currentProblem) {
+  if (!p) return;
+  const map = JSON.parse(localStorage.getItem('att-custom-tests') || '{}');
+  map[p.id] = p.tests || [];
+  localStorage.setItem('att-custom-tests', JSON.stringify(map));
+}
+
+function onSampleEdit(e) {
+  const m = (e.target.id || '').match(/^tc-(in|out)-(\d+)$/);
+  if (!m) return;
+  const idx = parseInt(m[2], 10);
+  const field = m[1] === 'in' ? 'input' : 'output';
+  const p = state.currentProblem;
+  if (!p || !p.tests || !p.tests[idx]) return;
+  p.tests[idx][field] = e.target.value;
+  persistCustomTests();
+  clearTimeout(window._tcToastTimer);
+  window._tcToastTimer = setTimeout(() => showToast('用例修改已保存', 'success'), 800);
+}
+
+// -- 提交记录 --
+function testVerdict(result) {
+  if (result.pass) return 'AC';
+  if (result.timeOut) return 'TLE';
+  if (result.signal || (typeof result.code === 'number' && result.code !== 0)) return 'RE';
+  return 'WA';
+}
+
+function computeVerdict(results) {
+  const verdicts = results.map(testVerdict);
+  if (verdicts.length && verdicts.every(v => v === 'AC')) return 'AC';
+  if (verdicts.includes('TLE')) return 'TLE';
+  if (verdicts.includes('RE')) return 'RE';
+  return 'WA';
+}
+
+function addSubmission(rec) {
+  const all = JSON.parse(localStorage.getItem('att-submissions') || '{}');
+  if (!all[rec.problemId]) all[rec.problemId] = [];
+  const submissions = all[rec.problemId];
+  submissions.unshift(rec);
+  submissions.sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || (b.requestId ?? 0) - (a.requestId ?? 0));
+  if (submissions.length > 30) submissions.length = 30;
+  localStorage.setItem('att-submissions', JSON.stringify(all));
+  if (state.currentProblem?.id === rec.problemId) renderSubmissions();
+}
+
+function renderSubmissions() {
+  const p = state.currentProblem;
+  if (!p) return;
+  const body = document.getElementById('subsBody');
+  const stats = document.getElementById('subStats');
+  const all = JSON.parse(localStorage.getItem('att-submissions') || '{}');
+  const subs = all[p.id] || [];
+  if (!subs.length) {
+    stats.textContent = '暂无提交';
+    body.innerHTML = '<p style="color:var(--fg3);text-align:center;padding:20px">点击「提交」后此处显示评测记录<br>（AC / WA / TLE / CE / RE）</p>';
+    return;
+  }
+  const acs = subs.filter(s => s.verdict === 'AC').length;
+  stats.textContent = `本题 ${subs.length} 次提交 · AC ${acs}/${subs.length}`;
+  const vname = { AC: '通过', WA: '答案错误', TLE: '超时', CE: '编译错误', RE: '运行时错误' };
+  body.innerHTML = subs.map((s, i) => `
+    <div class="sub-card ${s.verdict}">
+      <div class="sub-head2" onclick="this.nextElementSibling.classList.toggle('open')">
+        <span class="idx">#${subs.length - i}</span>
+        <span class="when">${s.timeStr}</span>
+        <span class="verdict ${s.verdict}">${vname[s.verdict] || s.verdict}</span>
+        <span class="score">${s.passed}/${s.total} · ${s.maxTime || 0}ms</span>
+      </div>
+      <div class="sub-detail">
+        <div class="sub-stat-line">语言：${s.lang} · 判定：${s.verdict}${s.detail ? ' · 失败用例：' + s.detail : ''}</div>
+        <div class="tc-field-label mt">提交代码</div>
+        <div class="code-view">${escapeHtml(s.code || '')}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ===== Stats =====
+function renderStats() {
+  const content = document.getElementById('statsContent');
+  const total = state.problems.length;
+  const solved = state.problems.filter(p => state.progress[p.id]?.solved).length;
+  const attempted = state.problems.filter(p => state.progress[p.id]?.attempted).length;
+  
+  const easyTotal = state.problems.filter(p => p.difficulty === 'easy').length;
+  const easySolved = state.problems.filter(p => p.difficulty === 'easy' && state.progress[p.id]?.solved).length;
+  const medTotal = state.problems.filter(p => p.difficulty === 'medium').length;
+  const medSolved = state.problems.filter(p => p.difficulty === 'medium' && state.progress[p.id]?.solved).length;
+  const hardTotal = state.problems.filter(p => p.difficulty === 'hard').length;
+  const hardSolved = state.problems.filter(p => p.difficulty === 'hard' && state.progress[p.id]?.solved).length;
+  
+  // Tag stats
+  const tagMap = Object.create(null);
+  state.problems.forEach(p => {
+    p.tags.forEach(t => {
+      if (!tagMap[t]) tagMap[t] = { total: 0, solved: 0 };
+      tagMap[t].total++;
+      if (state.progress[p.id]?.solved) tagMap[t].solved++;
+    });
+  });
+  const tags = Object.entries(tagMap).sort((a,b) => b[1].solved - a[1].solved);
+  
+  const easyPct = easyTotal ? Math.round(easySolved / easyTotal * 100) : 0;
+  const medPct = medTotal ? Math.round(medSolved / medTotal * 100) : 0;
+  const hardPct = hardTotal ? Math.round(hardSolved / hardTotal * 100) : 0;
+  
+  content.innerHTML = `
+    <div class="stats-grid">
+      <div class="stat-card green">
+        <div class="stat-value">${solved}</div>
+        <div class="stat-label">已通过</div>
+      </div>
+      <div class="stat-card yellow">
+        <div class="stat-value">${attempted}</div>
+        <div class="stat-label">已尝试</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">${total}</div>
+        <div class="stat-label">总题数</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-value">${total ? Math.round(solved / total * 100) : 0}%</div>
+        <div class="stat-label">总通过率</div>
+      </div>
+    </div>
+    
+    <div class="stats-section">
+      <h3>难度分布</h3>
+      <div class="diff-bar">
+        <div class="seg easy" style="width:${easyPct}%">${easySolved}/${easyTotal}</div>
+        <div class="seg medium" style="width:${medPct}%">${medSolved}/${medTotal}</div>
+        <div class="seg hard" style="width:${hardPct}%">${hardSolved}/${hardTotal}</div>
+      </div>
+    </div>
+    
+    <div class="stats-section">
+      <h3>标签统计</h3>
+      <div class="tag-cloud">
+        ${tags.map(([tag, s]) => 
+          `<div class="tag-item">${escapeHtml(tag)} <span class="count">${s.solved}/${s.total}</span></div>`
+        ).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ===== Import/Export =====
+function normalizeImportedProblem(problem) {
+  const rawId = problem?.id;
+  const id = typeof rawId === 'string' && /^\d+$/.test(rawId.trim()) ? Number(rawId) : rawId;
+  if (!Number.isSafeInteger(id) || id <= 0 || typeof problem.title !== 'string' || !problem.title.trim()) {
+    throw new Error('每道题须有正整数 ID 和非空标题');
+  }
+  const tags = problem.tags ?? [];
+  const tests = problem.tests ?? [];
+  if (!Array.isArray(tags) || tags.some(tag => typeof tag !== 'string')) {
+    throw new Error(`题目 ${id} 的标签必须是字符串数组`);
+  }
+  if (!Array.isArray(tests) || tests.some(test => !test || typeof test.input !== 'string' || typeof test.output !== 'string')) {
+    throw new Error(`题目 ${id} 的用例必须包含字符串 input 和 output`);
+  }
+  return {
+    ...problem,
+    id,
+    difficulty: ['easy', 'medium', 'hard'].includes(problem.difficulty) ? problem.difficulty : 'medium',
+    source: typeof problem.source === 'string' ? problem.source : '',
+    source_url: typeof problem.source_url === 'string' ? problem.source_url : '',
+    tags,
+    tests,
+  };
+}
+
+function mergeImportedProblems(problems, save = true) {
+  if (!Array.isArray(problems)) throw new Error('题库必须是数组');
+  const ids = new Set(state.problems.map(p => p.id));
+  const urls = new Set(state.problems.map(p => p.source_url).filter(Boolean));
+  const added = [];
+  for (const problem of problems.map(normalizeImportedProblem)) {
+    if (ids.has(problem.id) || (problem.source_url && urls.has(problem.source_url))) continue;
+    ids.add(problem.id);
+    if (problem.source_url) urls.add(problem.source_url);
+    added.push(problem);
+  }
+  if (!added.length) return [];
+  const imported = [...state.importedProblems, ...added];
+  if (save) localStorage.setItem('att-imported-problems', JSON.stringify(imported));
+  state.importedProblems = imported;
+  const entries = added.map(p => ({
+    ...p,
+    tests: p.tests.slice(0, p._sampleCount ?? p.tests.length).map(test => ({ ...test })),
+  }));
+  state.problems.push(...entries);
+  state.problems.sort((a, b) => a.id - b.id);
+  return entries;
+}
+
+function handleImport() {
+  const importFile = document.getElementById('importFile');
+  const file = importFile.files[0];
+  if (!file) return;
+  importFile.value = '';
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const problems = JSON.parse(e.target.result);
+      const added = mergeImportedProblems(problems);
+      applyCustomTests(added);
+      refreshProblemList();
+      showToast(`已导入 ${added.length} 道题目，跳过 ${problems.length - added.length} 道重复题目`, 'success');
+    } catch(err) {
+      showToast('导入失败: ' + err.message, 'error');
+    }
+  };
+  reader.onerror = () => showToast('无法读取题库文件', 'error');
+  reader.readAsText(file);
+}
+
+function exportProgress() {
+  const data = {
+    progress: state.progress,
+    exportDate: new Date().toISOString(),
+    problemCount: state.problems.length,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `att-progress-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('进度已导出', 'success');
+}
+
+// ===== Crawl Functions =====
+let crawledProblem = null;
+let agentGeneratedTests = [];
+
+function requestCrawl(message) {
+  const id = ++msgId;
+  if (!sendWS({ ...message, id })) return;
+  state.crawlRequestId = id;
+  document.getElementById('crawlProgress').style.display = 'flex';
+  document.getElementById('crawlProgressText').textContent = '正在读取题目…';
+}
+
+function prepareCrawledProblem(problem, usedIds) {
+  let id = problem.id;
+  if (!Number.isSafeInteger(id) || id <= 0 || usedIds.has(id)) {
+    id = Date.now();
+    while (usedIds.has(id)) id++;
+  }
+  usedIds.add(id);
+  return { ...problem, id };
+}
+
+function displayCrawlResult(msg) {
+  const section = document.getElementById('crawlResultSection');
+  const body = document.getElementById('crawlResultBody');
+  const actions = document.getElementById('crawlActions');
+  const title = document.getElementById('crawlResultTitle');
+  const agentSection = document.getElementById('agentSection');
+
+  section.style.display = 'block';
+  agentSection.style.display = 'none';
+  crawledProblem = null;
+  agentGeneratedTests = [];
+
+  // 批量结果
+  if (msg.problems && Array.isArray(msg.problems)) {
+    title.textContent = `(${msg.problems.length} 道题目)`;
+    body.innerHTML = msg.problems.map((p, i) => {
+      const diffMap = { easy: '简单', medium: '中等', hard: '困难' };
+      const diffClass = p.difficulty || 'medium';
+      return `<div class="crawl-problem-card" data-idx="${i}">
+        <div class="cp-title">${String(i+1)}. ${escapeHtml(p.title)}</div>
+        <div class="cp-meta"><span class="badge ${diffClass}">${diffMap[diffClass] || '中等'}</span> ${p.tags?.map(t=>`<span class="badge tag">${escapeHtml(t)}</span>`).join('') || ''}</div>
+        <div class="cp-desc">${escapeHtml((p.description || '').substring(0, 200))}...</div>
+      </div>`;
+    }).join('');
+    actions.innerHTML = `<button class="btn btn-green" onclick="addCrawledBatch()">全部加入题库</button>`;
+    // 存储批量结果
+    window._crawledBatch = msg.problems;
+    return;
+  }
+
+  // 单题结果
+  title.textContent = '';
+  const diffMap = { easy: '简单', medium: '中等', hard: '困难' };
+  const diffClass = msg.difficulty || 'medium';
+  body.innerHTML = `<div class="crawl-problem-card">
+    <div class="cp-title">${escapeHtml(msg.title)}</div>
+    <div class="cp-meta"><span class="badge ${diffClass}">${diffMap[diffClass] || '中等'}</span> ${msg.tags?.map(t=>`<span class="badge tag">${escapeHtml(t)}</span>`).join('') || ''}</div>
+    <div class="cp-desc">${escapeHtml((msg.description || '').substring(0, 500))}${(msg.description||'').length > 500 ? '...' : ''}</div>
+  </div>`;
+
+  if (msg.source_url && state.problems.some(p => p.source_url === msg.source_url)) {
+    actions.textContent = '该题已在题库中';
+    return;
+  }
+  const usedIds = new Set(state.problems.map(p => p.id));
+  const alreadyGenerating = [...state.pendingAI.values()].find(request =>
+    request.mode === 'crawl' && msg.source_url && request.problem.source_url === msg.source_url);
+  for (const request of state.pendingAI.values()) usedIds.add(request.problem.id);
+  // 在 AI 生成前分配 ID，保证服务端测试数据与题库使用同一个 ID。
+  crawledProblem = alreadyGenerating?.problem ?? prepareCrawledProblem(msg, usedIds);
+
+  if (msg.tests && msg.tests.length > 0) {
+    // 已带样例（如洛谷官方样例）
+    agentGeneratedTests = [];
+    actions.innerHTML = `<button class="btn btn-green" onclick="addCrawledProblem()">加入题库 (${msg.tests.length} 组用例)</button>
+      <button class="btn btn-ghost" onclick="aiGenerateForCrawled()">AI 补充造数据</button>`;
+    agentSection.style.display = 'block';
+    const status = document.getElementById('agentStatus');
+    status.textContent = alreadyGenerating ? 'AI 正在生成测试数据…' : '已含官方样例，可直接加入题库';
+    status.style.color = alreadyGenerating ? 'var(--yellow)' : 'var(--fg3)';
+    document.getElementById('agentActions').innerHTML = '';
+  } else {
+    // 无样例 → 自动触发 AI 造数据（Codeforces 常见）
+    actions.innerHTML = `<button class="btn btn-ghost" onclick="aiGenerateForCrawled()" title="手动重新生成">手动 AI 造数据</button>`;
+    agentSection.style.display = 'block';
+    const status = document.getElementById('agentStatus');
+    status.textContent = '该题无自带样例';
+    status.style.color = 'var(--fg3)';
+    document.getElementById('agentActions').innerHTML = '';
+    // 自动触发（带样例的题不自动）；
+    if (alreadyGenerating) setAIStatus(alreadyGenerating, 'AI 正在生成测试数据…', 'yellow');
+    else aiGenerateForCrawled();
+  }
+}
+
+function aiGenerateForCrawled() {
+  if (!crawledProblem) return;
+  startAIGeneration(crawledProblem, 'crawl');
+}
+
+function addCrawledProblem() {
+  if (!crawledProblem) return;
+  // Agent 生成的用例（或官方样例+AI 合并）
+  const allTests = agentGeneratedTests.length > 0 ? agentGeneratedTests : (crawledProblem.tests || []);
+  try {
+    const [problem] = mergeImportedProblems([{
+      ...crawledProblem, tests: allTests, _officialTests: crawledProblem.tests || [], _sampleCount: 2,
+    }]);
+    if (!problem) {
+      showToast('该题或其编号已在题库中', 'error');
+      return;
+    }
+    setJudgeTests(problem, allTests.map(t => ({ input: t.input, output: t.output })));
+    applyCustomTests([problem]);
+    refreshProblemList();
+    showToast(`已加入题库: ${problem.title}（样例 ${problem.tests.length} / 隐藏集 ${allTests.length}）`, 'success');
+    document.querySelector('.tab[data-tab="problem"]').click();
+    selectProblem(problem);
+  } catch (e) {
+    showToast('加入题库失败: ' + e.message, 'error');
+  }
+}
+
+function addCrawledBatch() {
+  const problems = window._crawledBatch || [];
+  const usedIds = new Set(state.problems.map(p => p.id));
+  try {
+    const added = mergeImportedProblems(problems.map(p => prepareCrawledProblem(p, usedIds)));
+    applyCustomTests(added);
+    refreshProblemList();
+    showToast(`已加入 ${added.length} 道题目，跳过 ${problems.length - added.length} 道重复题目`, 'success');
+  } catch (e) {
+    showToast('加入题库失败: ' + e.message, 'error');
+  }
+}
+
+// ===== Utils =====
+function updateLineNumbers() {
+  const lines = document.getElementById('codeInput').value.split('\n').length;
+  document.getElementById('lineNumbers').innerHTML = Array.from({length: lines}, (_, i) => i + 1).join('<br>');
+  document.getElementById('lineNumbers').scrollTop = 0;
+}
+
+// ===== 快捷键 =====
+function bindShortcuts() {
+  document.addEventListener('keydown', (e) => {
+    if (!e.ctrlKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 'enter') { e.preventDefault(); if (state.currentProblem) judge(); }
+    else if (key === 'b') { e.preventDefault(); if (state.currentProblem) runCode(); }
+    else if (key === 's') {
+      if (document.activeElement && document.activeElement.id === 'codeInput') {
+        e.preventDefault(); saveCode(); showToast('代码已保存', 'success');
+      }
+    }
+  });
+}
+bindShortcuts();
+
+// ===== Splitter Drag（题面 | 代码 | 面板 三栏，两个拖动条） =====
+function initSplitters() {
+  const container = document.getElementById('problemTab');
+  const s1 = document.getElementById('splitter1');
+  const s2 = document.getElementById('splitter2');
+  const left = document.getElementById('problemDesc');     // 题面
+  const mid = document.querySelector('.code-area');        // 代码区
+  const right = document.querySelector('.results-panel');  // 样例/结果/提交
+  if (!container || !s1 || !s2 || !left || !mid || !right) return;
+
+  const SW = 8;                                  // 分割条宽度（与 .splitter CSS 同步）
+  const MIN_L = 240, MIN_M = 320, MIN_R = 260;   // 三栏最小可读宽度
+  const LS_KEY = 'att-split';
+
+  // 面板宽度：优先读内联 flex-basis（拖动冻结值），否则用渲染宽度
+  function paneW(el) {
+    const m = /0 0 ([\d.]+)px/.exec(el.style.flex || '');
+    if (m) return parseFloat(m[1]);
+    const r = el.getBoundingClientRect();
+    return (r && r.width) || 0;
+  }
+
+  // 恢复上次的拖动布局
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (saved && typeof saved.l === 'number' && typeof saved.r === 'number' &&
+        saved.l >= MIN_L && saved.r >= MIN_R) {
+      left.style.flex = `0 0 ${saved.l}px`;
+      right.style.flex = `0 0 ${saved.r}px`;
+      mid.style.flex = '1 1 0%';
+    }
+  } catch (e) {}
+
+  let dragWhich = null; // 's1' | 's2'
+
+  function beginDrag(which, e) {
+    e.preventDefault();
+    dragWhich = which;
+    // 拖动开始瞬间：把左右两栏冻结为当前宽度（px 基数），本栏随鼠标变化，中栏吸收差值
+    left.style.flex = `0 0 ${Math.max(paneW(left), MIN_L)}px`;
+    right.style.flex = `0 0 ${Math.max(paneW(right), MIN_R)}px`;
+    mid.style.flex = '1 1 0%';
+    (which === 's1' ? s1 : s2).classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }
+
+  s1.addEventListener('mousedown', (e) => beginDrag('s1', e));
+  s2.addEventListener('mousedown', (e) => beginDrag('s2', e));
+
+  document.addEventListener('mousemove', (e) => {
+    if (!dragWhich) return;
+    const rect = container.getBoundingClientRect();
+    const T = rect.width;
+    if (!T || T < 600) return; // 面板未显示或窗口过窄时不处理
+    if (dragWhich === 's1') {
+      // splitter1 拖动：题面栏宽跟随鼠标，代码区吸收，右栏冻结
+      const maxL = Math.max(T - 2 * SW - MIN_M - paneW(right), MIN_L);
+      const w = Math.min(Math.max(e.clientX - rect.left, MIN_L), maxL);
+      left.style.flex = `0 0 ${w}px`;
+    } else {
+      // splitter2 拖动：右栏宽跟随鼠标（从容器右缘计算），代码区吸收，左栏冻结
+      const maxR = Math.max(T - 2 * SW - MIN_M - paneW(left), MIN_R);
+      const w = Math.min(Math.max(rect.right - e.clientX, MIN_R), maxR);
+      right.style.flex = `0 0 ${w}px`;
+    }
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!dragWhich) return;
+    s1.classList.remove('dragging');
+    s2.classList.remove('dragging');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    dragWhich = null;
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ l: paneW(left), r: paneW(right) })); } catch (e) {}
+  });
+}
+
+// Init splitters after DOM ready
+setTimeout(initSplitters, 100);
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (type || '');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Auto-save code on input and before the page closes.
+document.getElementById('codeInput').addEventListener('input', queueCodeSave);
+window.addEventListener('pagehide', flushCodeSave);
+
+// Start
+init();
+</script>
+</body>
+</html>

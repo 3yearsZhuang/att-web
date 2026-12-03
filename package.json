@@ -1,0 +1,19 @@
+{
+  "name": "algorithm-training-tool",
+  "version": "1.0.0",
+  "description": "可离线运行的算法学习助手：内置题库、四语言本地评测、防作弊判题与 AI 造测试数据。",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
