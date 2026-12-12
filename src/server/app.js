@@ -1,0 +1,65 @@
+'use strict';
+
+const path = require('node:path');
+
+const { loadConfig } = require('./config');
+const { startHttpServer } = require('./http-server');
+const { startWebSocketServer } = require('./websocket-server');
+const codeforces = require('./services/codeforces');
+const evaluator = require('./services/evaluator');
+const llm = require('./services/llm');
+const luogu = require('./services/luogu');
+const { createTestGenerator } = require('./services/test-generator');
+const { createTestStore } = require('./services/test-store');
+
+async function startApplication(overrides = {}) {
+  const config = loadConfig(overrides);
+  const testStore = createTestStore(path.resolve(config.dataDir, 'testdata'));
+  const testGenerator = createTestGenerator({ llmChat: llm.llmChat, testStore });
+  const logger = overrides.logger || console;
+  evaluator.setTmpDirectory(config.tmpDir);
+
+  const websocket = await startWebSocketServer({
+    ...config,
+    codeforces,
+    evaluator,
+    llm,
+    logger,
+    luogu,
+    port: config.wsPort,
+    testGenerator,
+    testStore,
+  });
+
+  let http;
+  try {
+    http = await startHttpServer({
+      dataDir: config.dataDir,
+      host: config.host,
+      port: config.httpPort,
+      publicDir: config.publicDir,
+      version: config.version,
+    });
+  } catch (error) {
+    await websocket.close();
+    throw error;
+  }
+
+  const urls = {
+    http: `http://${config.host}:${http.port}`,
+    ws: `ws://${config.host}:${websocket.port}`,
+  };
+  let closed = false;
+
+  return {
+    config,
+    urls,
+    async close() {
+      if (closed) return;
+      closed = true;
+      await Promise.all([http.close(), websocket.close()]);
+    },
+  };
+}
+
+module.exports = { startApplication };

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Algorithm Training Tool - 离线算法训练助手</title>
+  <link rel="stylesheet" href="css/app.css">
+  <meta name="color-scheme" content="dark">
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="logo">AT</div>
+        <h1>Algorithm <span>Training</span></h1>
+      </div>
+      <div class="sub">离线算法训练助手 · <b id="problemCount">0</b> 题</div>
+    </div>
+    <div class="sidebar-tools">
+      <div class="search-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16" y2="16"/></svg>
+        <input type="text" id="searchInput" placeholder="搜索题目 / 标签…" style="width:100%">
+      </div>
+      <div class="progress-ring">
+        <div class="ring">
+          <svg width="46" height="46">
+            <circle cx="23" cy="23" r="19" stroke="var(--bg3)" stroke-width="4" fill="none"/>
+            <circle id="ringFg" cx="23" cy="23" r="19" stroke="var(--accent)" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="119.4" style="transition: stroke-dashoffset .5s"/>
+          </svg>
+          <span class="rv" id="ringVal">0%</span>
+        </div>
+        <div class="pt">
+          <div class="l1">已通过 <b id="ptSolved">0</b> 题</div>
+          <div class="l2" id="ptAttempted">已尝试 0 题</div>
+        </div>
+      </div>
+    </div>
+      <div class="sidebar-filters" id="filters">
+        <button class="filter-btn active" data-diff="all">全部</button>
+        <button class="filter-btn" data-diff="easy">简单</button>
+        <button class="filter-btn" data-diff="medium">中等</button>
+        <button class="filter-btn" data-diff="hard">困难</button>
+        <button class="filter-btn" id="btnRandom" title="从「没写过」（未AC且未尝试）的题里随机抽一题，本地抽取，无需评测服务">🎲 随机一题</button>
+      </div>
+    <div class="problem-list" id="problemList"></div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="main-header">
+      <span class="status-pill offline" id="statusDot"><span class="sdot"></span><span id="statusText">未连接</span></span>
+      <span class="title" id="mainTitle">选择题目开始训练</span>
+      <span id="wsHint" style="display:none;font-size:12px;color:var(--yellow);margin-left:8px">⬅ 先运行 start.bat 启动评测服务</span>
+      <div class="badges" id="mainBadges"></div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" data-tab="problem">题目</div>
+      <div class="tab" data-tab="crawl">爬取</div>
+      <div class="tab" data-tab="stats">统计</div>
+      <div class="tab" data-tab="settings">设置</div>
+    </div>
+    <div class="content">
+      <!-- Problem Tab -->
+      <div class="tab-content active" id="tab-problem">
+        <div class="welcome brand-welcome" id="welcome">
+          <div style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:22px;box-shadow:0 8px 28px rgba(109,140,255,.45);margin-bottom:16px">AT</div>
+          <h2 style="font-size:21px;color:var(--fg)">欢迎使用 Algorithm <span style="color:var(--accent2)">Training</span></h2>
+          <p style="margin-top:6px">从左侧选择题目，或去「爬取」页拉取洛谷 / Codeforces 题目</p>
+          <p style="margin-top:16px;font-size:12px">提交 / 评测 / AI 使用本机服务；网页版可通过 <b style="color:var(--yellow)">start.bat</b> 启动</p>
+        </div>
+        <div class="problem-tab" id="problemTab" style="display:none">
+          <div class="problem-desc" id="problemDesc"></div>
+          <div class="splitter" id="splitter1"></div>
+          <div class="code-area">
+            <div class="code-toolbar">
+              <select id="langSelect">
+                <option value="cpp">C++ (g++)</option>
+                <option value="c">C (gcc)</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+              </select>
+              <span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 提交 · <kbd>Ctrl</kbd>+<kbd>B</kbd> 运行</span>
+              <div class="spacer"></div>
+              <button class="btn btn-ghost btn-sm" id="btnCompile">编译</button>
+              <button class="btn btn-green btn-sm" id="btnRun">▶ 运行</button>
+              <button class="btn btn-primary btn-sm" id="btnJudge">⚡ 提交</button>
+            </div>
+            <div class="editor-wrap">
+              <div class="line-numbers" id="lineNumbers">1</div>
+              <textarea class="code-input" id="codeInput" spellcheck="false" placeholder="在此输入代码..."></textarea>
+            </div>
+          </div>
+          <div class="splitter" id="splitter2"></div>
+          <div class="results-panel">
+            <div class="panel-tabs">
+              <div class="panel-tab active" data-ptab="samples">样例</div>
+              <div class="panel-tab" data-ptab="results">结果</div>
+              <div class="panel-tab" data-ptab="submissions">提交</div>
+            </div>
+            <div class="panel-body">
+              <div class="panel-content active" id="ptab-samples">
+                <div class="panel-mini-header">
+                  <span id="sampleCount">共 0 组用例</span>
+                  <span style="margin-left:auto"></span>
+                  <button class="btn btn-ghost btn-sm" id="btnAITests" title="调用 LLM 生成用例：前 2 组作为可见样例，其余纳入隐藏测试集">✨ AI 造数据</button>
+                  <button class="btn btn-green btn-sm" id="btnAddTC">+ 新增</button>
+                </div>
+                <p id="sampleAIStatus" role="status" hidden style="padding:6px 4px;font-size:12px"></p>
+                <div id="samplesBody"></div>
+                <p style="color:var(--fg3);font-size:11px;padding:6px 4px;line-height:1.6">
+                  样例仅供「运行」调试，可自由编辑；<b style="color:var(--yellow)">提交判定使用隐藏测试集</b>（不可见、不可改），与样例结果无关。
+                </p>
+              </div>
+              <div class="panel-content" id="ptab-results">
+                <div class="panel-mini-header">
+                  <span class="pass-rate" id="passRate">- / -</span>
+                  <span style="margin-left:auto"></span>
+                  <button class="btn btn-ghost" style="font-size:11px;padding:3px 10px" id="btnClearResults">清空</button>
+                </div>
+                <div id="resultsBody">
+                  <p style="color:var(--fg3);text-align:center;padding:20px">提交后此处显示各用例结果</p>
+                </div>
+              </div>
+              <div class="panel-content" id="ptab-submissions">
+                <div class="panel-mini-header">
+                  <span id="subStats">暂无提交</span>
+                </div>
+                <div id="subsBody">
+                  <p style="color:var(--fg3);text-align:center;padding:20px">点击「提交」后此处显示评测记录<br>（AC / WA / TLE / CE / RE）</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Crawl Tab -->
+      <div class="tab-content" id="tab-crawl">
+        <div class="crawl-tab" id="crawlContent">
+          <div class="crawl-section">
+            <h3>Codeforces 爬取</h3>
+            <div class="crawl-row">
+              <input type="text" id="cfUrl" placeholder="题目 URL (如 https://codeforces.com/contest/1700/problem/A)" style="flex:1">
+              <button class="btn btn-primary" id="btnCrawlCF">爬取单题</button>
+            </div>
+            <div class="crawl-row">
+              <input type="text" id="cfContest" placeholder="比赛 ID (如 1700)" style="flex:1">
+              <button class="btn btn-ghost" id="btnCrawlCFContest">爬取整场比赛</button>
+            </div>
+          </div>
+          <div class="crawl-section">
+            <h3>洛谷 爬取</h3>
+            <div class="crawl-row">
+              <input type="text" id="lgPid" placeholder="题号 (如 P1000 或 1000)" style="flex:1">
+              <button class="btn btn-primary" id="btnCrawlLG">爬取单题</button>
+            </div>
+            <div class="crawl-row">
+              <input type="text" id="lgPsId" placeholder="题单 ID (如 100)" style="flex:1">
+              <button class="btn btn-ghost" id="btnCrawlLGPs">爬取题单</button>
+            </div>
+          </div>
+          <div class="crawl-section" id="crawlResultSection" style="display:none">
+            <h3>爬取结果 <span id="crawlResultTitle"></span></h3>
+            <div id="crawlResultBody"></div>
+            <div class="crawl-actions" id="crawlActions"></div>
+          </div>
+          <div class="crawl-section" id="agentSection" style="display:none">
+            <h3>Agent 造数据</h3>
+            <div id="agentStatus"></div>
+            <div class="crawl-actions" id="agentActions"></div>
+          </div>
+          <div class="crawl-progress" id="crawlProgress" style="display:none">
+            <div class="loader"></div>
+            <span id="crawlProgressText"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats Tab -->
+      <div class="tab-content" id="tab-stats">
+        <div class="stats-tab" id="statsContent"></div>
+      </div>
+
+      <!-- Settings Tab -->
+      <div class="tab-content" id="tab-settings">
+        <div class="settings-tab">
+          <div class="settings-section">
+            <h3>评测服务</h3>
+            <div class="settings-row">
+              <label>服务地址</label>
+              <input type="text" id="wsUrl" value="ws://localhost:9876" style="width:200px">
+            </div>
+            <div class="settings-row">
+              <label>连接状态</label>
+              <span id="wsStatus" style="color:var(--red)">未连接</span>
+            </div>
+            <div class="settings-row">
+              <label>手动连接</label>
+              <button class="btn btn-ghost" id="btnConnect">连接</button>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>LLM 接口（AI 造数据 / 外部模型）</h3>
+            <div class="settings-row">
+              <label>服务商预设</label>
+              <select class="inputbox" id="llmProvider" style="width:250px">
+                <option value="openai">OpenAI 官方</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="moonshot">Moonshot (Kimi)</option>
+                <option value="zhipu">智谱 GLM</option>
+                <option value="dashscope">阿里通义（DashScope）</option>
+                <option value="anthropic">Anthropic Claude</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="custom">自定义（OpenAI 兼容）</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label>API Key</label>
+              <input type="password" class="inputbox" id="llmApiKey" placeholder="sk-..." style="width:250px">
+            </div>
+            <div class="settings-row">
+              <label>Base URL</label>
+              <input type="text" class="inputbox" id="llmBaseUrl" placeholder="https://api.openai.com/v1" style="width:250px">
+            </div>
+            <div class="settings-row">
+              <label>Model</label>
+              <div style="display:flex;gap:8px;width:310px">
+                <input type="text" class="inputbox" id="llmModel" placeholder="gpt-4o-mini" style="flex:1" list="llmModelList">
+                <datalist id="llmModelList"></datalist>
+                <button class="btn btn-ghost btn-sm" id="btnListModels" title="从接口拉取模型列表">拉取</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label>温度</label>
+              <input type="number" class="inputbox" id="llmTemp" min="0" max="2" step="0.1" value="0.7" style="width:90px">
+            </div>
+            <div class="settings-row">
+              <label></label>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-ghost" id="btnTestLLM">测试连接</button>
+                <button class="btn btn-primary" id="btnSaveLLM">保存并同步</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label>状态</label>
+              <span id="llmStatus" style="color:var(--red)">未配置</span>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>题库管理</h3>
+            <div class="import-area" id="importArea">
+              <p><b>点击或拖拽 JSON 文件导入题目</b></p>
+              <p>格式：题目数组，每题含 id/title/difficulty/tests 等字段</p>
+              <input type="file" id="importFile" accept=".json" style="display:none">
+            </div>
+            <div class="settings-row" style="margin-top:12px">
+              <label>导出进度数据</label>
+              <button class="btn btn-ghost" id="btnExport">导出</button>
+            </div>
+            <div class="settings-row">
+              <label>重置所有进度</label>
+              <button class="btn btn-red" id="btnReset">重置</button>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>关于</h3>
+            <p style="color:var(--fg2);font-size:13px;line-height:1.6">
+              <b style="color:var(--accent)">Algorithm Training Tool</b> 是一个离线算法训练助手。<br>
+              支持 C++、C、Python、Java 四种语言的编译运行和自动评测。<br>
+              内置 130+ 道精选算法题，支持用户导入自定义题目。<br>
+              做题数据默认保存在本机。联网拉题和调用模型时，只会向对应服务发送所需信息。
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+  <script src="js/app.js" defer></script>
+</body>
+</html>

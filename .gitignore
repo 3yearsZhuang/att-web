@@ -1,5 +1,10 @@
 node_modules/
 .temp/
+release/
+dist/
+out/
+coverage/
 *.log
+.env
 .DS_Store
 Thumbs.db

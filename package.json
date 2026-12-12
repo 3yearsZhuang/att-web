@@ -1,19 +1,57 @@
 {
   "name": "algorithm-training-tool",
   "version": "1.0.0",
-  "description": "可离线运行的算法学习助手：内置题库、四语言本地评测、防作弊判题与 AI 造测试数据。",
-  "main": "server.js",
+  "description": "可离线运行的算法学习桌面软件：内置题库、四语言本地评测、爬题与 AI 造测试数据。",
+  "main": "src/desktop/main.js",
+  "author": "wait-yyy",
   "scripts": {
-    "start": "node server.js"
+    "start": "node src/server/index.js",
+    "start:web": "node src/server/index.js",
+    "desktop": "electron .",
+    "check": "node scripts/check.js",
+    "test": "node --test test/*.test.js",
+    "verify": "npm run check && npm test",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis portable",
+    "dist:portable": "electron-builder --win portable",
+    "dist:installer": "electron-builder --win nsis"
   },
   "dependencies": {
     "ws": "^8.23.1"
   },
   "devDependencies": {
-    "jsdom": "^31.0.1"
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.12"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "build": {
+    "appId": "io.github.waityyy.att",
+    "productName": "Algorithm Training Tool",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "public/**/*",
+      "src/**/*",
+      "data/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
 }
