@@ -3,6 +3,7 @@
 const path = require('node:path');
 
 const PROJECT_ROOT = path.resolve(__dirname, '../..');
+const packageMetadata = require('../../package.json');
 
 function parsePort(value, fallback) {
   const parsed = Number.parseInt(value, 10);
@@ -17,7 +18,7 @@ function loadConfig(overrides = {}) {
     publicDir: path.resolve(overrides.publicDir || path.join(PROJECT_ROOT, 'public')),
     dataDir: path.resolve(overrides.dataDir || path.join(PROJECT_ROOT, 'data')),
     tmpDir: path.resolve(overrides.tmpDir || process.env.ATT_TMP_DIR || path.join(PROJECT_ROOT, '.temp', 'evaluations')),
-    version: overrides.version || '1.0.0',
+    version: overrides.version || packageMetadata.version,
   };
 }
 

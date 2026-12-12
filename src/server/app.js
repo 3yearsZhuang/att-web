@@ -7,6 +7,7 @@ const { startHttpServer } = require('./http-server');
 const { startWebSocketServer } = require('./websocket-server');
 const codeforces = require('./services/codeforces');
 const evaluator = require('./services/evaluator');
+const { createKouhuService } = require('./services/kouhu');
 const llm = require('./services/llm');
 const luogu = require('./services/luogu');
 const { createTestGenerator } = require('./services/test-generator');
@@ -16,6 +17,7 @@ async function startApplication(overrides = {}) {
   const config = loadConfig(overrides);
   const testStore = createTestStore(path.resolve(config.dataDir, 'testdata'));
   const testGenerator = createTestGenerator({ llmChat: llm.llmChat, testStore });
+  const kouhu = overrides.kouhu || createKouhuService({ llmChat: llm.llmChat });
   const logger = overrides.logger || console;
   evaluator.setTmpDirectory(config.tmpDir);
 
@@ -23,6 +25,7 @@ async function startApplication(overrides = {}) {
     ...config,
     codeforces,
     evaluator,
+    kouhu,
     llm,
     logger,
     luogu,

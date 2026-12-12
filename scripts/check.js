@@ -56,6 +56,18 @@ for (const problem of problems) {
   ids.add(problem.id);
 }
 
+const skillPath = path.join(root, 'skills', 'kouhu-mode', 'SKILL.md');
+const skillText = fs.readFileSync(skillPath, 'utf8');
+if (!/^---\r?\nname: kouhu-mode\r?\ndescription: .+\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.test(skillText)) {
+  throw new Error('kouhu-mode skill frontmatter is invalid');
+}
+if (/\[TODO:/.test(skillText)) {
+  throw new Error('kouhu-mode skill still contains scaffold placeholders');
+}
+const packageMetadata = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+if (!packageMetadata.build?.files?.includes('skills/**/*')) {
+  throw new Error('Electron build must include skills/**/*');
+}
 const indexHtml = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
 if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(indexHtml)) {
   throw new Error('Inline scripts are not allowed in public/index.html');

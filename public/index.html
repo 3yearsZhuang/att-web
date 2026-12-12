@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Algorithm Training Tool - 离线算法训练助手</title>
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/kouhu.css">
   <meta name="color-scheme" content="dark">
 </head>
 <body>
@@ -81,6 +82,7 @@
                 <option value="python">Python</option>
                 <option value="java">Java</option>
               </select>
+              <button class="btn btn-kouhu btn-sm" id="btnKouhuMode" title="只根据你的口述生成代码">✦ 口胡挑战</button>
               <span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 提交 · <kbd>Ctrl</kbd>+<kbd>B</kbd> 运行</span>
               <div class="spacer"></div>
               <button class="btn btn-ghost btn-sm" id="btnCompile">编译</button>
@@ -134,8 +136,61 @@
             </div>
           </div>
         </div>
-      </div>
+        <div class="kouhu-workspace" id="kouhuWorkspace" hidden>
+          <div class="kouhu-header">
+            <button class="btn btn-ghost btn-sm" id="btnKouhuBack">← 返回代码</button>
+            <div class="kouhu-heading">
+              <h2>口胡挑战</h2>
+              <p id="kouhuProblemTitle">请选择题目</p>
+            </div>
+            <label class="kouhu-language">
+              <span>生成语言</span>
+              <select id="kouhuLanguageSelect">
+                <option value="cpp">C++ (g++)</option>
+                <option value="c">C (gcc)</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+              </select>
+            </label>
+            <button class="btn btn-primary" id="btnKouhuGenerate">按口述生成</button>
+          </div>
+          <div class="kouhu-grid">
+            <aside class="kouhu-card kouhu-problem-panel">
+              <div class="kouhu-card-head">
+                <span>题目约束</span>
+                <span class="kouhu-chip">AI 只读</span>
+              </div>
+              <div class="kouhu-problem-brief" id="kouhuProblemBrief"></div>
+            </aside>
+            <section class="kouhu-card kouhu-narration-panel">
+              <div class="kouhu-card-head">
+                <span>你的口述思路</span>
+                <span id="kouhuCharCount">0 / 12000</span>
+              </div>
+              <textarea id="kouhuNarration" maxlength="12000" spellcheck="false" placeholder="把完整解法说出来。例如：先把输入存进数组，然后从 1 到 n 枚举；求出总和；遇到负数加到 negativeSum；最后输出总和和 negativeSum。&#10;&#10;你没有说到的边界、分支和特殊处理不会由 AI 补齐。"></textarea>
+              <div class="kouhu-tip">
+                <b>挑战规则</b>
+                <span>AI 只翻译你明确说出的思路。题面用于读取输入输出和发现遗漏，遗漏项会在提交后揭示。</span>
+              </div>
+              <div class="kouhu-status" id="kouhuStatus" role="status">等待口述</div>
+            </section>
+            <section class="kouhu-card kouhu-preview-panel">
+              <div class="kouhu-card-head">
+                <span>生成预览</span>
+                <span id="kouhuAuditBadge" class="kouhu-chip">尚未生成</span>
+              </div>
+              <textarea id="kouhuCodePreview" spellcheck="false" readonly placeholder="AI 根据口述生成的代码会显示在这里"></textarea>
+              <div class="kouhu-audit" id="kouhuAuditBox" hidden></div>
+              <div class="kouhu-actions">
+                <button class="btn btn-ghost btn-sm" id="btnKouhuCopy" disabled>复制代码</button>
+                <button class="btn btn-green btn-sm" id="btnKouhuApply" disabled>应用到编辑器</button>
+              </div>
+            </section>
+          </div>
+          <section class="kouhu-report" id="kouhuReport" hidden></section>
+        </div>
 
+      </div>
       <!-- Crawl Tab -->
       <div class="tab-content" id="tab-crawl">
         <div class="crawl-tab" id="crawlContent">
@@ -202,7 +257,7 @@
             </div>
           </div>
           <div class="settings-section">
-            <h3>LLM 接口（AI 造数据 / 外部模型）</h3>
+            <h3>LLM 接口（AI 造数据 / 口胡挑战 / 外部模型）</h3>
             <div class="settings-row">
               <label>服务商预设</label>
               <select class="inputbox" id="llmProvider" style="width:250px">
@@ -269,6 +324,7 @@
             <p style="color:var(--fg2);font-size:13px;line-height:1.6">
               <b style="color:var(--accent)">Algorithm Training Tool</b> 是一个离线算法训练助手。<br>
               支持 C++、C、Python、Java 四种语言的编译运行和自动评测。<br>
+              口胡挑战会把明确口述严格转换为代码，并由独立审查阻止擅自补全思路。<br>
               内置 130+ 道精选算法题，支持用户导入自定义题目。<br>
               做题数据默认保存在本机。联网拉题和调用模型时，只会向对应服务发送所需信息。
             </p>
@@ -282,5 +338,6 @@
 <div class="toast" id="toast"></div>
 
   <script src="js/app.js" defer></script>
+  <script src="js/kouhu.js" defer></script>
 </body>
 </html>

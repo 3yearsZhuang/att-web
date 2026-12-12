@@ -123,6 +123,7 @@ async function init() {
     flushCodeSave();
     state.currentLang = e.target.value;
     if (state.currentProblem) loadCode();
+    window.KouhuMode?.onLanguageChanged?.(state.currentLang);
   };
   
   document.getElementById('btnJudge').onclick = judge;
@@ -336,6 +337,7 @@ function selectProblem(problem) {
   renderSubmissions();
   switchPanel('samples');
   renderProblemList();
+  window.KouhuMode?.onProblemChanged?.(problem);
 }
 
 function loadCode() {
@@ -531,6 +533,7 @@ function connectWS() {
       state.pendingEvaluations.clear();
       state.visibleEvaluationId = null;
       clearAIRequests();
+      window.KouhuMode?.onDisconnected?.();
       setWSStatus('offline', '未连接');
       document.getElementById('wsHint').style.display = 'inline';
       // 自动重试
@@ -580,6 +583,7 @@ function sendEvaluation(message, request) {
 
 let msgId = 0;
 function handleWSMessage(msg) {
+  window.KouhuMode?.handleMessage?.(msg);
   if (msg.type === 'crawl-progress') {
     const requestId = msg.requestId ?? msg.id;
     if (state.crawlRequestId === null || (requestId != null && requestId !== state.crawlRequestId)) return;
@@ -655,6 +659,9 @@ function handleJudgeResult(msg, request, visible) {
     verdict, passed, total, maxTime,
     detail: failures.join('　'),
   });
+  window.KouhuMode?.recordJudgeResult?.(request.kouhuChallenge, {
+    verdict, passed, total, maxTime, error: msg.error || null, at: request.at,
+  });
 
   if (!visible) return;
   showEvaluationResults(msg.error ? [{ error: msg.error, stage: msg.stage }] : results, false);
@@ -697,9 +704,14 @@ function judge() {
     language: state.currentLang,
     sourceCode: code,
   };
+  const kouhuChallenge = window.KouhuMode?.getSubmissionContext?.(
+    state.currentProblem.id,
+    state.currentLang,
+    code,
+  ) || null;
   const request = {
     resultType: 'judge-result', problemId: state.currentProblem.id, lang: message.language,
-    code, at: Date.now(), hiddenCount: hidden.length,
+    code, at: Date.now(), hiddenCount: hidden.length, kouhuChallenge,
   };
   if (!sendEvaluation(message, request)) return;
   showToast(`已提交，正在跑 ${hidden.length} 组隐藏测试…`);
@@ -1531,6 +1543,30 @@ function showToast(msg, type) {
 // Auto-save code on input and before the page closes.
 document.getElementById('codeInput').addEventListener('input', queueCodeSave);
 window.addEventListener('pagehide', flushCodeSave);
+
+window.ATT = Object.freeze({
+  getCurrentProblem: () => state.currentProblem,
+  getCurrentLanguage: () => state.currentLang,
+  getCurrentCode: () => document.getElementById('codeInput').value,
+  getLLMConfig: () => getLLMConfig(),
+  validateLLMConfig,
+  sendMessage: sendWS,
+  nextMessageId: () => ++msgId,
+  showToast,
+  setCode(code) {
+    const input = document.getElementById('codeInput');
+    input.value = String(code ?? '');
+    updateLineNumbers();
+    queueCodeSave();
+  },
+  setLanguage(language) {
+    if (!Object.hasOwn(TEMPLATES, language) || language === state.currentLang) return;
+    flushCodeSave();
+    state.currentLang = language;
+    document.getElementById('langSelect').value = language;
+    if (state.currentProblem) loadCode();
+  },
+});
 
 // Start
 init();

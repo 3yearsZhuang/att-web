@@ -1,8 +1,8 @@
 # Algorithm Training Tool (ATT)
 
-ATT 是面向算法课程和竞赛备考的本地练习软件。页面在同一处提供选题、代码编辑、样例运行和提交判题，内置 **133 道题、318 组样例**，支持 C++、C、Python 和 Java。安装依赖及所需工具链后，题库、编辑、运行、判题和进度统计可离线使用。
+ATT 是面向算法课程和竞赛备考的本地练习软件。页面在同一处提供选题、代码编辑、样例运行、提交判题和口胡挑战，内置 **133 道题、318 组样例**，支持 C++、C、Python 和 Java。安装依赖及所需工具链后，题库、编辑、运行、判题和进度统计可离线使用。
 
-[快速开始](#快速开始) · [做题与题库](#做题与题库) · [判题规则](#判题规则) · [AI 造数据](#ai-造数据) · [技术参考](#技术参考) · [自检与排查](#自检与排查)
+[快速开始](#快速开始) · [做题与题库](#做题与题库) · [判题规则](#判题规则) · [AI 造数据](#ai-造数据) · [口胡挑战](#口胡挑战) · [技术参考](#技术参考) · [自检与排查](#自检与排查)
 
 ## 快速开始
 
@@ -103,6 +103,23 @@ npm start
 
 命令行可通过 `LLM_PROVIDER`、`LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL` 和 `LLM_TEMPERATURE` 设置服务端默认配置。造数据按**本次请求配置 → 当前连接配置 → 服务端环境变量**的顺序选取配置。
 
+## 口胡挑战
+
+口胡挑战是题目页中的可选模式。选择题库题目并打开代码区后，点击工具栏的「✦ 口胡挑战」即可进入。用户描述完整解法，AI 阅读题面后直接生成当前语言的代码。
+
+挑战规则由仓库内的 [kouhu-mode Skill](./skills/kouhu-mode/SKILL.md) 约束。
+
+- 用户口述是算法决策的唯一来源。
+- 题面只用于理解输入输出、数据范围和检查遗漏，不会自动补齐用户没有说出的算法。
+- 循环规则、数据结构、边界情况、特殊分支、初始化方式和并列处理都必须明确口述。
+- AI 可以生成语言模板、输入输出解析和题面要求的框架代码。
+- 未描述的决定以遗漏项或 `TODO(KOUHU)` 保留，不会由 AI 猜测。
+- 生成完成后还会执行一次独立审查。审查发现代码存在口述未支持的逻辑时，代码预览仍可查看，但「应用到编辑器」会被禁用。
+- 隐藏测试不会发送给模型。挑战提交后，页面根据公开题面和本次口述显示遗漏复盘。
+
+口胡草稿、生成结果、已应用代码和挑战记录按「题目 ID + 语言」保存在浏览器 `att-kouhu-v1` 中。应用代码后可以继续使用普通编译、样例运行和隐藏测试提交。只有编辑器里的代码仍与口胡应用结果完全一致时，本次提交才会计入口胡挑战记录。
+
+口胡挑战复用「设置 → LLM 接口」中的模型配置。一次生成包含代码生成和约束审查两次模型调用。
 ## 技术参考
 
 ### 组件与数据
@@ -112,7 +129,8 @@ npm start
 ```text
 浏览器 ── HTTP 9877 ──────► src/server ──► public/、data/problems.json
 浏览器 ── WebSocket 9876 ─► src/server ──► 本机编译器、解释器和 JVM
-                                      └──► data/testdata/、模型接口与题站
+                                      ├──► data/testdata/、模型接口与题站
+                                      └──► skills/kouhu-mode/SKILL.md
 ```
 
 | 数据 | 位置 |
@@ -121,10 +139,11 @@ npm start
 | 做题状态、代码草稿、提交记录 | 浏览器 `att-progress`、`att-submissions` |
 | 导入题目、编辑后的样例、提交用例快照 | 浏览器 `att-imported-problems`、`att-custom-tests`、`att-judge-tests` |
 | 服务地址、面板布局和已保存的模型配置 | 浏览器 `att-ws-url`、`att-split`、`att-llm-*` |
+| 口胡草稿、生成结果和挑战记录 | 浏览器 `att-kouhu-v1` |
 
 「导出进度」把做题状态和草稿写入 `att-progress-YYYY-MM-DD.json`，用于查看和归档。「导入题库」读取题目数组。「重置」清除做题状态和草稿。完整迁移涉及浏览器站点数据和项目的 `data/testdata/` 文件。
 
-已保存的 API Key 以明文写入浏览器本地存储，经 WebSocket 发送给评测服务，再由评测服务用它向所配置的模型端点认证。AI 造数据发送题面、约束及最多三组原始样例。评测时，源码通过 WebSocket 交给本机服务执行。
+已保存的 API Key 以明文写入浏览器本地存储，经 WebSocket 发送给评测服务，再由评测服务用它向所配置的模型端点认证。AI 造数据发送题面、约束及最多三组原始样例。口胡挑战发送净化后的题面、最多两组可见样例、目标语言和用户口述，不会发送隐藏测试。评测时，源码通过 WebSocket 交给本机服务执行。
 
 评测使用启动服务的系统账号权限，HTTP 和 WebSocket 默认监听所有网络接口。请在本机运行可信代码，并通过防火墙限制其他设备对两个端口的访问。
 
@@ -143,6 +162,7 @@ npm start
 | `set-llm-config` | `id` 和模型配置字段 | `llm-config-set`，含 `ok` 和可选 `model` |
 | `llm-test` / `llm-list-models` | `id` 和模型配置字段 | `llm-test-result` / `llm-models-result` |
 | `generate-tests` | `id`、`problem`、可选 `llmConfig` | `agent-progress` → `agent-result`，成功时含 `tests`、`judgeTests`、`savedTo` |
+| `kouhu-generate` | `id`、`problem`、`language`、`narration`、可选 `llmConfig` | `kouhu-progress` → `kouhu-result`，含代码、遗漏项、审查结果和 `applyable` |
 
 `language` 取 `cpp`、`c`、`python` 或 `java`。提交结果的 `results` 用例对象包含从 0 开始的 `id`，以及 `pass`、`stdout`、`stderr`、`code`、`signal`、`timeOut`、`time`、`expected` 和 `actual`。`time` 以毫秒计。`source: "builtin"` 表示使用随请求提交的用例，来源可以是内置题或导入题。
 
@@ -160,7 +180,7 @@ print(sum(map(int, input().split())))
 
 把第一组可见样例的期望输出改成 `999`。再次「运行」应为 `2 / 3`，再次「提交」应为 `3 / 3`。刷新后检查修改的样例和代码草稿是否保留。这个流程可同时验证连接、语言工具链、样例保存和提交用例的来源。
 
-修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性，并执行测试用例解析、数据持久化、HTTP/WebSocket 和 Python 判题回归测试。
+修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式及 Python 判题回归测试。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
 
 ### 常见问题
 

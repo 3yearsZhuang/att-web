@@ -1,0 +1,3 @@
+interface:
+  display_name: "口胡挑战"
+  short_description: "只按口述思路生成代码的严格挑战模式"

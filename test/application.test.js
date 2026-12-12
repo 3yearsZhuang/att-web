@@ -8,6 +8,7 @@ const test = require('node:test');
 const WebSocket = require('ws');
 
 const { startApplication } = require('../src/server/app');
+const packageMetadata = require('../package.json');
 
 test('serves the UI and data and accepts WebSocket pings', { timeout: 10000 }, async () => {
   const root = path.resolve(__dirname, '..');
@@ -30,7 +31,7 @@ test('serves the UI and data and accepts WebSocket pings', { timeout: 10000 }, a
     assert.deepEqual(await healthResponse.json(), {
       ok: true,
       service: 'algorithm-training-tool',
-      version: '1.0.0',
+      version: packageMetadata.version,
     });
 
     const problemsResponse = await fetch(`${application.urls.http}/problems.json`);

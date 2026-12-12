@@ -7,7 +7,7 @@ function send(socket, payload) {
 }
 
 async function handleMessage(message, socket, services, socketLLMConfig) {
-  const { evaluator, llm, logger } = services;
+  const { evaluator, kouhu, llm, logger } = services;
 
   switch (message.type) {
     case 'ping':
@@ -52,6 +52,26 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
       return socketLLMConfig;
     }
 
+    case 'kouhu-generate': {
+      if (!message.problem || typeof message.problem !== 'object') throw new Error('缺少题目信息');
+      logger.info?.('[Kouhu] Generate:', message.problem.title, message.language);
+      try {
+        const config = llm.getLLMConfig(message.llmConfig, socketLLMConfig);
+        const result = await kouhu.generate({
+          config,
+          problem: message.problem,
+          language: message.language,
+          narration: message.narration,
+          onProgress(progress) {
+            send(socket, { type: 'kouhu-progress', id: message.id, ...progress });
+          },
+        });
+        send(socket, { type: 'kouhu-result', id: message.id, ...result });
+      } catch (error) {
+        send(socket, { type: 'kouhu-result', id: message.id, error: error.message });
+      }
+      return socketLLMConfig;
+    }
     case 'judge': {
       if (!message.problem || typeof message.problem !== 'object') {
         throw new Error('缺少题目信息');
