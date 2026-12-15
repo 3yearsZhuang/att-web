@@ -38,6 +38,8 @@ const requiredFiles = [
   'public/js/translate.js',
   'public/js/ui-language.js',
   'public/js/rich-text.js',
+  'public/js/diagnostics.js',
+  'public/js/code-errors.js',
   'public/vendor/markdown-it/markdown-it.min.js',
   'public/vendor/katex/katex.min.js',
   'public/vendor/katex/katex.min.css',

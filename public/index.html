@@ -97,7 +97,10 @@
             </div>
             <div class="editor-wrap">
               <div class="line-numbers" id="lineNumbers">1</div>
-              <textarea class="code-input" id="codeInput" spellcheck="false" placeholder="在此输入代码..."></textarea>
+              <div class="editor-input-wrap">
+                <div class="editor-annotations" id="editorAnnotations" aria-hidden="true"></div>
+                <textarea class="code-input" id="codeInput" spellcheck="false" wrap="off" placeholder="在此输入代码..."></textarea>
+              </div>
             </div>
           </div>
           <div class="splitter" id="splitter2"></div>
@@ -471,6 +474,8 @@
   <script src="vendor/markdown-it/markdown-it.min.js" defer></script>
   <script src="vendor/katex/katex.min.js" defer></script>
   <script src="js/rich-text.js" defer></script>
+  <script src="js/diagnostics.js" defer></script>
+  <script src="js/code-errors.js" defer></script>
   <script src="js/app.js" defer></script>
   <script src="js/kouhu.js" defer></script>
   <script src="js/translate.js" defer></script>

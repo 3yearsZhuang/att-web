@@ -38,6 +38,8 @@ ATT 有两种共享同一套服务端代码的运行形态。
 
 题面富文本由 `public/js/rich-text.js` 统一渲染：先抽出 `$...$`、`$$...$$`、`\(...\)`、`\[...\]` 数学片段交给 KaTeX（跳过代码块与行内代码），剩余部分由 markdown-it 渲染，禁止原始 HTML，最后把占位符换回公式 HTML。`translate.js`、`app.js` 的降级渲染和 `kouhu.js` 的题面预览都调用它，翻译后的题面同样走这条渲染链路。服务端 `src/server/utils/rich-text-source.js` 把爬取到的题面片段规范成 Markdown/LaTeX 文本，只转换常见块级标签、列表项和图片，避免误删公式里的 `<`、`>` 比较符；界面语言翻译的 DOM 遍历会跳过 `.katex` 节点，避免译文破坏公式排版。
 
+代码报错定位由浏览器端两个模块完成：`public/js/diagnostics.js` 解析评测服务返回的编译器或解释器原始输出（g++/gcc 的 `file:line:col: error` 与 caret 范围、javac 多语言错误及 caret 行、Python `SyntaxError` 块与 `Sorry:` 单行错误、Python/Java 运行时堆栈），生成 `{ stage, line, column, endColumn, message }` 诊断数组；`public/js/code-errors.js` 根据诊断在编辑器文本层上方绘制行高亮与波浪线，同步行号标红与滚动，并在 `app.js` 渲染「结果」面板时提供点击跳转到代码行列的能力。代码编辑后会移除已改动行对应的诊断，下次编译或运行重新解析；原始报错文本始终保留在可展开的详情中。
+
 ## 安全边界
 
 - Electron 渲染进程关闭 Node.js 集成，并启用上下文隔离和 Chromium 沙箱。

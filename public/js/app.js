@@ -6,6 +6,8 @@ const state = {
   currentProblem: null,
   currentLang: 'cpp',
   results: [],
+  resultsRunMode: false,
+  codeDiagnostics: [],
   pendingEvaluations: new Map(),
   visibleEvaluationId: null,
   pendingAI: new Map(),
@@ -163,6 +165,7 @@ function applyCustomCodeTemplate() {
       !confirm(`应用模板会替换当前 ${languageName} 代码，已填写的内容将被覆盖。是否继续？`)) return;
   if (!saveCustomCodeTemplate(false)) return;
   codeInput.value = source;
+  clearCodeDiagnostics();
   updateLineNumbers();
   saveCode();
   closeCodeTemplateEditor(true);
@@ -319,7 +322,10 @@ async function init() {
   
   // Code editor
   const codeInput = document.getElementById('codeInput');
-  codeInput.oninput = updateLineNumbers;
+  codeInput.oninput = () => {
+    window.ATTCodeErrors?.handleInput?.();
+    updateLineNumbers();
+  };
   codeInput.onkeydown = (e) => {
     if (e.key === 'Tab') {
       e.preventDefault();
@@ -327,6 +333,7 @@ async function init() {
       const end = codeInput.selectionEnd;
       codeInput.value = codeInput.value.substring(0, start) + '    ' + codeInput.value.substring(end);
       codeInput.selectionStart = codeInput.selectionEnd = start + 4;
+      window.ATTCodeErrors?.handleInput?.();
       updateLineNumbers();
       queueCodeSave();
     }
@@ -346,6 +353,13 @@ async function init() {
   document.getElementById('btnAddTC').onclick = addTC;
   document.getElementById('btnAITests').onclick = aiGenerateForCurrent;
   document.getElementById('samplesBody').addEventListener('input', onSampleEdit);
+  document.getElementById('resultsBody').addEventListener('click', (e) => {
+    const item = e.target?.closest?.('.diag-item');
+    if (!item) return;
+    const index = Number(item.dataset.diagIndex);
+    if (!Number.isInteger(index)) return;
+    window.ATTCodeErrors?.jumpTo?.(index);
+  });
   document.getElementById('wsUrl').onchange = (e) => {
     localStorage.setItem('att-ws-url', e.target.value);
     connectWS();
@@ -545,6 +559,7 @@ function loadCode() {
   const prog = state.progress[state.currentProblem.id];
   const codeInput = document.getElementById('codeInput');
   codeInput.value = prog?.code?.[state.currentLang] ?? getCodeTemplate(state.currentLang);
+  clearCodeDiagnostics();
   updateLineNumbers();
 }
 
@@ -813,8 +828,20 @@ function handleWSMessage(msg) {
     showToast(msg.error ? '运行失败:' + msg.error.substring(0, 80) : `运行完成 exit=${msg.code} ${msg.time}ms`, msg.error || msg.code !== 0 ? 'error' : 'success');
   } else if (msg.type === 'compile-result') {
     if (msg.error) {
-      showToast('编译失败: ' + msg.error.substring(0, 100), 'error');
+      state.results = [{ error: msg.error, stage: 'compile' }];
+      state.resultsRunMode = false;
+      state.visibleEvaluationId = null;
+      renderResults();
+      switchPanel('results');
+      const count = state.codeDiagnostics.length;
+      showToast(count ? `编译失败：${count} 个错误` : '编译失败: ' + msg.error.substring(0, 100), 'error');
     } else {
+      if (!state.results.length || state.results[0]?.error) {
+        state.results = [];
+        renderResults();
+      } else {
+        clearCodeDiagnostics();
+      }
       showToast('编译成功', 'success');
     }
   } else if (msg.type === 'llm-test-result') {
@@ -957,6 +984,112 @@ function compileCode() {
 }
 
 // ===== Render Results =====
+function parseErrorDiagnostics(raw, stage) {
+  try {
+    const diagnostics = window.ATTDiagnostics?.parseError?.(raw, { language: state.currentLang, stage });
+    return Array.isArray(diagnostics) ? diagnostics : [];
+  } catch (e) {
+    console.warn('解析报错信息失败', e);
+    return [];
+  }
+}
+
+function applyCodeDiagnostics(diagnostics) {
+  state.codeDiagnostics = diagnostics;
+  if (diagnostics.length) window.ATTCodeErrors?.setDiagnostics?.(diagnostics);
+  else window.ATTCodeErrors?.clear?.();
+}
+
+function clearCodeDiagnostics() {
+  state.codeDiagnostics = [];
+  window.ATTCodeErrors?.clear?.();
+}
+
+function diagnosticLocationText(diag) {
+  if (!Number.isInteger(diag.line)) return diag.stage === 'runtime' ? '运行时错误' : '编译错误';
+  return diag.column ? `第 ${diag.line} 行，第 ${diag.column} 列` : `第 ${diag.line} 行`;
+}
+
+function renderDiagnosticList(diagnostics) {
+  return `<div class="diag-list">${diagnostics.map((diag, index) => {
+    const runtime = diag.stage === 'runtime';
+    return `<button type="button" class="diag-item${runtime ? ' runtime' : ''}" data-diag-index="${index}" title="点击跳转到代码中的位置">
+      <span class="diag-icon">!</span>
+      <span class="diag-content">
+        <span class="diag-loc">${escapeHtml(diagnosticLocationText(diag))}</span>
+        <span class="diag-msg">${escapeHtml(diag.message)}</span>
+      </span>
+      <span class="diag-jump">定位 ↗</span>
+    </button>`;
+  }).join('')}</div>`;
+}
+
+function renderRawErrorLines(err) {
+  return String(err).split('\n').map((line) => {
+    const isError = /error:|Error:|错误|undefined reference|ld returned/.test(line);
+    const fileMatch = line.match(/^([^\s(]+\.(?:cpp|c|h|hpp|java|py)):(\d+):/);
+    const filePart = fileMatch ? `<span class="err-file">${escapeHtml(fileMatch[1])}</span>:${fileMatch[2]}:` : '';
+    const contentPart = fileMatch ? escapeHtml(line.substring(fileMatch[0].length)) : escapeHtml(line);
+    return `<div class="${isError ? 'err-line' : ''}">${filePart}${contentPart}</div>`;
+  }).join('');
+}
+
+function renderCompileErrorPanel(err, stage, diagnostics) {
+  const runtime = stage === 'runtime';
+  const title = runtime ? '运行出错' : '编译失败';
+  const stageLabel = runtime ? '运行阶段' : '编译阶段';
+  const count = diagnostics.length;
+  const detail = count
+    ? `${renderDiagnosticList(diagnostics)}<details class="compile-raw"><summary>原始报错信息</summary><pre>${escapeHtml(err)}</pre></details>`
+    : `<pre>${renderRawErrorLines(err)}</pre>`;
+  const note = count
+    ? '点击错误项可跳转到代码对应行；编辑器中的红色波浪线和行号标红表示出错位置。'
+    : '提示：请检查代码语法、缺少的头文件、变量声明等问题。常见原因：缺少 #include、变量未声明、括号不匹配等。';
+  return `<div class="compile-error-panel${runtime ? ' runtime' : ''}">
+    <div class="compile-error-header">
+      <span class="err-icon">!</span>
+      <span class="err-title">${title}</span>
+      ${count ? `<span class="err-count">${count} 个错误</span>` : ''}
+      <span class="err-stage">${stageLabel}</span>
+    </div>
+    <div class="compile-error-body">
+      ${detail}
+      <div class="err-note">${note}</div>
+    </div>
+  </div>`;
+}
+
+function collectRuntimeDiagnostics(results) {
+  const found = [];
+  const seen = new Set();
+  for (const result of results || []) {
+    if (!result || result.pass || typeof result.stderr !== 'string' || !result.stderr.trim()) continue;
+    for (const diag of parseErrorDiagnostics(result.stderr, 'runtime')) {
+      const key = `${diag.line ?? ''}:${diag.column ?? ''}:${diag.message}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push(diag);
+      if (found.length >= 20) return found;
+    }
+  }
+  return found;
+}
+
+function renderRuntimeErrorBanner(diagnostics) {
+  return `<div class="compile-error-panel runtime">
+    <div class="compile-error-header">
+      <span class="err-icon">!</span>
+      <span class="err-title">运行时错误</span>
+      <span class="err-count">${diagnostics.length} 处</span>
+      <span class="err-stage">程序运行阶段</span>
+    </div>
+    <div class="compile-error-body">
+      ${renderDiagnosticList(diagnostics)}
+      <div class="err-note">点击错误项可跳转到代码对应行；橙色波浪线标出运行出错位置。</div>
+    </div>
+  </div>`;
+}
+
 function renderResults() {
   const body = document.getElementById('resultsBody');
   const passRate = document.getElementById('passRate');
@@ -965,35 +1098,17 @@ function renderResults() {
     body.innerHTML = '<p style="color:var(--fg3);text-align:center;padding:20px">提交后此处显示用例结果</p>';
     passRate.textContent = '- / -';
     passRate.className = 'pass-rate';
+    clearCodeDiagnostics();
     return;
   }
   
   if (state.results[0]?.error) {
     const err = state.results[0].error;
-    // Parse common compiler error patterns
-    const lines = err.split('\n');
-    const errLines = lines.filter(l => /error:|Error:|错误|undefined reference|ld returned/.test(l));
-    const allLines = lines.map((line, i) => {
-      const isError = /error:|Error:|错误|undefined reference|ld returned/.test(line);
-      const fileMatch = line.match(/^([^\s(]+\.(?:cpp|c|h|hpp|java|py)):(\d+):/);
-      const filePart = fileMatch ? `<span class="err-file">${escapeHtml(fileMatch[1])}</span>:${fileMatch[2]}:` : '';
-      const contentPart = fileMatch ? escapeHtml(line.substring(fileMatch[0].length)) : escapeHtml(line);
-      return `<div class="${isError ? 'err-line' : ''}">${filePart}${contentPart}</div>`;
-    }).join('');
-    
-    body.innerHTML = `<div class="compile-error-panel">
-      <div class="compile-error-header">
-        <span class="err-icon">!</span>
-        <span class="err-title">编译失败</span>
-        <span class="err-stage">${state.results[0].stage === 'compile' ? '编译阶段' : '运行阶段'}</span>
-      </div>
-      <div class="compile-error-body">
-        ${errLines.length > 0 ? `<div style="margin-bottom:8px;color:var(--fg3);font-size:11px">关键错误行 (${errLines.length} 条):</div>` : ''}
-        <pre>${allLines}</pre>
-        <div class="err-note">提示：请检查代码语法、缺少的头文件、变量声明等问题。常见原因：缺少 #include、变量未声明、括号不匹配等。</div>
-      </div>
-    </div>`;
-    passRate.textContent = '编译失败';
+    const stage = state.results[0].stage === 'runtime' ? 'runtime' : 'compile';
+    const diagnostics = parseErrorDiagnostics(err, stage);
+    applyCodeDiagnostics(diagnostics);
+    body.innerHTML = renderCompileErrorPanel(err, stage, diagnostics);
+    passRate.textContent = stage === 'runtime' ? '运行出错' : '编译失败';
     passRate.className = 'pass-rate none-pass';
     return;
   }
@@ -1002,8 +1117,11 @@ function renderResults() {
   const total = state.results.length;
   passRate.textContent = `${passed} / ${total}`;
   passRate.className = 'pass-rate ' + (passed === total ? 'all-pass' : (passed === 0 ? 'none-pass' : ''));
+
+  const runtimeDiagnostics = collectRuntimeDiagnostics(state.results);
+  applyCodeDiagnostics(runtimeDiagnostics);
   
-  body.innerHTML = state.results.map((r, i) => {
+  body.innerHTML = (runtimeDiagnostics.length ? renderRuntimeErrorBanner(runtimeDiagnostics) : '') + state.results.map((r, i) => {
     const cls = r.pass ? 'pass' : 'fail';
     const statusText = r.pass ? '通过' : '失败';
     const isRun = state.resultsRunMode === true;
@@ -1630,6 +1748,10 @@ function addCrawledBatch() {
 
 // ===== Utils =====
 function updateLineNumbers() {
+  if (window.ATTCodeErrors?.refreshGutter) {
+    window.ATTCodeErrors.refreshGutter();
+    return;
+  }
   const lines = document.getElementById('codeInput').value.split('\n').length;
   document.getElementById('lineNumbers').innerHTML = Array.from({length: lines}, (_, i) => i + 1).join('<br>');
   document.getElementById('lineNumbers').scrollTop = 0;
@@ -1760,6 +1882,7 @@ window.ATT = Object.freeze({
   setCode(code) {
     const input = document.getElementById('codeInput');
     input.value = String(code ?? '');
+    clearCodeDiagnostics();
     updateLineNumbers();
     queueCodeSave();
   },

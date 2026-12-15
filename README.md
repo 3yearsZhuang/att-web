@@ -56,7 +56,7 @@ npm start
 ## 做题与题库
 
 1. **选题。** 按标题、标签或难度筛选。「随机一题」优先选择尚未尝试的题。
-2. **写代码并调试。** 切换到所需语言，在「样例」面板添加或编辑输入和期望输出。按 `Ctrl+B` 或点「运行」批量执行。编辑器内按 `Ctrl+S` 可立即保存草稿，切题或切换语言时也会保存。点代码工具栏的「模板」可按语言自定义新题的初始代码；模板保存在当前浏览器，已有草稿不受影响，也可在确认后保存并应用到当前代码。
+2. **写代码并调试。** 切换到所需语言，在「样例」面板添加或编辑输入和期望输出。按 `Ctrl+B` 或点「运行」批量执行。编辑器内按 `Ctrl+S` 可立即保存草稿，切题或切换语言时也会保存。点代码工具栏的「模板」可按语言自定义新题的初始代码；模板保存在当前浏览器，已有草稿不受影响，也可在确认后保存并应用到当前代码。编译或运行出错时，编辑器会在对应行叠加高亮和红色/橙色波浪线、把行号标红，并在「结果」面板列出可点击的错误项（含行号、列号与报错信息）；点击错误项会跳转到代码中的出错位置，修改该行后对应标注自动消失。「编译」「运行」「提交」都会触发这套报错定位。
 3. **提交并复盘。** 按 `Ctrl+Enter` 或点「提交」。在「结果」查看用例通过情况，在「提交」回看每题最近 30 条记录及其代码快照。
 4. **翻译题面。** 打开非中文题面（如从 Codeforces 爬取的英文题）时会自动弹出 Chrome 风格的「翻译英语页面？」提示：选择目标语言（默认中文简体），可勾选「始终翻译」让后续外语题面自动翻译，点「翻译」即可翻译标题、描述、格式与数据范围；也可在题面面板工具栏手动翻译，并在免费引擎与 AI 翻译间切换。译文会在当前会话内缓存，可随时切换原文/译文。
 5. **语言翻译器。** 点右上角「🌐 翻译器」打开浮窗，可翻译任意文本，支持中、英、日、法、德、西互译。默认使用**免费翻译引擎**（Bing 翻译，国内网络可直连；失败自动切换 Google 备用通道），无需任何 API 配置，联网即可用；也可切换到 AI 翻译（需 LLM 配置）。支持粘贴页面选中文本、交换语言、勾选「自动」后输入停顿即自动翻译、复制译文，按 `Ctrl+Enter` 快速翻译。
@@ -129,7 +129,7 @@ npm start
 
 ### 组件与数据
 
-`public/` 使用原生 HTML、CSS 和 JavaScript。模块划分、桌面数据目录及安全边界见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。题面 Markdown 与 LaTeX 由 `public/js/rich-text.js` 调用 `public/vendor/` 下的 markdown-it 和 KaTeX 渲染，来源版本与许可见 [public/vendor/README.md](./public/vendor/README.md)；两个库缺失时自动退回纯文本。
+`public/` 使用原生 HTML、CSS 和 JavaScript。模块划分、桌面数据目录及安全边界见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。题面 Markdown 与 LaTeX 由 `public/js/rich-text.js` 调用 `public/vendor/` 下的 markdown-it 和 KaTeX 渲染，来源版本与许可见 [public/vendor/README.md](./public/vendor/README.md)；两个库缺失时自动退回纯文本。代码报错由 `public/js/diagnostics.js` 解析 g++/gcc、javac、Python 的编译与运行时报错，`public/js/code-errors.js` 负责在编辑器上绘制行高亮、波浪线并支持点击定位。
 
 ```text
 浏览器 ── HTTP 9877 ──────► src/server ──► public/、data/problems.json
@@ -194,7 +194,7 @@ print(sum(map(int, input().split())))
 
 把第一组可见样例的期望输出改成 `999`。再次「运行」应为 `2 / 3`，再次「提交」应为 `3 / 3`。刷新后检查修改的样例和代码草稿是否保留。这个流程可同时验证连接、语言工具链、样例保存和提交用例的来源。
 
-修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式、翻译服务及 Python 判题回归测试。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
+修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式、翻译服务、报错解析及 Python 判题回归测试。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
 
 所有改动请走分支加 Pull Request 合入 `main`，提交信息、验证要求和分支保护见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
