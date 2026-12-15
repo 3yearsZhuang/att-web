@@ -59,7 +59,9 @@ npm start
 
 发现比当前版本更新的 GitHub Release 或 `main` 分支版本号后，顶部「检查更新」按钮会高亮为「⬆ 有新版本 vX.Y.Z」并提示一次。点击可查看更新说明、下载安装包或便携版；「稍后提醒」在 24 小时内不再弹出，「忽略此版本」不再为该版本显示提示。也可以在「设置 → 关于」中手动检查，手动检查会绕过服务端缓存（15 秒内重复点击除外）。
 
-是否更新以 `package.json` 的版本号为准：发布新版本时请递增版本号并推送。GitHub Release 附件的文件名包含 `Setup` 的 `.exe` 视为安装包，其余 `.exe` 视为便携版；只有 `main` 分支版本号提高、尚无对应 Release 时会提示查看最新提交。可用 `ATT_UPDATE_REPO=owner/repo` 临时指定其他 GitHub 仓库作为更新源。
+**Windows 安装版支持自动更新（1.5.5 起）**：软件启动后由 `electron-updater` 检查 GitHub Release，发现新版本时在后台自动下载安装包，下载完成后顶部按钮变为「⏻ 重启更新 vX.Y.Z」，弹窗中会出现「立即重启更新」；直接退出软件也会在退出后自动安装，无需手动下载。启动后约 4 秒检查一次，之后每 30 分钟检查一次。便携版不支持自更新，仍会显示手动下载链接；1.5.5 之前的旧安装版需要手动安装一次 1.5.5 才能获得自动更新能力。
+
+发布自动更新版本时，需要同时上传 `npm run dist` 生成的 `latest.yml`（以及按需上传 `.blockmap`）和安装包；安装版读取的是 `latest.yml` 中的版本与文件信息。是否更新以 `package.json` 的版本号为准：发布新版本时请递增版本号并推送。GitHub Release 附件的文件名包含 `Setup` 的 `.exe` 视为安装包，其余 `.exe` 视为便携版；只有 `main` 分支版本号提高、尚无对应 Release 时会提示查看最新提交。可用 `ATT_UPDATE_REPO=owner/repo` 临时指定其他 GitHub 仓库作为更新源。
 
 ## 做题与题库
 
@@ -139,7 +141,7 @@ AI 造数据的入口只在「爬取」页：爬取的单题没有自带样例�
 
 ### 组件与数据
 
-`public/` 使用原生 HTML、CSS 和 JavaScript。模块划分、桌面数据目录及安全边界见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。题面 Markdown 与 LaTeX 由 `public/js/rich-text.js` 调用 `public/vendor/` 下的 markdown-it 和 KaTeX 渲染，来源版本与许可见 [public/vendor/README.md](./public/vendor/README.md)；两个库缺失时自动退回纯文本。代码报错由 `public/js/diagnostics.js` 解析 g++/gcc、javac、Python 的编译与运行时报错，`public/js/code-errors.js` 负责在编辑器上绘制行高亮、波浪线并支持点击定位。版本更新检查由 `src/server/services/update-checker.js` 提供 `GET /api/update-check`（`force=1` 强制刷新，默认走 10 分钟缓存），`public/js/update-check.js` 负责定时轮询、更新弹窗和提示。
+`public/` 使用原生 HTML、CSS 和 JavaScript。模块划分、桌面数据目录及安全边界见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。题面 Markdown 与 LaTeX 由 `public/js/rich-text.js` 调用 `public/vendor/` 下的 markdown-it 和 KaTeX 渲染，来源版本与许可见 [public/vendor/README.md](./public/vendor/README.md)；两个库缺失时自动退回纯文本。代码报错由 `public/js/diagnostics.js` 解析 g++/gcc、javac、Python 的编译与运行时报错，`public/js/code-errors.js` 负责在编辑器上绘制行高亮、波浪线并支持点击定位。版本更新检查由 `src/server/services/update-checker.js` 提供 `GET /api/update-check`（`force=1` 强制刷新，默认走 10 分钟缓存），`public/js/update-check.js` 负责定时轮询、更新弹窗和提示；桌面安装版还通过 `src/desktop/main.js` 与 `preload.js` 接入 `electron-updater` 自动下载，并在弹窗中提供「立即重启更新」。
 
 ```text
 浏览器 ── HTTP 9877 ──────► src/server ──► public/、data/problems.json

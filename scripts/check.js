@@ -47,6 +47,7 @@ const requiredFiles = [
   'public/vendor/katex/fonts/KaTeX_Main-Regular.woff2',
   'data/problems.json',
   'src/desktop/main.js',
+  'src/desktop/preload.js',
   'src/server/index.js',
   'src/server/services/translator.js',
   'src/server/services/codeforces.js',

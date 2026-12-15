@@ -378,6 +378,10 @@ body {
 .update-actions { flex-wrap: wrap; align-items: center; }
 .update-actions a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .update-actions #btnUpdateLater { margin-right: auto; }
+.update-install-status { margin: 12px 0 0; font-size: 12px; line-height: 1.6; color: var(--fg3); }
+.update-install-status[data-tone="ok"] { color: var(--green); }
+.update-install-status[data-tone="update"] { color: var(--accent2); }
+.update-install-status[data-tone="error"] { color: var(--red); }
 
 /* Welcome */
 .welcome { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; color: var(--fg3); }

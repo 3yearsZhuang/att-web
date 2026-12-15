@@ -407,10 +407,12 @@
     </div>
     <p class="update-meta" id="updateMeta"></p>
     <div class="update-notes" id="updateNotes"></div>
+    <p class="update-install-status" id="updateInstallStatus" role="status" hidden></p>
     <div class="update-assets" id="updateAssets"></div>
     <div class="btn-row update-actions">
       <button class="btn btn-ghost" id="btnUpdateIgnore" type="button" title="忽略这个版本，之后有新版本仍会提醒">忽略此版本</button>
       <button class="btn btn-ghost" id="btnUpdateLater" type="button" title="24 小时内不再弹出提示">稍后提醒</button>
+      <button class="btn btn-primary" id="btnUpdateInstall" type="button" hidden>立即重启更新</button>
       <a class="btn btn-primary" id="btnUpdateDownload" target="_blank" rel="noopener noreferrer" href="#">前往下载</a>
     </div>
   </div>

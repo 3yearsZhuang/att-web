@@ -2,13 +2,31 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, dialog, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 
 const { startApplication } = require('../server/app');
 
 let application = null;
 let mainWindow = null;
+let autoUpdater = null;
+let updaterCheckInFlight = false;
 let shutdownStarted = false;
+let updateState = { status: 'idle', currentVersion: '' };
+
+function sendUpdateState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.webContents.isDestroyed()) return;
+  mainWindow.webContents.send('att:update-state', updateState);
+}
+
+function setUpdateState(patch) {
+  updateState = { ...updateState, ...patch };
+  sendUpdateState();
+}
+
+function errorMessage(error) {
+  return String(error?.message || error || '未知错误');
+}
 
 function copyFileIfMissing(source, destination) {
   if (!fs.existsSync(destination)) {
@@ -62,9 +80,12 @@ function createMainWindow(url) {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.js'),
       sandbox: true,
     },
   });
+
+  mainWindow.webContents.on('did-finish-load', () => sendUpdateState());
 
   mainWindow.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
     openExternalUrl(targetUrl);
@@ -84,6 +105,102 @@ function createMainWindow(url) {
   mainWindow.loadURL(`${url}/?ws=${encodeURIComponent(application.urls.ws)}`);
 }
 
+function registerUpdaterIpc() {
+  ipcMain.handle('att:update-get-state', () => updateState);
+  ipcMain.handle('att:update-check', async () => {
+    await checkForUpdates();
+    return updateState;
+  });
+  ipcMain.handle('att:update-install', () => {
+    if (!autoUpdater || updateState.status !== 'ready') {
+      return { ok: false, error: '更新尚未下载完成，请稍候' };
+    }
+    setUpdateState({ status: 'installing' });
+    setImmediate(() => {
+      try {
+        autoUpdater.quitAndInstall(true, true);
+      } catch (error) {
+        setUpdateState({ status: 'error', message: errorMessage(error) });
+      }
+    });
+    return { ok: true };
+  });
+}
+
+async function checkForUpdates() {
+  if (!autoUpdater || updaterCheckInFlight) return;
+  if (updateState.status === 'ready' || updateState.status === 'downloading' || updateState.status === 'installing') return;
+  updaterCheckInFlight = true;
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (error) {
+    setUpdateState({ status: 'error', message: errorMessage(error) });
+  } finally {
+    updaterCheckInFlight = false;
+  }
+}
+
+function setupAutoUpdater() {
+  updateState = { status: 'disabled', currentVersion: app.getVersion() };
+  if (!app.isPackaged) {
+    updateState.reason = 'dev';
+    return;
+  }
+  if (process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR) {
+    updateState = { status: 'unsupported', reason: 'portable', currentVersion: app.getVersion() };
+    return;
+  }
+
+  let updater;
+  try {
+    ({ autoUpdater: updater } = require('electron-updater'));
+  } catch (error) {
+    updateState = { status: 'error', currentVersion: app.getVersion(), message: errorMessage(error) };
+    return;
+  }
+  autoUpdater = updater;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.allowPrerelease = false;
+
+  autoUpdater.on('checking-for-update', () => {
+    if (updateState.status === 'idle' || updateState.status === 'error') {
+      setUpdateState({ status: 'checking', message: '' });
+    }
+  });
+  autoUpdater.on('update-available', (info) => {
+    setUpdateState({ status: 'downloading', version: String(info?.version || ''), percent: 0, message: '' });
+  });
+  autoUpdater.on('update-not-available', (info) => {
+    if (updateState.status === 'ready' || updateState.status === 'downloading' || updateState.status === 'installing') return;
+    setUpdateState({ status: 'idle', version: String(info?.version || ''), percent: 0, message: '' });
+  });
+  autoUpdater.on('download-progress', (progress) => {
+    setUpdateState({
+      status: 'downloading',
+      percent: Number.isFinite(progress?.percent) ? Math.max(0, Math.min(100, Math.round(progress.percent))) : updateState.percent || 0,
+      transferred: Number(progress?.transferred) || 0,
+      total: Number(progress?.total) || 0,
+    });
+  });
+  autoUpdater.on('update-downloaded', (info) => {
+    setUpdateState({
+      status: 'ready',
+      version: String(info?.version || updateState.version || ''),
+      percent: 100,
+      downloadedAt: Date.now(),
+      message: '',
+    });
+  });
+  autoUpdater.on('error', (error) => {
+    if (updateState.status === 'ready' || updateState.status === 'installing') return;
+    setUpdateState({ status: 'error', message: errorMessage(error) });
+  });
+
+  setTimeout(() => { checkForUpdates(); }, 4000);
+  setInterval(() => { checkForUpdates(); }, 30 * 60 * 1000);
+}
+
 async function bootstrap() {
   const dataDir = prepareUserData();
   application = await startApplication({
@@ -93,7 +210,10 @@ async function bootstrap() {
     wsPort: 0,
     tmpDir: path.join(app.getPath('temp'), 'att-eval'),
   });
+  registerUpdaterIpc();
   createMainWindow(application.urls.http);
+  setupAutoUpdater();
+  sendUpdateState();
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();

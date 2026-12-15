@@ -15,6 +15,9 @@
   let lastCheckedAt = 0;
   let checking = false;
   let pollTimer = null;
+  let desktopUpdater = null;
+  let desktopState = { status: 'idle' };
+  let desktopRequestedVersion = null;
 
   function $(id) {
     return document.getElementById(id);
@@ -110,10 +113,23 @@
   function updateHeaderButton() {
     const button = $('btnUpdateCheck');
     if (!button) return;
-    const showUpdate = hasVisibleUpdate(lastResult);
+    const desktopReady = desktopState.status === 'ready';
+    const desktopDownloading = desktopState.status === 'downloading';
+    const desktopInstalling = desktopState.status === 'installing';
+    const showUpdate = hasVisibleUpdate(lastResult) || desktopReady || desktopDownloading || desktopInstalling;
     button.classList.toggle('has-update', showUpdate);
-    button.disabled = checking;
-    if (showUpdate) {
+    button.disabled = checking || desktopInstalling;
+    if (desktopInstalling) {
+      button.textContent = '⏳ 正在安装更新…';
+      button.title = '正在重启并安装更新';
+    } else if (desktopReady) {
+      button.textContent = `⏻ 重启更新 ${formatVersion(desktopState.version)}`;
+      button.title = `新版本 ${formatVersion(desktopState.version)} 已下载，点击查看或立即重启更新`;
+    } else if (desktopDownloading) {
+      const percent = Number.isFinite(desktopState.percent) ? ` ${desktopState.percent}%` : '';
+      button.textContent = `⬇ 下载更新中${percent}`;
+      button.title = '新版本正在后台下载，完成后可重启安装';
+    } else if (showUpdate) {
       button.textContent = `⬆ 有新版本 ${formatVersion(lastResult.latestVersion)}`;
       button.title = `发现新版本 ${formatVersion(lastResult.latestVersion)}，点击查看更新内容`;
     } else {
@@ -152,6 +168,112 @@
     return link;
   }
 
+  function desktopSyntheticResult() {
+    return {
+      ok: true,
+      hasUpdate: true,
+      source: 'desktop',
+      currentVersion: currentVersion || desktopState.currentVersion || '',
+      latestVersion: desktopState.version || '',
+      repoUrl: FALLBACK_REPO_URL,
+      checkedAt: new Date().toISOString(),
+    };
+  }
+
+  function renderDesktopControls() {
+    const statusEl = $('updateInstallStatus');
+    const installBtn = $('btnUpdateInstall');
+    const downloadBtn = $('btnUpdateDownload');
+    if (!statusEl || !installBtn) return;
+
+    let text = '';
+    let tone = '';
+    let canInstall = false;
+    if (desktopUpdater) {
+      if (desktopState.status === 'downloading') {
+        const percent = Number.isFinite(desktopState.percent) ? `（${desktopState.percent}%）` : '';
+        text = `正在后台下载更新${percent}，完成后会提示重启安装…`;
+        tone = 'update';
+      } else if (desktopState.status === 'ready') {
+        text = `新版本 ${formatVersion(desktopState.version)} 已下载完成，退出软件时会自动安装；也可以立即重启更新。`;
+        tone = 'ok';
+        canInstall = true;
+      } else if (desktopState.status === 'installing') {
+        text = '正在重启并安装更新…';
+        tone = 'update';
+        canInstall = true;
+      } else if (desktopState.status === 'error') {
+        text = `自动更新失败：${desktopState.message || '未知错误'}，可手动下载安装包。`;
+        tone = 'error';
+      } else if (desktopState.status === 'unsupported') {
+        text = '便携版不支持自动更新，请下载安装包覆盖安装。';
+      }
+    }
+    statusEl.hidden = !text;
+    statusEl.textContent = text;
+    statusEl.dataset.tone = tone;
+    installBtn.hidden = !canInstall;
+    installBtn.disabled = desktopState.status === 'installing';
+    installBtn.textContent = desktopState.status === 'installing' ? '正在安装…' : '立即重启更新';
+    if (downloadBtn) {
+      const secondary = desktopState.status === 'ready' || desktopState.status === 'downloading';
+      downloadBtn.classList.toggle('btn-primary', !secondary);
+      downloadBtn.classList.toggle('btn-ghost', secondary);
+    }
+  }
+
+  function handleDesktopState(state) {
+    if (!state || typeof state !== 'object') return;
+    const previous = desktopState;
+    desktopState = state;
+    if (state.status === 'ready' && previous.status !== 'ready') {
+      toast(`新版本 ${formatVersion(state.version)} 已下载，重启软件后自动更新`, 'success');
+      setAboutStatus(`新版本 ${formatVersion(state.version)} 已下载，重启后自动更新`, 'update');
+    } else if (state.status === 'downloading' && previous.status !== 'downloading') {
+      setAboutStatus(`正在后台下载新版本 ${formatVersion(state.version)}…`, 'update');
+    } else if (state.status === 'installing') {
+      setAboutStatus('正在重启并安装更新…', 'update');
+    } else if (state.status === 'error' && previous.status !== 'error') {
+      setAboutStatus(`自动更新失败：${state.message || '未知错误'}`, 'error');
+    }
+    updateHeaderButton();
+    if ($('updateOverlay')?.classList.contains('show')) renderDesktopControls();
+  }
+
+  function maybeRequestDesktopUpdate(result) {
+    if (!desktopUpdater || !result || !result.ok || !result.hasUpdate) return;
+    if (result.source !== 'release' || !result.release?.installer) return;
+    if (['ready', 'downloading', 'installing'].includes(desktopState.status)) return;
+    const version = result.latestVersion;
+    if (!version || desktopRequestedVersion === version) return;
+    desktopRequestedVersion = version;
+    Promise.resolve(desktopUpdater.check?.()).catch(() => {});
+  }
+
+  function openDesktopUpdateModal() {
+    if (hasVisibleUpdate(lastResult)) openUpdateModal(lastResult);
+    else openUpdateModal(desktopSyntheticResult());
+  }
+
+  async function installDesktopUpdate() {
+    if (!desktopUpdater) return;
+    const button = $('btnUpdateInstall');
+    if (button) button.disabled = true;
+    try {
+      const response = await desktopUpdater.install();
+      if (response && response.ok === false) {
+        if (button) button.disabled = false;
+        toast(response.error || '无法启动更新，请稍后重试', 'error');
+        return;
+      }
+      setAboutStatus('正在重启并安装更新…', 'update');
+      toast('正在重启并安装更新…', 'success');
+    } catch (error) {
+      if (button) button.disabled = false;
+      toast('启动更新失败，请手动下载安装包', 'error');
+    }
+  }
+
   function renderUpdateModal(result) {
     const release = result.release;
     const isReleaseSource = result.source === 'release' && release && release.version === result.latestVersion;
@@ -164,7 +286,7 @@
     const metaParts = [];
     if (isReleaseSource) {
       if (release.publishedAt) metaParts.push(`正式版发布于 ${formatDate(release.publishedAt)}`);
-    } else if (result.source === 'main') {
+    } else     if (result.source === 'main') {
       metaParts.push('GitHub main 分支已更新');
       const commit = result.main?.commit;
       if (commit) {
@@ -173,6 +295,8 @@
           .join(' · ');
         metaParts.push(`最新提交 ${details}`);
       }
+    } else if (result.source === 'desktop') {
+      metaParts.push('桌面端自动更新');
     }
     if (result.checkedAt) metaParts.push(`检查于 ${formatDate(result.checkedAt)}`);
     $('updateMeta').textContent = metaParts.join(' · ');
@@ -192,9 +316,15 @@
       }
     } else {
       notesEl.classList.add('plain');
-      notesEl.textContent = result.source === 'main'
-        ? `main 分支的版本号已更新到 ${formatVersion(result.latestVersion)}，但对应的 GitHub Release 安装包可能尚未发布。可以查看最新提交或拉取最新源码，也可以等待安装包发布后再更新。`
-        : '该版本没有填写更新说明，可以前往 GitHub 查看详情。';
+      if (result.source === 'desktop') {
+        notesEl.textContent = desktopState.status === 'ready'
+          ? '新版本已下载完成，退出软件时会自动安装；也可以点击下方「立即重启更新」。'
+          : '新版本正在后台下载，完成后可重启安装。';
+      } else {
+        notesEl.textContent = result.source === 'main'
+          ? `main 分支的版本号已更新到 ${formatVersion(result.latestVersion)}，但对应的 GitHub Release 安装包可能尚未发布。可以查看最新提交或拉取最新源码，也可以等待安装包发布后再更新。`
+          : '该版本没有填写更新说明，可以前往 GitHub 查看详情。';
+      }
     }
 
     const assetsEl = $('updateAssets');
@@ -242,6 +372,7 @@
     } else {
       download.hidden = true;
     }
+    renderDesktopControls();
   }
 
   function openUpdateModal(result) {
@@ -280,6 +411,7 @@
         lastResult = result;
         if (result.currentVersion) currentVersion = String(result.currentVersion);
         if (currentVersion !== previousVersion) applyVersionTexts();
+        maybeRequestDesktopUpdate(result);
         updateHeaderButton();
 
         const ignored = getIgnoredVersion();
@@ -361,14 +493,19 @@
   }
 
   function init() {
+    desktopUpdater = window.attDesktop?.updater || null;
+    if (desktopUpdater?.onState) desktopUpdater.onState(handleDesktopState);
     applyVersionTexts();
     updateHeaderButton();
+    renderDesktopControls();
 
     $('btnUpdateCheck')?.addEventListener('click', () => {
       if (checking) return;
-      if (hasVisibleUpdate(lastResult)) openUpdateModal(lastResult);
+      if (desktopState.status === 'ready' || desktopState.status === 'downloading') openDesktopUpdateModal();
+      else if (hasVisibleUpdate(lastResult)) openUpdateModal(lastResult);
       else runCheck(true);
     });
+    $('btnUpdateInstall')?.addEventListener('click', () => { installDesktopUpdate(); });
     $('btnAboutUpdateCheck')?.addEventListener('click', () => {
       if (!checking) runCheck(true);
     });
