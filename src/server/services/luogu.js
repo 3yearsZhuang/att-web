@@ -1,8 +1,50 @@
 'use strict';
 
-const { fetch, extractLuoguData, htmlToText } = require('../utils/http-client');
+const { fetch, extractLuoguData } = require('../utils/http-client');
+const { htmlToMarkdown } = require('../utils/rich-text-source');
 
 const LG_BASE = 'https://www.luogu.com.cn';
+
+function toPositiveNumber(value, fallback) {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : fallback;
+}
+
+// 洛谷题面是 Markdown + LaTeX，content 字段里也带 formatI/formatO 与 limits
+function normalizeLuoguFields(problemData, fullPid) {
+    const contentObj = problemData.content || problemData || {};
+    const description = [contentObj.background, contentObj.description]
+        .map(part => htmlToMarkdown(part))
+        .filter(Boolean)
+        .join('\n\n') || '请参考原题页面';
+    const inputFormat = htmlToMarkdown(contentObj.formatI) || '请参考原题页面';
+    const outputFormat = htmlToMarkdown(contentObj.formatO) || '请参考原题页面';
+
+    const limits = problemData.limits || {};
+    const rawTime = Array.isArray(limits.time) ? limits.time[0] : undefined;
+    const rawMemoryKb = Array.isArray(limits.memory) ? limits.memory[0] : undefined;
+    const timeLimit = toPositiveNumber(rawTime, toPositiveNumber(problemData.timeLimit, 1000));
+    const memoryKb = toPositiveNumber(rawMemoryKb, 0);
+    const memoryLimit = memoryKb > 0
+        ? Math.max(1, Math.round(memoryKb / 1024))
+        : toPositiveNumber(problemData.memoryLimit, 256);
+    const shownDifficulty = toPositiveNumber(problemData.difficulty, 0) || '?';
+    const constraints = [
+        `来源: 洛谷 ${fullPid}`,
+        `难度: ${shownDifficulty}/10`,
+        `时间限制: ${timeLimit}ms`,
+        `内存限制: ${memoryLimit}MB`,
+    ].join('\n');
+
+    return {
+        description,
+        input_format: inputFormat,
+        output_format: outputFormat,
+        constraints,
+        time_limit: timeLimit,
+        memory_limit: memoryLimit,
+    };
+}
 
 async function crawlLuoguSingle(pid) {
     const cleanPid = pid.replace(/^[PU]\d+/, (m) => m.replace(/^[PU]/, ''));
@@ -47,22 +89,8 @@ async function crawlLuoguSingle(pid) {
     const difficultyMap = { 1:'easy',2:'easy',3:'easy',4:'medium',5:'medium',6:'hard',7:'hard',8:'hard',9:'hard',10:'hard' };
     const difficulty = difficultyMap[problemData.difficulty] || 'medium';
     
-    // 提取描述 - 洛谷的 content 可能包含 HTML
-    const contentObj = problemData.content || problemData;
-    const rawDesc = contentObj.description || contentObj.background || contentObj.content || '';
-    const description = rawDesc
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<\/p>/gi, '\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&amp;/g, '&')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/\\n/g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim() || '请参考原题页面';
+    // 提取描述、输入输出格式与限制（保留 Markdown 与 LaTeX）
+    const fields = normalizeLuoguFields(problemData, fullPid);
     
     // 提取样例 - 洛谷 samples 是 [["input", "output"], ...] 格式
     const tests = [];
@@ -105,12 +133,7 @@ async function crawlLuoguSingle(pid) {
         title,
         difficulty,
         tags: ['Luogu', ...tagNames],
-        description,
-        input_format: '请参考原题页面',
-        output_format: '请参考原题页面',
-        constraints: `来源: 洛谷 ${fullPid}\n难度: ${problemData.difficulty || '?'}/10\n时间限制: ${problemData.timeLimit || '1000'}ms\n内存限制: ${problemData.memoryLimit || '256'}MB`,
-        time_limit: 2000,
-        memory_limit: 256,
+        ...fields,
         source_url: `${LG_BASE}/problem/${fullPid}`,
         source: 'luogu',
         tests,
@@ -164,4 +187,5 @@ async function crawlLuoguProblemSet(psId) {
 module.exports = {
   crawlLuoguSingle,
   crawlLuoguProblemSet,
+  normalizeLuoguFields,
 };

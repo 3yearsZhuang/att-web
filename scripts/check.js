@@ -32,14 +32,21 @@ const requiredFiles = [
   'public/css/app.css',
   'public/css/kouhu.css',
   'public/css/translate.css',
+  'public/css/rich-text.css',
   'public/js/app.js',
   'public/js/kouhu.js',
   'public/js/translate.js',
   'public/js/ui-language.js',
+  'public/js/rich-text.js',
+  'public/vendor/markdown-it/markdown-it.min.js',
+  'public/vendor/katex/katex.min.js',
+  'public/vendor/katex/katex.min.css',
+  'public/vendor/katex/fonts/KaTeX_Main-Regular.woff2',
   'data/problems.json',
   'src/desktop/main.js',
   'src/server/index.js',
   'src/server/services/translator.js',
+  'src/server/utils/rich-text-source.js',
 ];
 for (const relativePath of requiredFiles) {
   if (!fs.existsSync(path.join(root, relativePath))) {

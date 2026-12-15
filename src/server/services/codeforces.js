@@ -1,6 +1,7 @@
 'use strict';
 
-const { fetch, fetchJSON, htmlToText } = require('../utils/http-client');
+const { fetch, fetchJSON } = require('../utils/http-client');
+const { htmlToMarkdown } = require('../utils/rich-text-source');
 
 // ===== Codeforces 爬取模块 =====
 const CF_API = 'https://codeforces.com/api';
@@ -32,6 +33,7 @@ async function crawlCodeforcesSingle(url) {
     let inputFormat = '';
     let outputFormat = '';
     let timeLimit = 1000;
+    let memoryLimit = 256;
     
     try {
         const problemUrl = `https://codeforces.com/contest/${info.contestId}/problem/${info.problemIndex}`;
@@ -39,16 +41,16 @@ async function crawlCodeforcesSingle(url) {
         if (resp.status === 200 && !resp.data.includes('Just a moment')) {
             const stmtMatch = resp.data.match(/<div[^>]*class="[^"]*statement[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<div/i);
             if (stmtMatch) {
-                description = htmlToText(stmtMatch[1]);
+                description = htmlToMarkdown(stmtMatch[1]) || description;
             }
             const tlMatch = resp.data.match(/time limit[:\s]*(\d+)\s*ms/i);
             const mlMatch = resp.data.match(/memory limit[:\s]*(\d+)\s*MB/i);
-            if (tlMatch) { timeLimit = parseInt(tlMatch[1]); constraints += `时间限制: ${tlMatch[1]}ms\n`; }
-            if (mlMatch) constraints += `内存限制: ${mlMatch[1]}MB\n`;
+            if (tlMatch) { timeLimit = parseInt(tlMatch[1]) || 1000; constraints += `时间限制: ${tlMatch[1]}ms\n`; }
+            if (mlMatch) { memoryLimit = parseInt(mlMatch[1]) || 256; constraints += `内存限制: ${mlMatch[1]}MB\n`; }
             const inMatch = resp.data.match(/<div[^>]*class="[^"]*input[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
             const outMatch = resp.data.match(/<div[^>]*class="[^"]*output[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
-            if (inMatch) inputFormat = htmlToText(inMatch[1]);
-            if (outMatch) outputFormat = htmlToText(outMatch[1]);
+            if (inMatch) inputFormat = htmlToMarkdown(inMatch[1]);
+            if (outMatch) outputFormat = htmlToMarkdown(outMatch[1]);
         }
     } catch(e) {
         // HTML 爬取失败（Cloudflare 等），使用 API 元数据
@@ -73,7 +75,7 @@ async function crawlCodeforcesSingle(url) {
         output_format: outputFormat || '请参考原题页面',
         constraints,
         time_limit: timeLimit,
-        memory_limit: 256,
+        memory_limit: memoryLimit,
         source_url: `https://codeforces.com/contest/${info.contestId}/problem/${info.problemIndex}`,
         source: 'codeforces',
         tests: [],

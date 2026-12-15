@@ -520,15 +520,21 @@ function selectProblem(problem) {
   window.KouhuMode?.onProblemChanged?.(problem);
 }
 
+// 题面富文本渲染（Markdown / LaTeX），模块不可用时退回纯文本
+function renderRichText(value) {
+  if (window.ATTRichText?.render) return window.ATTRichText.render(value);
+  return escapeHtml(value).replace(/\n/g, '<br>');
+}
+
 // 题面翻译模块不可用时的降级渲染
 function renderPlainProblemDescription(problem) {
   const desc = document.getElementById('problemDesc');
   desc.innerHTML = `
     <h2>${escapeHtml(problem.title)}</h2>
-    <div class="section"><h3>题目描述</h3><p>${escapeHtml(problem.description)}</p></div>
-    <div class="section"><h3>输入格式</h3><pre>${escapeHtml(problem.input_format)}</pre></div>
-    <div class="section"><h3>输出格式</h3><pre>${escapeHtml(problem.output_format)}</pre></div>
-    <div class="section"><h3>数据范围</h3><p>${escapeHtml(problem.constraints)}</p></div>
+    <div class="section"><h3>题目描述</h3><div class="rich-text">${renderRichText(problem.description)}</div></div>
+    <div class="section"><h3>输入格式</h3><div class="rich-text">${renderRichText(problem.input_format)}</div></div>
+    <div class="section"><h3>输出格式</h3><div class="rich-text">${renderRichText(problem.output_format)}</div></div>
+    <div class="section"><h3>数据范围</h3><div class="rich-text">${renderRichText(problem.constraints)}</div></div>
     <div class="section"><h3>时间/内存限制</h3><p>${escapeHtml(problem.time_limit ?? 1000)}ms / ${escapeHtml(problem.memory_limit ?? 256)}MB</p></div>
     <div class="section"><h3>测试用例</h3><p>共 ${(problem.tests || []).length} 组，可在右侧「样例」标签中编辑</p></div>
   `;

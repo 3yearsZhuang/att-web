@@ -31,6 +31,12 @@
       .replace(/"/g, '&quot;');
   }
 
+  // 题面可能是 Markdown / LaTeX：交给富文本模块渲染，模块缺失时退回纯文本
+  function renderRich(value) {
+    if (window.ATTRichText?.render) return window.ATTRichText.render(value);
+    return escapeHtml(value).replace(/\n/g, '<br>');
+  }
+
   // ===== 题面翻译器 =====
   function translationKey(problem, targetLang) {
     const signature = [
@@ -99,10 +105,10 @@
       ? `<span class="translate-badge">${isEn ? 'Translated' : '译文'}</span>` : '';
     return `
       <h2>${escapeHtml(problem.title || '')}${badge}</h2>
-      <div class="section"><h3>${labels.desc}</h3><p>${escapeHtml(problem.description)}</p></div>
-      <div class="section"><h3>${labels.input}</h3><pre>${escapeHtml(problem.input_format)}</pre></div>
-      <div class="section"><h3>${labels.output}</h3><pre>${escapeHtml(problem.output_format)}</pre></div>
-      <div class="section"><h3>${labels.constraints}</h3><p>${escapeHtml(problem.constraints)}</p></div>
+      <div class="section"><h3>${labels.desc}</h3><div class="rich-text">${renderRich(problem.description)}</div></div>
+      <div class="section"><h3>${labels.input}</h3><div class="rich-text">${renderRich(problem.input_format)}</div></div>
+      <div class="section"><h3>${labels.output}</h3><div class="rich-text">${renderRich(problem.output_format)}</div></div>
+      <div class="section"><h3>${labels.constraints}</h3><div class="rich-text">${renderRich(problem.constraints)}</div></div>
       <div class="section"><h3>${labels.limits}</h3><p>${escapeHtml(problem.time_limit ?? 1000)}ms / ${escapeHtml(problem.memory_limit ?? 256)}MB</p></div>
       <div class="section"><h3>${labels.tests}</h3><p>${escapeHtml(labels.testsText)}</p></div>
     `;

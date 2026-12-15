@@ -89,7 +89,7 @@
       acceptNode(node) {
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
         const parent = node.parentElement;
-        if (!parent || parent.closest('script, style, textarea, code')) return NodeFilter.FILTER_REJECT;
+        if (!parent || parent.closest('script, style, textarea, code, .katex')) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       },
     });

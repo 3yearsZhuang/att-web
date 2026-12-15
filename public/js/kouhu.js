@@ -156,15 +156,18 @@
       return;
     }
     const samples = Array.isArray(problem.tests) ? problem.tests.slice(0, 2) : [];
+    const rich = (value, fallback) => (window.ATTRichText?.render
+      ? window.ATTRichText.render(value || fallback)
+      : escapeHtml(value || fallback).replace(/\n/g, '<br>'));
     brief.innerHTML = `
       <h3>题目描述</h3>
-      <p>${escapeHtml(problem.description || '无')}</p>
+      <div class="rich-text">${rich(problem.description, '无')}</div>
       <h3>输入格式</h3>
-      <pre>${escapeHtml(problem.input_format || '无')}</pre>
+      <div class="rich-text">${rich(problem.input_format, '无')}</div>
       <h3>输出格式</h3>
-      <pre>${escapeHtml(problem.output_format || '无')}</pre>
+      <div class="rich-text">${rich(problem.output_format, '无')}</div>
       <h3>数据范围</h3>
-      <p>${escapeHtml(problem.constraints || '无')}</p>
+      <div class="rich-text">${rich(problem.constraints, '无')}</div>
       <h3>限制</h3>
       <p>${escapeHtml(problem.time_limit ?? 1000)} ms / ${escapeHtml(problem.memory_limit ?? 256)} MB</p>
       ${samples.length ? `<h3>可见样例</h3>${samples.map((sample, index) => `

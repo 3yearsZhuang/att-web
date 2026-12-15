@@ -1,0 +1,79 @@
+/* 题面富文本：Markdown 与 KaTeX 公式 */
+.rich-text {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--fg2);
+  overflow-wrap: anywhere;
+}
+.rich-text > :first-child { margin-top: 0; }
+.rich-text > :last-child { margin-bottom: 0; }
+.rich-text p { margin: 0 0 .65em; }
+.rich-text h1,
+.rich-text h2,
+.rich-text h3,
+.rich-text h4,
+.rich-text h5,
+.rich-text h6 {
+  margin: .9em 0 .45em;
+  color: var(--fg);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.rich-text h1 { font-size: 15.5px; }
+.rich-text h2 { font-size: 14.5px; }
+.rich-text h3,
+.rich-text h4,
+.rich-text h5,
+.rich-text h6 { font-size: 13.5px; }
+.rich-text ul,
+.rich-text ol { margin: 0 0 .65em; padding-left: 1.4em; }
+.rich-text li { margin: .2em 0; }
+.rich-text li > p { margin: .2em 0; }
+.rich-text blockquote {
+  margin: 0 0 .65em;
+  padding: 4px 10px;
+  border-left: 3px solid var(--border2);
+  color: var(--fg3);
+}
+.rich-text code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg2);
+  font-family: 'Consolas', 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--fg);
+}
+.rich-text pre {
+  margin: 0 0 .65em;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--bg2);
+  overflow-x: auto;
+}
+.rich-text pre code { padding: 0; background: transparent; font-size: 12px; }
+.rich-text a { color: var(--accent2); text-decoration: underline; }
+.rich-text img { max-width: 100%; height: auto; border-radius: 6px; }
+.rich-text hr { margin: .8em 0; border: 0; border-top: 1px solid var(--border); }
+.rich-text table {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 .65em;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.rich-text th,
+.rich-text td { padding: 4px 8px; border: 1px solid var(--border); }
+.rich-text th { background: var(--bg2); color: var(--fg); }
+.rich-text .katex { font-size: 1.06em; color: var(--fg); }
+.rich-text .katex-display {
+  margin: .55em 0;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.rich-text .katex-error { color: var(--red); }
+
+/* 口胡挑战题面预览中的富文本 */
+.kouhu-problem-brief .rich-text { font-size: 12.5px; line-height: 1.65; }
+.kouhu-problem-brief .rich-text p { margin-bottom: .5em; }

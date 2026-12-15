@@ -288,6 +288,7 @@ function createTranslator({ llmChat = llm.llmChat } = {}) {
 
 Rules:
 - Preserve all mathematical notation, formulas, identifiers, variable names, code, numbers, and sample data exactly as they are.
+- Keep Markdown markers (#, **, -, backticks) and LaTeX math delimiters and commands ($...$, $$...$$, \\(...\\), \\[...\\], \\frac, \\le, etc.) exactly as they are.
 - Keep the original line breaks and paragraph structure.
 - Do not solve the problem, summarize it, or add explanations.
 - Return ONLY one JSON object with exactly these string keys: title, description, input_format, output_format, constraints.

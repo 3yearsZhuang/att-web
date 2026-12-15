@@ -12,6 +12,9 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml; charset=utf-8',
+  '.ttf': 'font/ttf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
   '.webp': 'image/webp',
 };
 
@@ -88,7 +91,7 @@ function startHttpServer(options) {
           "default-src 'self'",
           "script-src 'self'",
           "style-src 'self' 'unsafe-inline'",
-          "img-src 'self' data:",
+          "img-src 'self' data: http: https:",
           "font-src 'self' data:",
           "connect-src 'self' ws: wss: http: https:",
         ].join('; '),

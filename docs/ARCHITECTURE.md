@@ -13,7 +13,7 @@ ATT 有两种共享同一套服务端代码的运行形态。
 
 | 目录 | 职责 |
 | --- | --- |
-| `public/` | 可静态托管的 HTML、CSS 和浏览器端 JavaScript |
+| `public/` | 可静态托管的 HTML、CSS 和浏览器端 JavaScript；`public/vendor/` 存放随项目分发的 markdown-it 与 KaTeX |
 | `src/server/` | HTTP 服务、WebSocket 调度和浏览器模式入口 |
 | `src/server/services/` | 评测、爬题、模型接口、口胡代码生成、题面/界面翻译、测试用例解析与持久化 |
 | `skills/` | 随软件分发、约束口胡模式模型行为的标准 Skill |
@@ -36,11 +36,13 @@ ATT 有两种共享同一套服务端代码的运行形态。
 
 翻译由 `src/server/services/translator.js` 提供，同时支持免费引擎和 AI 引擎。免费引擎优先调用 Bing 网页翻译，失败时切换到 Google，无需 API Key，但需要联网；AI 引擎复用「设置 → LLM 接口」的模型配置。爬题结果在返回前端前会把仍为外语的题面字段转换为简体中文，公式和样例保持原样。浏览器端 `public/js/translate.js` 负责题面翻译工具栏、Chrome 风格翻译提示和通用语言翻译器；`public/js/ui-language.js` 负责整页界面语言切换，按语言缓存译文并监听后续动态渲染的文案做增量补翻。前端模块遵循 `public/js/kouhu.js` 的约定，通过 `window.ATT` 暴露的桥接方法访问当前题目、模型配置、WebSocket 消息发送和提示能力，避免直接耦合 `app.js` 内部状态。
 
+题面富文本由 `public/js/rich-text.js` 统一渲染：先抽出 `$...$`、`$$...$$`、`\(...\)`、`\[...\]` 数学片段交给 KaTeX（跳过代码块与行内代码），剩余部分由 markdown-it 渲染，禁止原始 HTML，最后把占位符换回公式 HTML。`translate.js`、`app.js` 的降级渲染和 `kouhu.js` 的题面预览都调用它，翻译后的题面同样走这条渲染链路。服务端 `src/server/utils/rich-text-source.js` 把爬取到的题面片段规范成 Markdown/LaTeX 文本，只转换常见块级标签、列表项和图片，避免误删公式里的 `<`、`>` 比较符；界面语言翻译的 DOM 遍历会跳过 `.katex` 节点，避免译文破坏公式排版。
+
 ## 安全边界
 
 - Electron 渲染进程关闭 Node.js 集成，并启用上下文隔离和 Chromium 沙箱。
 - 桌面服务只监听回环地址，使用系统分配的空闲端口。
-- HTTP 静态文件处理会拒绝越过 `public/` 的路径。
+- HTTP 静态文件处理会拒绝越过 `public/` 的路径。页面 CSP 只允许同源脚本和样式，题面中的原始 HTML 由 markdown-it 转义；图片允许 `http(s)` 远程地址，可能存在加载外部图片的隐私影响。
 - API Key 保存在 Chromium 的本地站点存储中。它不会被写入项目文件，但会以明文形式留在当前用户配置目录。
 - 口胡服务仅向模型发送公开题面、最多两组可见样例、目标语言和用户口述，不会发送隐藏测试数据。
 - 题面翻译与界面翻译使用 AI 引擎时会向所配置的模型发送题面字段或界面文案；使用免费引擎时会把这些文本发送给 Bing / Google 公共翻译接口。爬题自动翻译只发送识别为外语的题面字段，测试用例不参与翻译。
