@@ -38,6 +38,8 @@ ATT 有两种共享同一套服务端代码的运行形态。
 
 题面富文本由 `public/js/rich-text.js` 统一渲染：先抽出 `$...$`、`$$...$$`、`\(...\)`、`\[...\]` 数学片段交给 KaTeX（跳过代码块与行内代码），剩余部分由 markdown-it 渲染，禁止原始 HTML，最后把占位符换回公式 HTML。`translate.js`、`app.js` 的降级渲染和 `kouhu.js` 的题面预览都调用它，翻译后的题面同样走这条渲染链路。服务端 `src/server/utils/rich-text-source.js` 把爬取到的题面片段规范成 Markdown/LaTeX 文本，只转换常见块级标签、列表项和图片，避免误删公式里的 `<`、`>` 比较符；界面语言翻译的 DOM 遍历会跳过 `.katex` 节点，避免译文破坏公式排版。
 
+Codeforces 爬取由 `src/server/services/codeforces.js` 和 `src/server/utils/codeforces-html.js` 完成：官方 API 提供题目标题、标签与评分（`problemset.problems` 在内存中缓存 10 分钟，单题与整场比赛共用一次请求），题目页 HTML 依次尝试直连、Google 翻译代理（`codeforces-com.translate.goog`，目标语言保持英文以避免改写原文）和 allorigins 代理，任一来源返回含 `problem-statement` 的页面即采用；全部失败时报错而不是返回只有标题的题目。HTML 解析按 `<div>` 标签配对提取 `problem-statement`、`header`（时间/内存限制）、正文、`input-specification`、`output-specification`、`sample-tests` 与 `note`，样例优先读 `<pre data-content>`、旧版页面回退到 `<pre>` 文本，并把 `$$$...$$$` / `$$$$...$$$$` 公式转成 `$...$` / `$$...$$`。免费翻译前的 `protectMathTokens` 会先整体保护这些公式片段，防止译文改动公式内部。
+
 代码报错定位由浏览器端两个模块完成：`public/js/diagnostics.js` 解析评测服务返回的编译器或解释器原始输出（g++/gcc 的 `file:line:col: error` 与 caret 范围、javac 多语言错误及 caret 行、Python `SyntaxError` 块与 `Sorry:` 单行错误、Python/Java 运行时堆栈），生成 `{ stage, line, column, endColumn, message }` 诊断数组；`public/js/code-errors.js` 根据诊断在编辑器文本层上方绘制行高亮与波浪线，同步行号标红与滚动，并在 `app.js` 渲染「结果」面板时提供点击跳转到代码行列的能力。代码编辑后会移除已改动行对应的诊断，下次编译或运行重新解析；原始报错文本始终保留在可展开的详情中。
 
 版本更新检查由 `src/server/services/update-checker.js` 完成：请求 GitHub Releases、`main` 分支的 `package.json` 与最新提交，按语义化版本比较本地与远端版本，结果经 `GET /api/update-check`（`force=1` 绕过缓存）返回，并在服务端缓存成功结果 10 分钟、失败结果 1 分钟。Release 附件按文件名区分安装包（含 `Setup` 的 `.exe`/`.msi`）与便携版（其余 `.exe`）。浏览器端 `public/js/update-check.js` 在启动后、每 5 分钟、回到页面和恢复联网时检查更新，发现新版本时高亮顶部按钮、弹出更新说明，并用浏览器本地存储记录忽略的版本与 24 小时稍后提醒。网络失败时自动检查静默跳过，不影响离线使用。

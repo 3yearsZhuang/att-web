@@ -16,7 +16,8 @@ function fetch(url, opts = {}, cookies = {}, redirectCount = 0) {
             ...(cookieStr ? { 'Cookie': cookieStr } : {}),
             ...opts.headers,
         };
-        const req = mod.get(url, { headers, timeout: 20000 }, (res) => {
+        const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 20000;
+        const req = mod.get(url, { headers, timeout: timeoutMs }, (res) => {
             // 收集 Set-Cookie
             (res.headers['set-cookie'] || []).forEach(sc => {
                 const [pair] = sc.split(';');

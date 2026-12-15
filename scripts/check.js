@@ -49,7 +49,9 @@ const requiredFiles = [
   'src/desktop/main.js',
   'src/server/index.js',
   'src/server/services/translator.js',
+  'src/server/services/codeforces.js',
   'src/server/services/update-checker.js',
+  'src/server/utils/codeforces-html.js',
   'src/server/utils/rich-text-source.js',
 ];
 for (const relativePath of requiredFiles) {

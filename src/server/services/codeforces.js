@@ -1,110 +1,206 @@
 'use strict';
 
 const { fetch, fetchJSON } = require('../utils/http-client');
-const { htmlToMarkdown } = require('../utils/rich-text-source');
+const { parseCodeforcesProblemHtml } = require('../utils/codeforces-html');
 
 // ===== Codeforces 爬取模块 =====
+// 元数据取自 Codeforces 官方 API；题面与样例来自题目页 HTML。
+// 官方题目页受 Cloudflare 防护，直接请求常返回 403 验证页，
+// 因此按顺序尝试多个来源，直到拿到含 problem-statement 的页面。
 const CF_API = 'https://codeforces.com/api';
+const CF_BASE = 'https://codeforces.com';
+
+const PAGE_SOURCES = [
+  {
+    name: 'codeforces',
+    buildUrl: (contestId, index) => `${CF_BASE}/contest/${contestId}/problem/${index}`,
+    timeoutMs: 12000,
+  },
+  {
+    // Google 翻译代理：目标语言选英文（与原文一致）不会改写题目文字，仅作为跳板取回页面
+    name: 'translate',
+    buildUrl: (contestId, index) => `https://codeforces-com.translate.goog/contest/${contestId}/problem/${index}?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en`,
+    timeoutMs: 15000,
+  },
+  {
+    name: 'allorigins',
+    buildUrl: (contestId, index) => `https://api.allorigins.win/raw?url=${encodeURIComponent(`${CF_BASE}/contest/${contestId}/problem/${index}`)}`,
+    timeoutMs: 25000,
+  },
+];
+
+const PROBLEMSET_TTL = 10 * 60 * 1000;
+let problemsetCache = null;
+let problemsetRequest = null;
 
 function extractCFProblem(url) {
-    const m1 = url.match(/\/contest\/(\d+)\/problem\/(\w+)/);
-    const m2 = url.match(/\/problemset\/problem\/(\d+)\/(\w+)/);
-    if (m1) return { contestId: m1[1], problemIndex: m1[2] };
-    if (m2) return { contestId: m2[1], problemIndex: m2[2] };
-    return null;
+  const m1 = url.match(/\/contest\/(\d+)\/problem\/(\w+)/);
+  const m2 = url.match(/\/problemset\/problem\/(\d+)\/(\w+)/);
+  const m3 = url.match(/\/gym\/(\d+)\/problem\/(\w+)/);
+  if (m1) return { contestId: m1[1], problemIndex: m1[2] };
+  if (m2) return { contestId: m2[1], problemIndex: m2[2] };
+  if (m3) return { contestId: m3[1], problemIndex: m3[2] };
+  return null;
 }
 
-async function crawlCodeforcesSingle(url) {
-    const info = extractCFProblem(url);
-    if (!info) throw new Error('无法解析 Codeforces URL，格式如 https://codeforces.com/contest/1700/problem/A');
-    
-    // 使用 problemset.problems API 获取所有题目元数据
-    const allProblems = await fetchJSON(`${CF_API}/problemset.problems`);
-    if (allProblems.status !== 'OK') throw new Error(`Codeforces API 异常: ${allProblems.comment || '未知'}`);
-    
-    const problem = allProblems.result.problems.find(p => 
-        p.contestId === parseInt(info.contestId) && p.index === info.problemIndex
-    );
-    if (!problem) throw new Error(`未找到题目 ${info.contestId}${info.problemIndex}`);
-    
-    // 尝试爬取 HTML 页面获取完整描述
-    let description = problem.name || `Codeforces ${info.contestId}${info.problemIndex}`;
-    let constraints = '';
-    let inputFormat = '';
-    let outputFormat = '';
-    let timeLimit = 1000;
-    let memoryLimit = 256;
-    
+async function loadAllProblems(fetchJsonImpl) {
+  const request = async () => {
+    const result = await fetchJsonImpl(`${CF_API}/problemset.problems`);
+    if (!result || result.status !== 'OK') {
+      throw new Error(`Codeforces API 异常: ${result?.comment || '未知'}`);
+    }
+    return result.result?.problems || [];
+  };
+  // 测试或自定义请求实现不共享模块缓存
+  if (fetchJsonImpl !== fetchJSON) return request();
+
+  if (problemsetCache && Date.now() - problemsetCache.at < PROBLEMSET_TTL) {
+    return problemsetCache.problems;
+  }
+  if (!problemsetRequest) {
+    problemsetRequest = request().then((problems) => {
+      problemsetCache = { at: Date.now(), problems };
+      return problems;
+    }).finally(() => {
+      problemsetRequest = null;
+    });
+  }
+  return problemsetRequest;
+}
+
+// 依次尝试各来源，成功返回解析后的题面，全部失败时抛出带原因的异常
+async function fetchCodeforcesPage(contestId, problemIndex, options = {}) {
+  const fetchImpl = options.fetchImpl || fetch;
+  const sources = Array.isArray(options.sources) ? options.sources : PAGE_SOURCES;
+  let lastError = null;
+  for (const source of sources) {
+    const url = typeof source.buildUrl === 'function'
+      ? source.buildUrl(contestId, problemIndex)
+      : String(source.url || '');
+    if (!url) continue;
     try {
-        const problemUrl = `https://codeforces.com/contest/${info.contestId}/problem/${info.problemIndex}`;
-        const resp = await fetch(problemUrl);
-        if (resp.status === 200 && !resp.data.includes('Just a moment')) {
-            const stmtMatch = resp.data.match(/<div[^>]*class="[^"]*statement[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<div/i);
-            if (stmtMatch) {
-                description = htmlToMarkdown(stmtMatch[1]) || description;
-            }
-            const tlMatch = resp.data.match(/time limit[:\s]*(\d+)\s*ms/i);
-            const mlMatch = resp.data.match(/memory limit[:\s]*(\d+)\s*MB/i);
-            if (tlMatch) { timeLimit = parseInt(tlMatch[1]) || 1000; constraints += `时间限制: ${tlMatch[1]}ms\n`; }
-            if (mlMatch) { memoryLimit = parseInt(mlMatch[1]) || 256; constraints += `内存限制: ${mlMatch[1]}MB\n`; }
-            const inMatch = resp.data.match(/<div[^>]*class="[^"]*input[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
-            const outMatch = resp.data.match(/<div[^>]*class="[^"]*output[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
-            if (inMatch) inputFormat = htmlToMarkdown(inMatch[1]);
-            if (outMatch) outputFormat = htmlToMarkdown(outMatch[1]);
-        }
-    } catch(e) {
-        // HTML 爬取失败（Cloudflare 等），使用 API 元数据
-        console.log(`[CF] HTML crawl failed for ${info.contestId}${info.problemIndex}: ${e.message}`);
+      const response = await fetchImpl(url, { timeoutMs: source.timeoutMs });
+      if (response.status !== 200) {
+        lastError = new Error(`${source.name} 返回 HTTP ${response.status}`);
+        continue;
+      }
+      const parsed = parseCodeforcesProblemHtml(response.data);
+      if (parsed) {
+        return { ...parsed, htmlSource: source.name };
+      }
+      lastError = new Error(`${source.name} 未返回题面内容`);
+    } catch (error) {
+      lastError = error;
     }
-    
-    if (!constraints) {
-        constraints = `来源: Codeforces ${info.contestId}${info.problemIndex}\n标签: ${(problem.tags || []).join(', ')}`;
-    }
-    
-    // 确定难度
-    const difficulty = (problem.tags || []).some(t => ['dp', 'graphs', 'math', 'geometry', 'string'].includes(t)) ? 'medium' : 
-                      (problem.tags || []).some(t => ['brute force', 'implementation', 'sortings'].includes(t)) ? 'easy' : 'medium';
-    
-    return {
-        id: 10000 + parseInt(info.contestId) * 100 + info.problemIndex.charCodeAt(0),
-        title: `${info.contestId}${info.problemIndex}. ${problem.name}`,
-        difficulty,
-        tags: ['Codeforces', ...(problem.tags || [])],
-        description,
-        input_format: inputFormat || '请参考原题页面',
-        output_format: outputFormat || '请参考原题页面',
-        constraints,
-        time_limit: timeLimit,
-        memory_limit: memoryLimit,
-        source_url: `https://codeforces.com/contest/${info.contestId}/problem/${info.problemIndex}`,
-        source: 'codeforces',
-        tests: [],
-        _cfInfo: { contestId: info.contestId, problemIndex: info.problemIndex }
-    };
+  }
+  const reason = lastError?.message || '未知错误';
+  throw new Error(`Codeforces 题面获取失败（${reason}），请检查网络后重试`);
 }
 
-async function crawlCodeforcesContest(contestId) {
-    const allProblems = await fetchJSON(`${CF_API}/problemset.problems`);
-    if (allProblems.status !== 'OK') throw new Error(`Codeforces API 异常`);
-    
-    const contestProblems = allProblems.result.problems.filter(p => p.contestId === parseInt(contestId));
-    if (contestProblems.length === 0) throw new Error(`比赛 ${contestId} 无题目数据`);
-    
-    const results = [];
-    for (const p of contestProblems) {
-        const url = `https://codeforces.com/contest/${contestId}/problem/${p.index}`;
-        try {
-            const problem = await crawlCodeforcesSingle(url);
-            results.push(problem);
-        } catch(e) {
-            console.error(`[CF] Failed: ${contestId}${p.index}: ${e.message}`);
-        }
+function difficultyFromRating(rating) {
+  if (!Number.isFinite(rating)) return null;
+  if (rating <= 1200) return 'easy';
+  if (rating <= 1900) return 'medium';
+  return 'hard';
+}
+
+function difficultyFromTags(tags) {
+  if (tags.some((tag) => ['dp', 'graphs', 'math', 'geometry', 'string', 'data structures', 'trees'].includes(tag))) {
+    return 'medium';
+  }
+  if (tags.some((tag) => ['brute force', 'implementation', 'sortings'].includes(tag))) return 'easy';
+  return 'medium';
+}
+
+function buildCodeforcesProblem(info, meta, page) {
+  const contestId = String(info.contestId);
+  const index = info.problemIndex;
+  const sourceUrl = `${CF_BASE}/contest/${contestId}/problem/${index}`;
+  const tags = Array.isArray(meta.tags) ? meta.tags : [];
+  const rating = Number.isFinite(Number(meta.rating)) ? Number(meta.rating) : null;
+  const difficulty = difficultyFromRating(rating) ?? difficultyFromTags(tags);
+  const timeLimit = page?.timeLimit || 1000;
+  const memoryLimit = page?.memoryLimit || 256;
+  const tests = Array.isArray(page?.tests) ? page.tests : [];
+
+  const constraints = [
+    `来源: Codeforces ${contestId}${index}`,
+    rating ? `难度评分: ${rating}` : '',
+    tags.length ? `标签: ${tags.join(', ')}` : '',
+    `时间限制: ${timeLimit}ms`,
+    `内存限制: ${memoryLimit}MB`,
+  ].filter(Boolean).join('\n');
+
+  const fallbackText = '见题目描述';
+  const description = page?.description && page.description.trim()
+    ? page.description.trim()
+    : `未能获取题目描述，请前往原题页面查看：${sourceUrl}`;
+
+  return {
+    id: 10000 + parseInt(contestId, 10) * 100 + index.charCodeAt(0),
+    title: `${contestId}${index}. ${String(meta.name || `Codeforces ${contestId}${index}`).trim()}`,
+    difficulty,
+    tags: ['Codeforces', ...tags],
+    description,
+    input_format: page?.inputFormat?.trim() || fallbackText,
+    output_format: page?.outputFormat?.trim() || fallbackText,
+    constraints,
+    time_limit: timeLimit,
+    memory_limit: memoryLimit,
+    source_url: sourceUrl,
+    source: 'codeforces',
+    tests,
+    _cfInfo: { contestId, problemIndex: index },
+  };
+}
+
+async function crawlCodeforcesSingle(url, options = {}) {
+  const info = extractCFProblem(url);
+  if (!info) throw new Error('无法解析 Codeforces URL，格式如 https://codeforces.com/contest/1700/problem/A');
+
+  const problems = Array.isArray(options.problems)
+    ? options.problems
+    : await loadAllProblems(options.fetchJsonImpl || fetchJSON);
+  const meta = problems.find(
+    (problem) => problem.contestId === parseInt(info.contestId, 10) && problem.index === info.problemIndex,
+  );
+  if (!meta) throw new Error(`未找到题目 ${info.contestId}${info.problemIndex}`);
+
+  const page = await fetchCodeforcesPage(info.contestId, info.problemIndex, options);
+  return buildCodeforcesProblem(info, meta, page);
+}
+
+async function crawlCodeforcesContest(contestId, options = {}) {
+  const problems = Array.isArray(options.problems)
+    ? options.problems
+    : await loadAllProblems(options.fetchJsonImpl || fetchJSON);
+  const contestProblems = problems.filter((problem) => problem.contestId === parseInt(contestId, 10));
+  if (contestProblems.length === 0) throw new Error(`比赛 ${contestId} 无题目数据`);
+
+  const results = new Array(contestProblems.length).fill(null);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < contestProblems.length) {
+      const position = cursor++;
+      const meta = contestProblems[position];
+      try {
+        const page = await fetchCodeforcesPage(contestId, meta.index, options);
+        results[position] = buildCodeforcesProblem({ contestId, problemIndex: meta.index }, meta, page);
+      } catch (error) {
+        console.error(`[CF] Failed: ${contestId}${meta.index}: ${error.message}`);
+      }
     }
-    return { contestName: `Codeforces Contest ${contestId}`, problems: results };
+  };
+  await Promise.all(Array.from({ length: Math.min(3, contestProblems.length) }, () => worker()));
+  const collected = results.filter(Boolean);
+  if (collected.length === 0) throw new Error(`比赛 ${contestId} 的题面均获取失败，请检查网络后重试`);
+  return { contestName: `Codeforces Contest ${contestId}`, problems: collected };
 }
 
 module.exports = {
   extractCFProblem,
   crawlCodeforcesSingle,
   crawlCodeforcesContest,
+  fetchCodeforcesPage,
+  buildCodeforcesProblem,
 };

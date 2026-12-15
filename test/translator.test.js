@@ -49,6 +49,18 @@ test('protects math tokens and restores them after translation', () => {
   assert.equal(protectMathTokens('well-known').tokens.length, 0);
 });
 
+test('protects complete math delimiters before tokenizing identifiers', () => {
+  const source = 'Given $a_i + b_j$ and $$\\sum_{i=1}^{n} a_i$$ plus \\(x + y\\), compute $O(n)$ time.';
+  const { protectedText, tokens } = protectMathTokens(source);
+  assert.ok(tokens.includes('$a_i + b_j$'));
+  assert.ok(tokens.includes('$$\\sum_{i=1}^{n} a_i$$'));
+  assert.ok(tokens.includes('\\(x + y\\)'));
+  assert.ok(!protectedText.includes('$a_i'));
+  assert.equal(restoreMathTokens(protectedText, tokens), source);
+  // 行内 $...$ 首尾有空白时不视为公式（如货币写法）
+  assert.equal(protectMathTokens('costs $5 and $10').tokens.length, 0);
+});
+
 test('splits long text near sentence boundaries without losing content', () => {
   const text = '第一句话。'.repeat(80);
   const chunks = splitForTranslate(text, 60);

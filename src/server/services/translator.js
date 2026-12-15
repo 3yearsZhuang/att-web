@@ -109,17 +109,26 @@ function splitForTranslate(text, maxLen) {
 }
 
 // 保护数学表达式/代码片段不被机器翻译改写（如 A+B、O(n log n)、10^9）
+// 完整的 $...$ / $$...$$ / \(...\) / \[...\] 公式先整体保护，避免内部被拆开翻译
 function protectMathTokens(text) {
   const tokens = [];
-  const protectedText = String(text).replace(
-    /O\([^)]*\)|[A-Za-z0-9_.)\]]+(?:\s*(?:<=|>=|<|>|=|\+|-|\*|\/|\^)\s*[A-Za-z0-9_(\[]+)+|\\[a-zA-Z]+(?:\{[^}]*\})?/g,
-    (match) => {
-      // 纯连字符单词（well-known）不保护，避免整词不译
-      if (/^[A-Za-z]+-[A-Za-z]+$/.test(match)) return match;
-      tokens.push(match);
-      return '\u27E6' + (tokens.length - 1) + '\u27E7';
-    },
-  );
+  const stash = (value) => {
+    tokens.push(value);
+    return '\u27E6' + (tokens.length - 1) + '\u27E7';
+  };
+  const protectedText = String(text)
+    .replace(/\$\$[\s\S]*?\$\$/g, stash)
+    .replace(/\\\[[\s\S]*?\\\]/g, stash)
+    .replace(/\\\([\s\S]*?\\\)/g, stash)
+    .replace(/\$(?!\s)([^$\n]*?[^\s$])\$/g, stash)
+    .replace(
+      /O\([^)]*\)|[A-Za-z0-9_.)\]]+(?:\s*(?:<=|>=|<|>|=|\+|-|\*|\/|\^)\s*[A-Za-z0-9_(\[]+)+|\\[a-zA-Z]+(?:\{[^}]*\})?/g,
+      (match) => {
+        // 纯连字符单词（well-known）不保护，避免整词不译
+        if (/^[A-Za-z]+-[A-Za-z]+$/.test(match)) return match;
+        return stash(match);
+      },
+    );
   return { protectedText, tokens };
 }
 
