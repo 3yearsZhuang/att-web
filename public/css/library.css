@@ -44,6 +44,30 @@
 .lib-row .lib-actions { display: none; align-items: center; gap: 2px; flex-shrink: 0; }
 .lib-row:hover .lib-actions, .lib-row:focus-within .lib-actions { display: inline-flex; }
 .lib-row:hover .lib-count, .lib-row:focus-within .lib-count { display: none; }
+.lib-row:hover .lib-progress, .lib-row:focus-within .lib-progress { display: none; }
+.lib-row:focus-visible, .lib-item:focus-visible { outline: 2px solid rgba(109,140,255,.55); outline-offset: -2px; }
+.lib-progress {
+  font-size: 10px; color: var(--green); flex-shrink: 0; opacity: .9;
+  font-variant-numeric: tabular-nums;
+}
+.lib-target-hint {
+  padding: 0 14px 8px; font-size: 11px; color: var(--fg3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lib-filter-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 2px 4px 8px; padding: 6px 9px; border-radius: 8px;
+  border: 1px solid rgba(109,140,255,.25); background: rgba(109,140,255,.08);
+  font-size: 11px; color: var(--fg2);
+}
+.lib-filter-bar b { color: var(--accent2); }
+.lib-filter-bar button {
+  background: transparent; border: 1px solid var(--border2); color: var(--fg2);
+  border-radius: 999px; padding: 1px 8px; font-size: 11px; cursor: pointer; font-family: inherit;
+  flex-shrink: 0;
+}
+.lib-filter-bar button:hover { border-color: var(--accent); color: var(--accent2); }
+.lib-row.flash, .ebook-item.flash { animation: itemFlash 1.1s ease-out 2; }
 .lib-actions button {
   width: 20px; height: 20px; padding: 0; border: none; border-radius: 5px;
   background: transparent; color: var(--fg3); cursor: pointer; font-size: 12px;

@@ -265,8 +265,8 @@ async function init() {
   applyCustomTests();
   
   // Load progress
-  const saved = localStorage.getItem('att-progress');
-  if (saved) state.progress = JSON.parse(saved);
+  const saved = safeJsonParse(localStorage.getItem('att-progress'), {});
+  state.progress = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
   
   // Load settings
   const desktopWsUrl = new URLSearchParams(window.location.search).get('ws');
@@ -277,10 +277,26 @@ async function init() {
   setupLLMSettings();
   
   refreshProblemList();
+  renderWelcome();
+  refreshCrawlFolderSelect();
   connectWS();
   
   // 搜索
   document.getElementById('searchInput').addEventListener('input', () => { renderProblemList(); });
+  document.getElementById('welcome').addEventListener('click', handleWelcomeClick);
+  document.getElementById('mainBadges').addEventListener('click', (event) => {
+    const badge = event.target?.closest?.('#badgeProblemFolder');
+    if (!badge || !state.currentProblem) return;
+    if (window.ATTLibrary?.openMoveDialog) window.ATTLibrary.openMoveDialog('problem', state.currentProblem.id);
+    else showToast('资料库模块未加载', 'error');
+  });
+  document.getElementById('statsContent').addEventListener('click', (event) => {
+    const row = event.target?.closest?.('[data-stat-folder]');
+    if (!row) return;
+    document.querySelector('.tab[data-tab="problem"]')?.click();
+    window.ATTLibrary?.focusFolder?.(row.dataset.statFolder || '');
+  });
+  document.getElementById('crawlTargetFolder')?.addEventListener('change', handleCrawlTargetChange);
   
   // Event listeners
   document.querySelectorAll('.filter-btn[data-diff]').forEach(btn => {
@@ -452,6 +468,13 @@ async function init() {
     else if (action === 'ai-one') {
       const index = Number(button.dataset.index);
       if (Number.isInteger(index)) queueBatchAI([index]);
+    } else if (action === 'open-existing') {
+      const problem = state.problems.find(p => p.id === Number(button.dataset.id));
+      if (problem) {
+        window.ATTLibrary?.revealProblem?.(problem.id);
+        document.querySelector('.tab[data-tab="problem"]')?.click();
+        selectProblem(problem);
+      }
     }
   };
   document.getElementById('crawlActions').addEventListener('click', handleCrawlAction);
@@ -518,23 +541,229 @@ function updateProgressRing() {
   document.getElementById('ringFg').style.stroke = pct >= 60 ? 'var(--green)' : 'var(--accent)';
 }
 
+// ===== 欢迎页（快捷操作 + 继续上次）=====
+function latestSubmissionProblem() {
+  const all = safeJsonParse(localStorage.getItem('att-submissions'), {});
+  if (!all || typeof all !== 'object') return null;
+  let bestId = null;
+  let bestAt = -1;
+  for (const [id, subs] of Object.entries(all)) {
+    if (!Array.isArray(subs) || !subs.length) continue;
+    for (const sub of subs) {
+      const at = Number(sub?.at) || 0;
+      if (at > bestAt) { bestAt = at; bestId = Number(id); }
+    }
+  }
+  if (bestId === null) return null;
+  return state.problems.find(p => p.id === bestId) || null;
+}
+
+function renderWelcome() {
+  const welcome = document.getElementById('welcome');
+  if (!welcome) return;
+  const continueReading = window.ATTLibrary?.getContinueReading?.() || null;
+  const lastProblem = latestSubmissionProblem();
+  const recent = [];
+  if (lastProblem) {
+    recent.push(`<button type="button" class="welcome-recent-item" data-welcome-action="continue-problem" data-id="${lastProblem.id}">
+      <span class="welcome-recent-tag">继续做题</span>
+      <span class="welcome-recent-title">${String(lastProblem.id).padStart(3, '0')}. ${escapeHtml(lastProblem.title)}</span>
+      <span class="welcome-recent-go">打开 →</span>
+    </button>`);
+  }
+  if (continueReading?.ebook) {
+    const totalChapters = continueReading.ebook.chapterCount || '?';
+    const chapterLabel = `第 ${continueReading.chapter + 1} / ${totalChapters} 章`;
+    recent.push(`<button type="button" class="welcome-recent-item" data-welcome-action="continue-ebook" data-id="${escapeHtml(continueReading.ebook.id)}">
+      <span class="welcome-recent-tag green">继续阅读</span>
+      <span class="welcome-recent-title">《${escapeHtml(continueReading.ebook.title)}》 · ${chapterLabel}${continueReading.percent ? ` · ${continueReading.percent}%` : ''}</span>
+      <span class="welcome-recent-go">打开 →</span>
+    </button>`);
+  }
+  welcome.innerHTML = `
+    <div class="welcome-logo">AT</div>
+    <h2>欢迎使用 Algorithm <span>Training</span></h2>
+    <p class="welcome-sub">从左侧资料库选择题目或电子书；也可以先爬取题目并直接指定保存到某个文件夹。</p>
+    <div class="welcome-actions">
+      <button type="button" class="welcome-action" data-welcome-action="random">
+        <span class="welcome-action-icon">🎲</span>
+        <span class="welcome-action-title">随机一题</span>
+        <span class="welcome-action-desc">${state.problems.length ? `从 ${state.problems.length} 题中抽一题` : '题库为空，可先爬取题目'}</span>
+      </button>
+      <button type="button" class="welcome-action" data-welcome-action="crawl">
+        <span class="welcome-action-icon">🕸</span>
+        <span class="welcome-action-title">爬取题目</span>
+        <span class="welcome-action-desc">洛谷 / Codeforces，可指定文件夹</span>
+      </button>
+      <button type="button" class="welcome-action" data-welcome-action="import-ebook">
+        <span class="welcome-action-icon">📚</span>
+        <span class="welcome-action-title">导入电子书</span>
+        <span class="welcome-action-desc">EPUB / TXT / Markdown</span>
+      </button>
+      <button type="button" class="welcome-action" data-welcome-action="new-folder">
+        <span class="welcome-action-icon">📁</span>
+        <span class="welcome-action-title">新建文件夹</span>
+        <span class="welcome-action-desc">给题目和电子书分类</span>
+      </button>
+    </div>
+    ${recent.length ? `<div class="welcome-recent"><div class="welcome-recent-head">继续上次</div>${recent.join('')}</div>` : ''}
+    <p class="welcome-foot">提交 / 评测 / AI 使用本机服务；网页版可通过 <b>start.bat</b> 启动</p>
+  `;
+}
+
+function handleWelcomeClick(event) {
+  const button = event.target?.closest?.('[data-welcome-action]');
+  if (!button) return;
+  const action = button.dataset.welcomeAction;
+  if (action === 'random') pickRandomProblem();
+  else if (action === 'crawl') document.querySelector('.tab[data-tab="crawl"]')?.click();
+  else if (action === 'import-ebook') document.getElementById('btnImportEbook')?.click();
+  else if (action === 'new-folder') window.ATTLibrary?.openFolderDialog?.({ mode: 'new', parentId: null });
+  else if (action === 'continue-problem') {
+    const problem = state.problems.find(p => p.id === Number(button.dataset.id));
+    if (problem) {
+      window.ATTLibrary?.revealProblem?.(problem.id);
+      selectProblem(problem);
+    }
+  } else if (action === 'continue-ebook') {
+    window.ATTLibrary?.openEbookById?.(button.dataset.id);
+  }
+}
+
+// ===== 爬取题目保存目标文件夹 =====
+const CRAWL_TARGET_KEY = 'att-crawl-target-folder';
+const CRAWL_NEW_FOLDER_VALUE = '__new__';
+
+function getCrawlTargetFolderId() {
+  const folders = window.ATTLibrary?.listFolders?.() || [];
+  const saved = localStorage.getItem(CRAWL_TARGET_KEY);
+  if (saved !== null) {
+    if (!saved) return null;
+    if (folders.some(folder => folder.id === saved)) return saved;
+  }
+  const selected = window.ATTLibrary?.getSelectedFolderId?.();
+  if (selected && folders.some(folder => folder.id === selected)) return selected;
+  return null;
+}
+
+function crawlTargetLabel(folderId) {
+  if (!folderId) return '未分类';
+  const folder = (window.ATTLibrary?.listFolders?.() || []).find(item => item.id === folderId);
+  return folder?.path || '未分类';
+}
+
+function currentCrawlTarget() {
+  const select = document.getElementById('crawlTargetFolder');
+  const value = select?.value;
+  if (value && value !== CRAWL_NEW_FOLDER_VALUE) return { id: value, label: crawlTargetLabel(value) };
+  const fallback = getCrawlTargetFolderId();
+  return { id: fallback, label: crawlTargetLabel(fallback) };
+}
+
+function updateCrawlTargetHint() {
+  const select = document.getElementById('crawlTargetFolder');
+  const hint = document.getElementById('crawlTargetHint');
+  if (!select || !hint) return;
+  if (select.value === CRAWL_NEW_FOLDER_VALUE) {
+    hint.textContent = '创建新文件夹并设为保存位置';
+    return;
+  }
+  const folderId = select.value || null;
+  hint.textContent = folderId
+    ? `加入题库时自动放入「${crawlTargetLabel(folderId)}」`
+    : '加入题库时不归入文件夹（可在左侧拖拽分类）';
+}
+
+function updateCrawlTargetNotes() {
+  const label = crawlTargetLabel(currentCrawlTarget().id);
+  document.querySelectorAll('.crawl-target-note').forEach(el => {
+    el.textContent = `保存到：📁 ${label}`;
+  });
+}
+
+function refreshCrawlFolderSelect(preferredId) {
+  const select = document.getElementById('crawlTargetFolder');
+  if (!select) return;
+  const folders = window.ATTLibrary?.listFolders?.() || [];
+  let target = preferredId === undefined ? getCrawlTargetFolderId() : (preferredId || null);
+  if (target && !folders.some(folder => folder.id === target)) target = null;
+  const options = ['<option value="">📥 未分类</option>'];
+  for (const folder of folders) {
+    const indent = folder.depth > 0 ? `${'　'.repeat(folder.depth)}└ ` : '';
+    options.push(`<option value="${escapeAttr(folder.id)}">📁 ${escapeHtml(indent + folder.path)}</option>`);
+  }
+  options.push(`<option value="${CRAWL_NEW_FOLDER_VALUE}">＋ 新建文件夹…</option>`);
+  select.innerHTML = options.join('');
+  select.value = target || '';
+  try { localStorage.setItem(CRAWL_TARGET_KEY, target || ''); } catch (e) { /* ignore */ }
+  updateCrawlTargetHint();
+  updateCrawlTargetNotes();
+}
+
+function handleCrawlTargetChange(event) {
+  const select = event.target;
+  const value = select.value;
+  if (value === CRAWL_NEW_FOLDER_VALUE) {
+    select.value = getCrawlTargetFolderId() || '';
+    updateCrawlTargetHint();
+    window.ATTLibrary?.openFolderDialog?.({
+      mode: 'new',
+      parentId: null,
+      title: '新建文件夹',
+      hint: '创建后会立即设为爬取题目的保存位置。',
+      keepSelection: true,
+      onCreated: (folder) => {
+        try { localStorage.setItem(CRAWL_TARGET_KEY, folder.id); } catch (e) { /* ignore */ }
+        refreshCrawlFolderSelect(folder.id);
+        showToast(`已新建文件夹「${folder.name}」，爬取题目将保存到这里`, 'success');
+      },
+    });
+    return;
+  }
+  try { localStorage.setItem(CRAWL_TARGET_KEY, value); } catch (e) { /* ignore */ }
+  updateCrawlTargetHint();
+  updateCrawlTargetNotes();
+}
+
+function problemFolderBadgeHtml(problem) {
+  if (!problem || !window.ATTLibrary?.getProblemFolder) return '';
+  const info = window.ATTLibrary.getProblemFolder(problem.id);
+  return `<button type="button" class="badge folder-badge" id="badgeProblemFolder" title="所属文件夹，点击可移动到其他文件夹">📁 ${escapeHtml(info?.path || '未分类')}</button>`;
+}
+
+function refreshProblemFolderBadge() {
+  const el = document.getElementById('badgeProblemFolder');
+  const problem = state.currentProblem;
+  if (!el || !problem) return;
+  const info = window.ATTLibrary?.getProblemFolder?.(problem.id);
+  el.textContent = `📁 ${info?.path || '未分类'}`;
+}
+
 // ===== 随机抽题（纯本地，无需评测服务）=====
 // 优先抽「没写过」（未AC且未尝试）；若都写过，退而抽「未AC」；全都AC则提示
 function pickRandomProblem() {
   if (!state.problems.length) { showToast('题库为空，可先在「爬取」页导入题目', 'error'); return; }
+  const activeDiff = document.querySelector('.filter-btn[data-diff].active')?.dataset.diff || 'all';
+  let base = state.problems;
+  if (activeDiff !== 'all') {
+    const filtered = base.filter(p => p.difficulty === activeDiff);
+    if (filtered.length) base = filtered;
+    else {
+      document.querySelectorAll('.filter-btn[data-diff]').forEach(b => b.classList.toggle('active', b.dataset.diff === 'all'));
+      state.filter = 'all';
+    }
+  }
   const isSolved = p => !!(state.progress[p.id] || {}).solved;
   const isAttempted = p => !!(state.progress[p.id] || {}).attempted;
-  const notWritten = state.problems.filter(p => !isSolved(p) && !isAttempted(p));
-  const unsolved = state.problems.filter(p => !isSolved(p));
+  const notWritten = base.filter(p => !isSolved(p) && !isAttempted(p));
+  const unsolved = base.filter(p => !isSolved(p));
   let pool, label;
   if (notWritten.length) { pool = notWritten; label = `还剩「没写过」${notWritten.length} 题`; }
   else if (unsolved.length) { pool = unsolved; label = `「没写过」的已抽完，退抽未AC共 ${unsolved.length} 题`; }
-  else { showToast('🎉 题库所有题目都已通过，没有可抽的题了', 'success'); return; }
+  else { showToast('🎉 当前范围内所有题目都已通过，没有可抽的题了', 'success'); return; }
   const p = pool[Math.floor(Math.random() * pool.length)];
-  // 重置搜索与筛选，确保抽中的题在列表中可见并可点击
+  // 清空搜索，确保抽中的题在列表中可见并可点击
   document.getElementById('searchInput').value = '';
-  document.querySelectorAll('.filter-btn[data-diff]').forEach(b => b.classList.toggle('active', b.dataset.diff === 'all'));
-  state.filter = 'all';
   window.ATTLibrary?.revealProblem?.(p.id);
   renderProblemList();
   selectProblem(p);
@@ -566,8 +795,11 @@ function showWelcomeView() {
   if (kouhu) kouhu.hidden = true;
   if (readerView) readerView.hidden = true;
   if (welcome) welcome.style.display = '';
+  document.querySelector('.tab[data-tab="problem"]')?.click();
   document.getElementById('mainTitle').textContent = '选择题目开始训练';
   document.getElementById('mainBadges').innerHTML = '';
+  renderWelcome();
+  renderProblemList();
 }
 
 function selectProblem(problem) {
@@ -585,8 +817,10 @@ function selectProblem(problem) {
   
   const badges = document.getElementById('mainBadges');
   const diffMap = { easy: '简单', medium: '中等', hard: '困难' };
-  badges.innerHTML = `<span class="badge ${problem.difficulty}">${diffMap[problem.difficulty]}</span>` +
-    problem.tags.map(t => `<span class="badge tag">${escapeHtml(t)}</span>`).join('');
+  const tags = Array.isArray(problem.tags) ? problem.tags : [];
+  badges.innerHTML = `<span class="badge ${problem.difficulty}">${diffMap[problem.difficulty] || '中等'}</span>` +
+    tags.map(t => `<span class="badge tag">${escapeHtml(t)}</span>`).join('') +
+    problemFolderBadgeHtml(problem);
   
   if (window.TranslateMode?.onProblemChanged) {
     window.TranslateMode.onProblemChanged(problem);
@@ -1247,19 +1481,24 @@ async function refreshCachedBuiltinTests() {
   }
 }
 
+function loadJudgeTestMap() {
+  const parsed = safeJsonParse(localStorage.getItem('att-judge-tests'), {});
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+}
+
 function ensureJudgeTests(p) {
-  const map = JSON.parse(localStorage.getItem('att-judge-tests') || '{}');
+  const map = loadJudgeTestMap();
   if (!Array.isArray(map[p.id])) {
     const original = state.importedProblems.find(problem => problem.id === p.id) || p;
     map[p.id] = (original.tests || []).map(t => ({ input: t.input, output: t.output }));
-    localStorage.setItem('att-judge-tests', JSON.stringify(map));
+    try { localStorage.setItem('att-judge-tests', JSON.stringify(map)); } catch (e) { console.warn('保存判题测试集失败', e); }
   }
   return map[p.id];
 }
 function setJudgeTests(p, arr) {
-  const map = JSON.parse(localStorage.getItem('att-judge-tests') || '{}');
+  const map = loadJudgeTestMap();
   map[p.id] = arr;
-  localStorage.setItem('att-judge-tests', JSON.stringify(map));
+  try { localStorage.setItem('att-judge-tests', JSON.stringify(map)); } catch (e) { console.warn('保存判题测试集失败', e); }
 }
 // ===== 右侧面板：样例 / 结果 / 提交 =====
 function switchPanel(name) {
@@ -1375,7 +1614,8 @@ function handleAIMessage(msg) {
     if (request.problem === crawledProblem) {
       agentGeneratedTests = judgeTests;
       document.getElementById('crawlActions').innerHTML =
-        `<button type="button" class="btn btn-green" data-crawl-action="add">加入题库（${judgeTests.length} 组用例）</button>`;
+        `<button type="button" class="btn btn-green" data-crawl-action="add">加入题库（${judgeTests.length} 组用例）</button>
+         <span class="crawl-target-note">保存到：📁 ${escapeHtml(crawlTargetLabel(getCrawlTargetFolderId()))}</span>`;
       document.getElementById('agentActions').innerHTML =
         '<button type="button" class="btn btn-ghost" data-crawl-action="ai">重新生成</button>';
     }
@@ -1388,7 +1628,8 @@ function handleAIMessage(msg) {
 // -- 测试样例编辑器 (CPH 风格) --
 function applyCustomTests(problems = state.problems) {
   try {
-    const saved = JSON.parse(localStorage.getItem('att-custom-tests') || '{}');
+    const saved = safeJsonParse(localStorage.getItem('att-custom-tests'), {});
+    if (!saved || typeof saved !== 'object') return;
     problems.forEach(p => {
       if (!Array.isArray(saved[p.id])) return;
       ensureJudgeTests(p);
@@ -1444,7 +1685,8 @@ function deleteTC(i) {
 
 function persistCustomTests(p = state.currentProblem) {
   if (!p) return;
-  const map = JSON.parse(localStorage.getItem('att-custom-tests') || '{}');
+  const parsed = safeJsonParse(localStorage.getItem('att-custom-tests'), {});
+  const map = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   map[p.id] = p.tests || [];
   localStorage.setItem('att-custom-tests', JSON.stringify(map));
 }
@@ -1479,13 +1721,14 @@ function computeVerdict(results) {
 }
 
 function addSubmission(rec) {
-  const all = JSON.parse(localStorage.getItem('att-submissions') || '{}');
-  if (!all[rec.problemId]) all[rec.problemId] = [];
+  const parsed = safeJsonParse(localStorage.getItem('att-submissions'), {});
+  const all = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  if (!Array.isArray(all[rec.problemId])) all[rec.problemId] = [];
   const submissions = all[rec.problemId];
   submissions.unshift(rec);
   submissions.sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || (b.requestId ?? 0) - (a.requestId ?? 0));
   if (submissions.length > 30) submissions.length = 30;
-  localStorage.setItem('att-submissions', JSON.stringify(all));
+  try { localStorage.setItem('att-submissions', JSON.stringify(all)); } catch (e) { console.warn('保存提交记录失败', e); }
   if (state.currentProblem?.id === rec.problemId) renderSubmissions();
 }
 
@@ -1494,8 +1737,8 @@ function renderSubmissions() {
   if (!p) return;
   const body = document.getElementById('subsBody');
   const stats = document.getElementById('subStats');
-  const all = JSON.parse(localStorage.getItem('att-submissions') || '{}');
-  const subs = all[p.id] || [];
+  const all = safeJsonParse(localStorage.getItem('att-submissions'), {});
+  const subs = Array.isArray(all?.[p.id]) ? all[p.id] : [];
   if (!subs.length) {
     stats.textContent = '暂无提交';
     body.innerHTML = '<p style="color:var(--fg3);text-align:center;padding:20px">点击「提交」后此处显示评测记录<br>（AC / WA / TLE / CE / RE）</p>';
@@ -1521,6 +1764,26 @@ function renderSubmissions() {
 }
 
 // ===== Stats =====
+function renderFolderStatsHtml() {
+  const rows = window.ATTLibrary?.getFolderStats?.() || [];
+  if (!rows.length) return '';
+  const items = rows.map(row => {
+    const pct = row.problemCount ? Math.round(row.solvedCount / row.problemCount * 100) : 0;
+    const indent = row.depth > 0 ? `<span class="folder-stat-indent">${'　'.repeat(row.depth)}└ </span>` : '';
+    return `<button type="button" class="folder-stat-row" data-stat-folder="${escapeAttr(row.id)}" title="点击在左侧资料库中查看「${escapeAttr(row.path)}」">
+      <span class="folder-stat-name">${indent}📁 ${escapeHtml(row.name)}</span>
+      <span class="folder-stat-meta">${row.problemCount} 题${row.ebookCount ? ` · ${row.ebookCount} 本` : ''}</span>
+      <span class="folder-stat-track"><span class="folder-stat-fill" style="width:${pct}%"></span></span>
+      <span class="folder-stat-count">${row.problemCount ? `${row.solvedCount}/${row.problemCount}` : '—'}</span>
+    </button>`;
+  }).join('');
+  return `<div class="stats-section">
+    <h3>资料库文件夹进度</h3>
+    <p class="stats-section-hint">包含子文件夹；点击任意文件夹可跳转到左侧资料库查看。</p>
+    <div class="folder-stat-list">${items}</div>
+  </div>`;
+}
+
 function renderStats() {
   const content = document.getElementById('statsContent');
   const total = state.problems.length;
@@ -1537,7 +1800,7 @@ function renderStats() {
   // Tag stats
   const tagMap = Object.create(null);
   state.problems.forEach(p => {
-    p.tags.forEach(t => {
+    (Array.isArray(p.tags) ? p.tags : []).forEach(t => {
       if (!tagMap[t]) tagMap[t] = { total: 0, solved: 0 };
       tagMap[t].total++;
       if (state.progress[p.id]?.solved) tagMap[t].solved++;
@@ -1589,6 +1852,8 @@ function renderStats() {
         </div>
       </div>
     </div>
+    
+    ${renderFolderStatsHtml()}
     
     <div class="stats-section">
       <h3>标签统计</h3>
@@ -1766,7 +2031,11 @@ function displayCrawlResult(msg) {
   </div>`;
 
   if (msg.source_url && state.problems.some(p => p.source_url === msg.source_url)) {
-    actions.textContent = '该题已在题库中';
+    const existing = state.problems.find(p => p.source_url === msg.source_url);
+    const folderInfo = window.ATTLibrary?.getProblemFolder?.(existing.id);
+    const folderLabel = folderInfo?.path || '未分类';
+    actions.innerHTML = `<span class="crawl-existing-note">该题已在题库中 · 当前文件夹：📁 ${escapeHtml(folderLabel)}</span>
+      <button type="button" class="btn btn-ghost" data-crawl-action="open-existing" data-id="${existing.id}">打开该题</button>`;
     return;
   }
   const usedIds = new Set(state.problems.map(p => p.id));
@@ -1780,7 +2049,8 @@ function displayCrawlResult(msg) {
     // 已带样例（如洛谷官方样例）
     agentGeneratedTests = [];
     actions.innerHTML = `<button type="button" class="btn btn-green" data-crawl-action="add">加入题库 (${msg.tests.length} 组用例)</button>
-      <button type="button" class="btn btn-ghost" data-crawl-action="ai">AI 补充造数据</button>`;
+      <button type="button" class="btn btn-ghost" data-crawl-action="ai">AI 补充造数据</button>
+      <span class="crawl-target-note">保存到：📁 ${escapeHtml(crawlTargetLabel(getCrawlTargetFolderId()))}</span>`;
     agentSection.style.display = 'block';
     const status = document.getElementById('agentStatus');
     status.textContent = alreadyGenerating ? 'AI 正在生成测试数据…' : '已含官方样例，可直接加入题库';
@@ -1788,7 +2058,8 @@ function displayCrawlResult(msg) {
     document.getElementById('agentActions').innerHTML = '';
   } else {
     // 无样例 → 自动触发 AI 造数据（Codeforces 常见）
-    actions.innerHTML = `<button type="button" class="btn btn-ghost" data-crawl-action="ai" title="手动重新生成">手动 AI 造数据</button>`;
+    actions.innerHTML = `<button type="button" class="btn btn-ghost" data-crawl-action="ai" title="手动重新生成">手动 AI 造数据</button>
+      <span class="crawl-target-note">保存到：📁 ${escapeHtml(crawlTargetLabel(getCrawlTargetFolderId()))}</span>`;
     agentSection.style.display = 'block';
     const status = document.getElementById('agentStatus');
     status.textContent = '该题无自带样例';
@@ -1853,7 +2124,8 @@ function renderBatchActions() {
   else if (done > 0) label = `AI 造数据（剩余 ${total - done} 题）`;
   else label = `AI 造数据（${total} 题）`;
   actions.innerHTML = `<button type="button" class="btn btn-green" data-crawl-action="add-batch">全部加入题库</button>
-    <button type="button" class="btn btn-ghost" data-crawl-action="ai-batch" ${active ? 'disabled' : ''}>${label}</button>`;
+    <button type="button" class="btn btn-ghost" data-crawl-action="ai-batch" ${active ? 'disabled' : ''}>${label}</button>
+    <span class="crawl-target-note">保存到：📁 ${escapeHtml(crawlTargetLabel(getCrawlTargetFolderId()))}</span>`;
 }
 
 function queueBatchAI(indices) {
@@ -1974,6 +2246,7 @@ function addCrawledProblem() {
   if (!crawledProblem) return;
   // Agent 生成的用例（或官方样例+AI 合并）
   const allTests = agentGeneratedTests.length > 0 ? agentGeneratedTests : (crawledProblem.tests || []);
+  const target = currentCrawlTarget();
   try {
     const [problem] = mergeImportedProblems([{
       ...crawledProblem, tests: allTests, _officialTests: crawledProblem.tests || [], _sampleCount: 2,
@@ -1983,9 +2256,11 @@ function addCrawledProblem() {
       return;
     }
     setJudgeTests(problem, allTests.map(t => ({ input: t.input, output: t.output })));
+    if (target.id) window.ATTLibrary?.assignProblems?.([problem.id], target.id);
     applyCustomTests([problem]);
     refreshProblemList();
-    showToast(`已加入题库: ${problem.title}（样例 ${problem.tests.length} / 隐藏集 ${allTests.length}）`, 'success');
+    const folderText = target.id ? `，已放入「${target.label}」` : '';
+    showToast(`已加入题库: ${problem.title}（样例 ${problem.tests.length} / 隐藏集 ${allTests.length}）${folderText}`, 'success');
     document.querySelector('.tab[data-tab="problem"]').click();
     selectProblem(problem);
   } catch (e) {
@@ -1995,6 +2270,7 @@ function addCrawledProblem() {
 
 function addCrawledBatch() {
   if (!crawledBatch.length) { showToast('没有可加入的题目', 'error'); return; }
+  const target = currentCrawlTarget();
   const payload = crawledBatch.map(item => {
     const official = generatedTestCases(item.problem.tests);
     const hasAI = item.status === 'done' && Array.isArray(item.allTests) && item.allTests.length > 0;
@@ -2009,14 +2285,17 @@ function addCrawledBatch() {
     const added = mergeImportedProblems(payload);
     for (const item of crawledBatch) {
       if (item.status !== 'done' || !Array.isArray(item.allTests) || !item.allTests.length) continue;
-      const target = state.problems.find(p => p.id === item.problem.id && p.source_url === item.problem.source_url);
-      if (target) setJudgeTests(target, item.allTests.map(t => ({ input: t.input, output: t.output })));
+      const targetProblem = state.problems.find(p => p.id === item.problem.id && p.source_url === item.problem.source_url);
+      if (targetProblem) setJudgeTests(targetProblem, item.allTests.map(t => ({ input: t.input, output: t.output })));
     }
+    if (target.id && added.length) window.ATTLibrary?.assignProblems?.(added.map(p => p.id), target.id);
     applyCustomTests(added);
+    if (added.length) window.ATTLibrary?.revealProblem?.(added[0].id);
     refreshProblemList();
     const skipped = payload.length - added.length;
     const aiCount = crawledBatch.filter(item => item.status === 'done').length;
-    showToast(`已加入 ${added.length} 道题目，跳过 ${skipped} 道重复题目${aiCount ? `（${aiCount} 题已含 AI 造数据）` : ''}`, 'success');
+    const folderText = target.id && added.length ? `，已放入「${target.label}」` : '';
+    showToast(`已加入 ${added.length} 道题目，跳过 ${skipped} 道重复题目${aiCount ? `（${aiCount} 题已含 AI 造数据）` : ''}${folderText}`, 'success');
   } catch (e) {
     showToast('加入题库失败: ' + e.message, 'error');
   }
@@ -2034,14 +2313,27 @@ function updateLineNumbers() {
 }
 
 // ===== 快捷键 =====
+function hasOpenModal() {
+  return Boolean(document.querySelector('.modal-overlay.show'));
+}
+
+function isTypingTarget(target) {
+  if (!target || !target.tagName) return false;
+  if (target.isContentEditable) return true;
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
 function bindShortcuts() {
   document.addEventListener('keydown', (e) => {
     if (!e.ctrlKey) return;
+    if (hasOpenModal()) return;
+    const target = e.target;
+    if (isTypingTarget(target) && target.id !== 'codeInput') return;
     const key = e.key.toLowerCase();
     if (key === 'enter') { e.preventDefault(); if (state.currentProblem && !isReaderActive()) judge(); }
     else if (key === 'b') { e.preventDefault(); if (state.currentProblem && !isReaderActive()) runCode(); }
     else if (key === 's') {
-      if (document.activeElement && document.activeElement.id === 'codeInput') {
+      if (target && target.id === 'codeInput') {
         e.preventDefault(); saveCode(); showToast('代码已保存', 'success');
       }
     }
@@ -2131,6 +2423,17 @@ function initSplitters() {
 // Init splitters after DOM ready
 setTimeout(initSplitters, 100);
 
+function safeJsonParse(value, fallback = null) {
+  if (value === null || value === undefined || value === '') return fallback;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed === null || parsed === undefined ? fallback : parsed;
+  } catch (e) {
+    console.warn('读取本地数据失败，已使用默认值', e);
+    return fallback;
+  }
+}
+
 function escapeHtml(s) {
   return String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -2156,11 +2459,14 @@ function problemSourceLink(url, label = '原题链接 ↗') {
   return `<a class="problem-source-link" href="${escapeAttr(safe)}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(safe)}">${label}</a>`;
 }
 
+let toastTimer = null;
 function showToast(msg, type) {
   const t = document.getElementById('toast');
+  if (!t) return;
   t.textContent = msg;
   t.className = 'toast show ' + (type || '');
-  setTimeout(() => t.classList.remove('show'), 2500);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
 // Auto-save code on input and before the page closes.
@@ -2175,6 +2481,9 @@ window.ATT = Object.freeze({
   getProgress: () => state.progress,
   selectProblem,
   showWelcomeView,
+  refreshProblemFolderBadge,
+  refreshCrawlFolderSelect,
+  refreshWelcome: renderWelcome,
   getLLMConfig: () => getLLMConfig(),
   validateLLMConfig,
   sendMessage: sendWS,

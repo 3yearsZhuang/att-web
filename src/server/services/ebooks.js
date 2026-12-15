@@ -11,6 +11,8 @@ const MAX_CHAPTER_HTML = 2 * 1024 * 1024;
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 const MAX_ASSET_COUNT = 800;
 const MAX_ASSET_TOTAL_BYTES = 120 * 1024 * 1024;
+const MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024;
+const MAX_ZIP_TOTAL_BYTES = 300 * 1024 * 1024;
 
 const ID_PATTERN = /^[a-z0-9]{8,32}$/;
 const ASSET_FILE_PATTERN = /^[a-f0-9]{32}\.(?:png|jpg|jpeg|gif|webp|bmp)$/i;
@@ -360,8 +362,17 @@ function parseEpub(buffer, id) {
   }
   const entries = zip.getEntries();
   const zipEntries = new Map();
+  let totalUncompressed = 0;
   for (const entry of entries) {
     if (entry.isDirectory) continue;
+    const declaredSize = Number(entry.header?.size) || 0;
+    if (declaredSize > MAX_ZIP_ENTRY_BYTES) {
+      throw new EbookError('EPUB 中包含过大的文件，无法导入', 413);
+    }
+    totalUncompressed += declaredSize;
+    if (totalUncompressed > MAX_ZIP_TOTAL_BYTES) {
+      throw new EbookError('EPUB 解压后体积过大，无法导入', 413);
+    }
     zipEntries.set(normalizeZipPath(entry.entryName), entry);
   }
 

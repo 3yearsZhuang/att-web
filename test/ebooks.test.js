@@ -132,6 +132,22 @@ test('ebook library parses EPUB chapters, metadata and local images safely', () 
   }
 });
 
+test('ebook library rejects EPUB entries that would expand beyond the size limit', () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-epub-bomb-'));
+  try {
+    const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
+    const zip = new AdmZip();
+    zip.addFile('huge.txt', Buffer.alloc(65 * 1024 * 1024, 0x61));
+    assert.throws(
+      () => library.importFile({ fileName: 'bomb.epub', buffer: zip.toBuffer() }),
+      /过大/,
+    );
+    assert.deepEqual(library.list(), []);
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('HTTP ebooks API supports upload, list, read, assets and delete', { timeout: 15000 }, async () => {
   const root = path.resolve(__dirname, '..');
   const dataDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'att-ebook-http-'));
@@ -165,6 +181,15 @@ test('HTTP ebooks API supports upload, list, read, assets and delete', { timeout
     const list = await (await fetch(`${base}/api/ebooks`)).json();
     assert.equal(list.ebooks.length, 1);
     assert.equal(list.ebooks[0].id, id);
+
+    const headList = await fetch(`${base}/api/ebooks`, { method: 'HEAD' });
+    assert.equal(headList.status, 200);
+    assert.ok(Number(headList.headers.get('content-length')) > 0);
+    assert.equal(await headList.text(), '');
+
+    const headBook = await fetch(`${base}/api/ebooks/${id}`, { method: 'HEAD' });
+    assert.equal(headBook.status, 200);
+    assert.equal(await headBook.text(), '');
 
     const content = await (await fetch(`${base}/api/ebooks/${id}`)).json();
     assert.equal(content.ok, true);

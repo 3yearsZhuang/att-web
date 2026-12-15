@@ -90,6 +90,8 @@
       const parts = [`<span class="badge src">${String(meta.format || 'ebook').toUpperCase()}</span>`];
       if (meta.author) parts.push(`<span class="badge tag">${escapeHtml(meta.author)}</span>`);
       parts.push(`<span class="badge tag">${current.chapters.length} 章</span>`);
+      const folderInfo = window.ATTLibrary?.getEbookFolder?.(meta.id);
+      parts.push(`<span class="badge folder-badge" title="所属文件夹">📁 ${escapeHtml(folderInfo?.path || '未分类')}</span>`);
       badges.innerHTML = parts.join('');
     }
   }
@@ -265,6 +267,13 @@
     $('btnReaderPrev')?.addEventListener('click', () => stepChapter(-1));
     $('btnReaderNext')?.addEventListener('click', () => stepChapter(1));
     $('btnReaderClose')?.addEventListener('click', close);
+    $('btnReaderLocate')?.addEventListener('click', () => {
+      const id = current?.meta?.id;
+      if (!id) return;
+      hide();
+      bridge()?.showWelcomeView?.();
+      window.ATTLibrary?.revealEbook?.(id);
+    });
     $('btnReaderToc')?.addEventListener('click', () => {
       settings.tocVisible = !settings.tocVisible;
       applyTocVisibility();
@@ -302,6 +311,7 @@
     open,
     close,
     hide,
+    refreshHeader: () => { if (current) updateHeader(); },
     getCurrentId: () => current?.meta?.id || null,
     isOpen,
   });

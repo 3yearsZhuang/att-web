@@ -40,6 +40,14 @@
     bridge()?.showToast?.(message, type);
   }
 
+  function notifyCrawlFoldersChanged() {
+    bridge()?.refreshCrawlFolderSelect?.();
+  }
+
+  function notifyProblemFolderChanged() {
+    bridge()?.refreshProblemFolderBadge?.();
+  }
+
   function loadLibrary() {
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -89,6 +97,9 @@
       }
     } catch {
       library.folders = [];
+      library.problemFolders = {};
+      library.ebookFolders = {};
+      library.collapsed = {};
     }
   }
 
@@ -136,23 +147,61 @@
     return folderId && folderById(folderId) ? folderId : null;
   }
 
-  function countRecursive(folderId) {
-    const problems = (bridge()?.getProblems?.() || []).filter(p => folderForProblem(p.id) === folderId);
-    const books = ebooks.filter(book => folderForEbook(book.id) === folderId);
-    let total = problems.length + books.length;
-    for (const child of childFolders(folderId)) total += countRecursive(child.id);
-    return total;
-  }
-
-  function unfiledItems() {
-    const problems = (bridge()?.getProblems?.() || []).filter(p => !folderForProblem(p.id));
-    const books = ebooks.filter(book => !folderForEbook(book.id));
-    return { problems, books };
-  }
-
   function currentFilter() {
     const active = document.querySelector('.filter-btn[data-diff].active');
     return active?.dataset?.diff || 'all';
+  }
+
+  function filterByDifficulty(problems) {
+    const diff = currentFilter();
+    return diff === 'all' ? problems : problems.filter(problem => problem.difficulty === diff);
+  }
+
+  function allProblems() {
+    return bridge()?.getProblems?.() || [];
+  }
+
+  function folderItems(folderId, includeChildren = false, applyFilter = true) {
+    const problems = [];
+    const books = [];
+    const source = applyFilter ? filterByDifficulty(allProblems()) : allProblems();
+    const visit = (id) => {
+      for (const problem of source) {
+        if (folderForProblem(problem.id) === id) problems.push(problem);
+      }
+      for (const book of ebooks) {
+        if (folderForEbook(book.id) === id) books.push(book);
+      }
+      if (includeChildren) {
+        for (const child of childFolders(id)) visit(child.id);
+      }
+    };
+    visit(folderId);
+    return { problems, books };
+  }
+
+  function solvedCount(problems) {
+    const progress = bridge()?.getProgress?.() || {};
+    return problems.filter(problem => progress[problem.id]?.solved).length;
+  }
+
+  function unfiledItems() {
+    const { problems, books } = folderItems(null);
+    return { problems: problems.sort((a, b) => a.id - b.id), books };
+  }
+
+  function currentKeyword() {
+    return String($('searchInput')?.value || '').trim().toLowerCase();
+  }
+
+  function filterBarHtml() {
+    const diff = currentFilter();
+    if (diff === 'all') return '';
+    const label = { easy: '简单', medium: '中等', hard: '困难' }[diff] || diff;
+    return `<div class="lib-filter-bar">
+      <span>难度筛选：<b>${esc(label)}</b>（仅作用于题目）</span>
+      <button type="button" data-action="clear-filter">清除筛选</button>
+    </div>`;
   }
 
   function problemStatus(problem) {
@@ -166,7 +215,7 @@
     const active = bridge()?.getCurrentProblem?.()?.id === problem.id && !isReaderActive();
     const src = problem.source === 'luogu' ? 'lg' : (problem.source === 'codeforces' ? 'CF' : '');
     const hint = options.folderHint ? `<span class="lib-item-hint">${esc(options.folderHint)}</span>` : '';
-    return `<div class="problem-item lib-item ${active ? 'active' : ''}" data-kind="problem" data-id="${esc(problem.id)}" draggable="true" title="${esc(problem.title)}">
+    return `<div class="problem-item lib-item ${active ? 'active' : ''}" data-kind="problem" data-id="${esc(problem.id)}" draggable="true" tabindex="0" role="treeitem" title="${esc(problem.title)}">
       <span class="pstatus ${problemStatus(problem)}"></span>
       <span class="pid">${String(problem.id).padStart(3, '0')}</span>
       ${src ? `<span class="src-badge">${src}</span>` : ''}
@@ -182,7 +231,7 @@
     const active = window.ATTEbookReader?.getCurrentId?.() === book.id;
     const icon = book.format === 'epub' ? '📖' : '📄';
     const hint = options.folderHint ? `<span class="lib-item-hint">${esc(options.folderHint)}</span>` : '';
-    return `<div class="ebook-item lib-item ${active ? 'active' : ''}" data-kind="ebook" data-id="${esc(book.id)}" draggable="true" title="${esc(book.title)}${book.author ? ' · ' + esc(book.author) : ''}">
+    return `<div class="ebook-item lib-item ${active ? 'active' : ''}" data-kind="ebook" data-id="${esc(book.id)}" draggable="true" tabindex="0" role="treeitem" title="${esc(book.title)}${book.author ? ' · ' + esc(book.author) : ''}">
       <span class="ebook-icon">${icon}</span>
       <span class="ebook-title">${esc(book.title)}</span>
       ${hint}
@@ -201,18 +250,23 @@
 
   function folderNodeHtml(folder) {
     const childrenFolders = childFolders(folder.id);
-    const problems = (bridge()?.getProblems?.() || [])
-      .filter(problem => folderForProblem(problem.id) === folder.id)
-      .sort((a, b) => a.id - b.id);
-    const books = ebooks.filter(book => folderForEbook(book.id) === folder.id);
+    const { problems, books } = folderItems(folder.id);
+    problems.sort((a, b) => a.id - b.id);
     const hasChildren = childrenFolders.length + problems.length + books.length > 0;
     const collapsed = Boolean(library.collapsed[folder.id]);
-    const total = countRecursive(folder.id);
+    const recursive = folderItems(folder.id, true);
+    const total = recursive.problems.length + recursive.books.length;
+    const solved = solvedCount(recursive.problems);
+    const progressHtml = recursive.problems.length
+      ? `<span class="lib-progress" title="已通过 ${solved} / ${recursive.problems.length} 题">${solved}/${recursive.problems.length}</span>`
+      : '';
+    const rowTitle = `${folder.name} · 共 ${total} 项（含子文件夹）· ${recursive.problems.length} 题 / ${recursive.books.length} 本 · 已通过 ${solved} 题`;
     let html = `<div class="lib-group" data-group-folder="${esc(folder.id)}">
-      <div class="lib-row ${selectedFolderId === folder.id ? 'selected' : ''}" data-folder-id="${esc(folder.id)}" role="treeitem" aria-expanded="${!collapsed}" title="${esc(folder.name)}">
-        <button class="lib-toggle" type="button" data-action="toggle-folder" aria-label="展开或收起">${hasChildren ? (collapsed ? '▸' : '▾') : '·'}</button>
+      <div class="lib-row ${selectedFolderId === folder.id ? 'selected' : ''}" data-folder-id="${esc(folder.id)}" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" title="${esc(rowTitle)}">
+        <button class="lib-toggle" type="button" data-action="toggle-folder" aria-label="${collapsed ? '展开' : '收起'}文件夹">${hasChildren ? (collapsed ? '▸' : '▾') : '·'}</button>
         <span class="lib-folder-icon">${collapsed ? '📁' : '📂'}</span>
         <span class="lib-folder-name">${esc(folder.name)}</span>
+        ${progressHtml}
         <span class="lib-count" title="共 ${total} 项">${total}</span>
         <span class="lib-actions">
           <button type="button" data-action="new-subfolder" title="新建子文件夹">＋</button>
@@ -235,11 +289,17 @@
     const total = items.problems.length + items.books.length;
     if (!total) return '';
     const collapsed = Boolean(library.collapsed[UNFILED_KEY]);
+    const solved = solvedCount(items.problems);
+    const progressHtml = items.problems.length
+      ? `<span class="lib-progress" title="已通过 ${solved} / ${items.problems.length} 题">${solved}/${items.problems.length}</span>`
+      : '';
+    const rowTitle = `未分类 · ${items.problems.length} 题 / ${items.books.length} 本 · 已通过 ${solved} 题`;
     let html = `<div class="lib-group" data-group-folder="">
-      <div class="lib-row ${selectedFolderId === '' ? 'selected' : ''}" data-folder-id="" data-unfiled="1" role="treeitem" aria-expanded="${!collapsed}" title="未分类">
-        <button class="lib-toggle" type="button" data-action="toggle-folder" aria-label="展开或收起">${collapsed ? '▸' : '▾'}</button>
+      <div class="lib-row ${selectedFolderId === '' ? 'selected' : ''}" data-folder-id="" data-unfiled="1" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" title="${esc(rowTitle)}">
+        <button class="lib-toggle" type="button" data-action="toggle-folder" aria-label="${collapsed ? '展开' : '收起'}未分类">${collapsed ? '▸' : '▾'}</button>
         <span class="lib-folder-icon">${collapsed ? '📁' : '📂'}</span>
         <span class="lib-folder-name">未分类</span>
+        ${progressHtml}
         <span class="lib-count" title="共 ${total} 项">${total}</span>
       </div>
       <div class="lib-children ${collapsed ? 'collapsed' : ''}">`;
@@ -250,7 +310,7 @@
   }
 
   function renderSearchResults(keyword) {
-    const problems = bridge()?.getProblems?.() || [];
+    const problems = allProblems();
     const diff = currentFilter();
     const matchedProblems = problems.filter(problem => {
       if (diff !== 'all' && problem.difficulty !== diff) return false;
@@ -262,10 +322,11 @@
       return haystack.includes(keyword);
     });
     const total = matchedProblems.length + matchedBooks.length;
+    const bar = filterBarHtml();
     if (!total) {
-      return '<p class="lib-empty-hint" style="text-align:center">无匹配的题目或电子书</p>';
+      return bar + '<p class="lib-empty-hint" style="text-align:center">无匹配的题目或电子书</p>';
     }
-    let html = `<div class="lib-search-label">搜索结果 · ${total} 项</div>`;
+    let html = bar + `<div class="lib-search-label">搜索结果 · ${total} 项（题目 ${matchedProblems.length} · 电子书 ${matchedBooks.length}）</div>`;
     html += matchedProblems.map(problem => {
       const folderId = folderForProblem(problem.id);
       return problemRowHtml(problem, { folderHint: folderId ? folderPath(folderId) : '未分类' });
@@ -277,9 +338,16 @@
     return html;
   }
 
+  function targetHintText() {
+    if (selectedFolderId === null) return '未选择文件夹：导入的电子书会进入「未分类」';
+    if (selectedFolderId === '') return '当前目标：📥 未分类（点击文件夹可切换）';
+    return `当前目标：📁 ${folderPath(selectedFolderId) || '文件夹'}（导入电子书会保存到这里）`;
+  }
+
   function render() {
     const list = $('problemList');
     if (!list) return;
+    const previousScroll = list.scrollTop;
     const ebookCount = $('ebookCount');
     if (ebookCount) ebookCount.textContent = ebooks.length;
     if (selectedFolderId && selectedFolderId !== '' && !folderById(selectedFolderId)) selectedFolderId = null;
@@ -289,30 +357,43 @@
         ? '导入 EPUB / TXT / Markdown 电子书；先点击文件夹可导入到该文件夹'
         : `导入 EPUB / TXT / Markdown 电子书到「${selectedFolderId ? (folderPath(selectedFolderId) || '文件夹') : '未分类'}」`;
     }
+    const targetHint = $('libraryTargetHint');
+    if (targetHint) {
+      const hintText = targetHintText();
+      targetHint.textContent = hintText;
+      targetHint.title = hintText;
+    }
 
-    const keyword = String($('searchInput')?.value || '').trim().toLowerCase();
+    const keyword = currentKeyword();
     if (keyword) {
       list.innerHTML = renderSearchResults(keyword);
+      list.scrollTop = previousScroll;
       return;
     }
 
     const rootFolders = childFolders(null);
     const unfiled = unfiledItems();
-    let html = rootFolders.map(folder => folderNodeHtml(folder)).join('');
+    let html = filterBarHtml();
+    html += rootFolders.map(folder => folderNodeHtml(folder)).join('');
     html += unfiledNodeHtml(unfiled);
-    if (!html.trim()) {
-      html = `<div class="lib-empty-hint">
-        还没有题目或电子书。<br>
+    const hasContent = rootFolders.length > 0 || unfiled.problems.length + unfiled.books.length > 0;
+    if (!hasContent) {
+      const filterEmpty = currentFilter() !== 'all';
+      html += `<div class="lib-empty-hint">
+        ${filterEmpty
+          ? '当前难度筛选下没有题目，点击上方「清除筛选」查看全部。'
+          : `还没有题目或电子书。<br>
         点击上方 <b>＋ 新建文件夹</b> 创建分类，再导入 <b>EPUB / TXT / Markdown</b> 电子书；
-        新爬取的题目会出现在「未分类」中，可拖到任意文件夹。
+        新爬取的题目会出现在「未分类」中，可拖到任意文件夹，也可在「爬取」页直接指定保存文件夹。`}
       </div>`;
     }
     list.innerHTML = html;
+    list.scrollTop = previousScroll;
   }
 
   // ===== 文件夹弹窗 =====
   function openFolderDialog(options) {
-    folderDialog = options;
+    folderDialog = options || {};
     const overlay = $('folderDialogOverlay');
     const input = $('folderDialogInput');
     const title = $('folderDialogTitle');
@@ -320,14 +401,14 @@
     const status = $('folderDialogStatus');
     if (!overlay || !input) return;
     status.textContent = '';
-    if (options.mode === 'rename') {
+    if (folderDialog.mode === 'rename') {
       title.textContent = '重命名文件夹';
       hint.textContent = '修改文件夹名称，不影响其中的题目和电子书。';
-      input.value = options.name || '';
+      input.value = folderDialog.name || '';
     } else {
-      title.textContent = options.mode === 'sub' ? '新建子文件夹' : '新建文件夹';
-      const parent = options.parentId ? folderById(options.parentId) : null;
-      hint.textContent = parent ? `将创建在「${parent.name}」中。` : '创建后可以把题目或电子书拖进文件夹分类。';
+      title.textContent = folderDialog.title || (folderDialog.mode === 'sub' ? '新建子文件夹' : '新建文件夹');
+      const parent = folderDialog.parentId ? folderById(folderDialog.parentId) : null;
+      hint.textContent = folderDialog.hint || (parent ? `将创建在「${parent.name}」中。` : '创建后可以把题目或电子书拖进文件夹分类。');
       input.value = '';
     }
     overlay.classList.add('show');
@@ -369,6 +450,7 @@
       saveLibrary();
       closeFolderDialog();
       render();
+      notifyCrawlFoldersChanged();
       toast(`文件夹已重命名为「${name}」`, 'success');
       return;
     }
@@ -384,7 +466,9 @@
     library.folders.push(folder);
     if (parentId) delete library.collapsed[parentId];
     delete library.collapsed[folder.id];
-    selectedFolderId = folder.id;
+    const keepSelection = Boolean(folderDialog.keepSelection);
+    const onCreated = typeof folderDialog.onCreated === 'function' ? folderDialog.onCreated : null;
+    if (!keepSelection) selectedFolderId = folder.id;
     saveLibrary();
     closeFolderDialog();
     if (pendingMoveAfterCreate) {
@@ -392,19 +476,39 @@
       pendingMoveAfterCreate = null;
       assignItem(target.kind, target.id, folder.id);
       toast(`已创建「${name}」并移动过去`, 'success');
+    } else if (onCreated) {
+      onCreated(folder);
     } else {
       toast(`已创建文件夹「${name}」`, 'success');
     }
     render();
+    notifyCrawlFoldersChanged();
   }
 
   // ===== 移动弹窗 =====
   function assignItem(kind, id, folderId) {
     const map = kind === 'ebook' ? library.ebookFolders : library.problemFolders;
     const key = String(id);
-    if (folderId) map[key] = folderId;
+    const valid = folderId && folderById(folderId) ? folderId : null;
+    if (valid) map[key] = valid;
     else delete map[key];
     saveLibrary();
+  }
+
+  function assignProblems(problemIds, folderId) {
+    const ids = Array.from(problemIds || []).filter(id => id !== null && id !== undefined);
+    if (!ids.length) return 0;
+    const valid = folderId && folderById(folderId) ? folderId : null;
+    for (const id of ids) {
+      const key = String(id);
+      if (valid) library.problemFolders[key] = valid;
+      else delete library.problemFolders[key];
+    }
+    if (valid) delete library.collapsed[valid];
+    saveLibrary();
+    render();
+    notifyProblemFolderChanged();
+    return ids.length;
   }
 
   function flattenFolders(parentId = null, depth = 0, out = []) {
@@ -444,6 +548,8 @@
     assignItem(kind, id, folderId);
     if (folderId) delete library.collapsed[folderId];
     render();
+    if (kind === 'problem') notifyProblemFolderChanged();
+    else window.ATTEbookReader?.refreshHeader?.();
     const name = folderId ? folderPath(folderId) : '未分类';
     toast(`已移动到「${name}」`, 'success');
   }
@@ -452,8 +558,8 @@
     const folder = folderById(folderId);
     if (!folder) return;
     const childIds = library.folders.filter(item => item.parentId === folderId).map(item => item.id);
-    const extra = childIds.length ? `，其中的 ${childIds.length} 个子文件夹` : '';
-    if (!confirm(`确定删除文件夹「${folder.name}」吗？${extra}里的题目和电子书会移到上一级，不会被删除。`)) return;
+    const extra = childIds.length ? `其中的 ${childIds.length} 个子文件夹会移到上一级` : '其中的题目和电子书会移到上一级';
+    if (!confirm(`确定删除文件夹「${folder.name}」吗？${extra}，不会被删除。`)) return;
     const parentId = folder.parentId || null;
     for (const [key, value] of Object.entries(library.problemFolders)) {
       if (value === folderId) {
@@ -475,6 +581,8 @@
     if (selectedFolderId === folderId) selectedFolderId = parentId;
     saveLibrary();
     render();
+    notifyProblemFolderChanged();
+    notifyCrawlFoldersChanged();
     toast(`已删除文件夹「${folder.name}」`, 'success');
   }
 
@@ -505,6 +613,7 @@
       // 服务不可用时保持空列表
     }
     render();
+    bridge()?.refreshWelcome?.();
   }
 
   async function importEbookFiles(fileList, targetFolderId) {
@@ -514,7 +623,8 @@
     const button = $('btnImportEbook');
     const originalText = button?.textContent || '导入电子书';
     if (button) { button.disabled = true; button.textContent = '导入中…'; }
-    const folderId = targetFolderId === undefined ? selectedFolderId : targetFolderId;
+    const requestedFolder = targetFolderId === undefined ? selectedFolderId : targetFolderId;
+    const folderId = requestedFolder && folderById(requestedFolder) ? requestedFolder : null;
     let importedCount = 0;
     try {
       for (const file of files) {
@@ -548,6 +658,7 @@
       if (importedCount) {
         saveLibrary();
         render();
+        bridge()?.refreshWelcome?.();
       }
     } finally {
       importing = false;
@@ -570,6 +681,7 @@
         window.ATTEbookReader.close?.();
       }
       render();
+      bridge()?.refreshWelcome?.();
       toast(`已删除《${book.title}》`, 'success');
     } catch (error) {
       toast(`删除失败：${error.message || '未知错误'}`, 'error');
@@ -588,6 +700,10 @@
     if (actionButton) {
       event.stopPropagation();
       const action = actionButton.dataset.action;
+      if (action === 'clear-filter') {
+        document.querySelector('.filter-btn[data-diff="all"]')?.click();
+        return;
+      }
       const group = actionButton.closest('[data-group-folder]');
       const folderId = group?.querySelector('.lib-row')?.dataset.folderId ?? null;
       const item = actionButton.closest('.lib-item');
@@ -612,8 +728,13 @@
     if (folderRow) {
       const folderId = folderRow.dataset.folderId || '';
       const isUnfiled = folderRow.dataset.unfiled === '1';
+      const key = isUnfiled ? UNFILED_KEY : folderId;
       selectedFolderId = isUnfiled ? '' : (folderId || null);
-      toggleFolder(folderId);
+      // 点击文件夹行用于选中目标并展开；折叠/收起由左侧箭头控制
+      if (library.collapsed[key]) delete library.collapsed[key];
+      saveLibrary();
+      render();
+      notifyCrawlFoldersChanged();
       return;
     }
 
@@ -621,11 +742,22 @@
     if (!item) return;
     if (item.dataset.kind === 'problem') {
       const id = Number(item.dataset.id);
-      const problem = (bridge()?.getProblems?.() || []).find(p => p.id === id);
+      const problem = allProblems().find(p => p.id === id);
       if (problem) bridge()?.selectProblem?.(problem);
     } else if (item.dataset.kind === 'ebook') {
       openEbook(item.dataset.id);
     }
+  }
+
+  function handleListKeydown(event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const target = event.target;
+    if (!target || target.closest?.('button, input, select, textarea')) return;
+    const row = target.closest?.('.lib-row[data-folder-id]');
+    const item = target.closest?.('.lib-item');
+    if (!row && !item) return;
+    event.preventDefault();
+    target.click();
   }
 
   function folderIdFromDropTarget(target) {
@@ -670,7 +802,8 @@
     if (folderId === undefined) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = hasFiles ? 'copy' : 'move';
-    const row = event.target.closest?.('.lib-row[data-folder-id]');
+    const row = event.target.closest?.('.lib-row[data-folder-id]')
+      || event.target.closest?.('[data-group-folder]')?.querySelector('.lib-row[data-folder-id]');
     if (row && !row.classList.contains('drop-target')) {
       clearDropHighlights();
       row.classList.add('drop-target');
@@ -695,10 +828,19 @@
       } catch { /* ignore */ }
     }
     if (!payload || !payload.kind || payload.id == null) return;
-    if (payload.kind === 'problem' && folderId === '') delete library.problemFolders[String(payload.id)];
-    else if (payload.kind === 'ebook' && folderId === '') delete library.ebookFolders[String(payload.id)];
-    else assignItem(payload.kind, payload.id, folderId || null);
+    const current = payload.kind === 'ebook' ? folderForEbook(payload.id) : folderForProblem(payload.id);
+    if ((current || '') === (folderId || '')) return;
+    if (folderId === '') {
+      if (payload.kind === 'problem') delete library.problemFolders[String(payload.id)];
+      else delete library.ebookFolders[String(payload.id)];
+      saveLibrary();
+    } else {
+      assignItem(payload.kind, payload.id, folderId || null);
+      delete library.collapsed[folderId];
+    }
     render();
+    if (payload.kind === 'problem') notifyProblemFolderChanged();
+    else window.ATTEbookReader?.refreshHeader?.();
     const name = folderId ? folderPath(folderId) : '未分类';
     toast(`已移动到「${name}」`, 'success');
   }
@@ -723,6 +865,7 @@
 
   function bindEvents() {
     $('problemList')?.addEventListener('click', handleListClick);
+    $('problemList')?.addEventListener('keydown', handleListKeydown);
     $('problemList')?.addEventListener('dragstart', handleDragStart);
     $('problemList')?.addEventListener('dragend', handleDragEnd);
     $('problemList')?.addEventListener('dragover', handleDragOver);
@@ -754,6 +897,11 @@
       if (event.target === event.currentTarget) closeMoveDialog();
     });
     $('moveList')?.addEventListener('click', handleMoveListClick);
+    $('searchInput')?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !event.target.value) return;
+      event.target.value = '';
+      event.target.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
       if ($('folderDialogOverlay')?.classList.contains('show')) closeFolderDialog();
@@ -761,8 +909,7 @@
     });
   }
 
-  function revealProblem(problemId) {
-    let folderId = folderForProblem(problemId);
+  function expandAncestors(folderId) {
     let changed = false;
     while (folderId) {
       if (library.collapsed[folderId]) {
@@ -771,11 +918,132 @@
       }
       folderId = folderById(folderId)?.parentId || null;
     }
+    return changed;
+  }
+
+  function revealProblem(problemId) {
+    let changed = expandAncestors(folderForProblem(problemId));
     if (library.collapsed[UNFILED_KEY] && !folderForProblem(problemId)) {
       delete library.collapsed[UNFILED_KEY];
       changed = true;
     }
     if (changed) saveLibrary();
+  }
+
+  function clearSearchAndFilter() {
+    const input = $('searchInput');
+    if (input && input.value) {
+      input.value = '';
+    }
+    const allButton = document.querySelector('.filter-btn[data-diff="all"]');
+    if (allButton && !allButton.classList.contains('active')) allButton.click();
+  }
+
+  function revealEbook(ebookId) {
+    const book = ebooks.find(item => item.id === ebookId);
+    if (!book) return false;
+    clearSearchAndFilter();
+    const folderId = folderForEbook(ebookId);
+    expandAncestors(folderId);
+    if (!folderId && library.collapsed[UNFILED_KEY]) delete library.collapsed[UNFILED_KEY];
+    selectedFolderId = folderId || '';
+    saveLibrary();
+    render();
+    const target = $('problemList')?.querySelector(`.ebook-item[data-id="${ebookId}"]`);
+    if (target) {
+      target.scrollIntoView?.({ block: 'center' });
+      target.classList.add('flash');
+      setTimeout(() => target.classList.remove('flash'), 2400);
+    }
+    return true;
+  }
+
+  function focusFolder(folderId) {
+    clearSearchAndFilter();
+    const normalized = folderId && folderById(folderId) ? folderId : '';
+    expandAncestors(normalized || null);
+    if (!normalized && library.collapsed[UNFILED_KEY]) delete library.collapsed[UNFILED_KEY];
+    selectedFolderId = normalized;
+    saveLibrary();
+    render();
+    const row = $('problemList')?.querySelector(`.lib-row[data-folder-id="${normalized}"]`);
+    if (row) {
+      row.scrollIntoView?.({ block: 'start' });
+      row.classList.add('flash');
+      setTimeout(() => row.classList.remove('flash'), 2400);
+    }
+    return true;
+  }
+
+  function getProblemFolder(problemId) {
+    const folderId = folderForProblem(problemId);
+    return { id: folderId, path: folderId ? folderPath(folderId) : '' };
+  }
+
+  function getEbookFolder(ebookId) {
+    const folderId = folderForEbook(ebookId);
+    return { id: folderId, path: folderId ? folderPath(folderId) : '' };
+  }
+
+  function getFolderStats() {
+    const rows = [];
+    const collect = (folder, depth) => {
+      const recursive = folderItems(folder.id, true, false);
+      if (recursive.problems.length || recursive.books.length) {
+        rows.push({
+          id: folder.id,
+          depth,
+          name: folder.name,
+          path: folderPath(folder.id),
+          problemCount: recursive.problems.length,
+          solvedCount: solvedCount(recursive.problems),
+          ebookCount: recursive.books.length,
+        });
+      }
+      for (const child of childFolders(folder.id)) collect(child, depth + 1);
+    };
+    for (const folder of childFolders(null)) collect(folder, 0);
+    const unfiled = folderItems(null, false, false);
+    if (unfiled.problems.length || unfiled.books.length) {
+      rows.push({
+        id: '',
+        depth: 0,
+        name: '未分类',
+        path: '未分类',
+        problemCount: unfiled.problems.length,
+        solvedCount: solvedCount(unfiled.problems),
+        ebookCount: unfiled.books.length,
+      });
+    }
+    return rows;
+  }
+
+  function getContinueReading() {
+    try {
+      const progress = JSON.parse(localStorage.getItem('att-reader-progress') || '{}');
+      let best = null;
+      for (const book of ebooks) {
+        const entry = progress[book.id];
+        if (!entry || !Number.isFinite(entry.updatedAt)) continue;
+        if (!best || entry.updatedAt > best.entry.updatedAt) best = { book, entry };
+      }
+      if (!best) return null;
+      return {
+        ebook: best.book,
+        chapter: Number.isInteger(best.entry.chapter) ? best.entry.chapter : 0,
+        percent: Number.isFinite(best.entry.scroll) ? Math.round(best.entry.scroll * 100) : 0,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function listFolders() {
+    return flattenFolders().map(({ folder, path, depth }) => ({ id: folder.id, name: folder.name, path, depth }));
+  }
+
+  function openEbookById(ebookId) {
+    openEbook(ebookId);
   }
 
   function init() {
@@ -791,7 +1059,18 @@
     render,
     refreshEbooks: loadEbooks,
     revealProblem,
+    revealEbook,
+    focusFolder,
     openFolderDialog,
+    openMoveDialog,
+    openEbookById,
+    listFolders,
+    assignProblems,
+    getProblemFolder,
+    getEbookFolder,
+    getFolderStats,
+    getContinueReading,
+    getSelectedFolderId: () => selectedFolderId,
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
