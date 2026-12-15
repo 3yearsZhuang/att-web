@@ -85,8 +85,7 @@ PR 合并前确认：
 - 已经推送的错误提交用 `git revert <提交号>` 生成反向提交来修正。
 - 不提交压缩包（`*.zip` 已在 `.gitignore` 中）；需要分发安装包时使用 GitHub Releases。
 - 协作者不能直接合并到 `main`：由维护者 review 后合并。
-- `main` 的分支保护在 GitHub 仓库 **Settings → Branches** 配置：勾选 *Require a pull request before merging* 与 *Require status checks to pass*（状态检查选 `verify`），这样即使维护者误操作也会被远程拒绝。
-- **当前仓库是私有库且未购买 GitHub Pro，免费计划不提供分支保护**，设置页保存时会提示 *Upgrade to GitHub Pro or make this repository public*。在升级或将仓库改为公开之前，这条规则靠自觉遵守：PR 的 `verify` 检查仍会显示，但不通过时也能被手动合并。若需要强制拦截，选择其一：将仓库设为公开，或升级 GitHub Pro 后按上一条配置。
+- `main` 已开启分支保护（**Settings → Branches**）：必须经 PR 合并、`verify` 状态检查通过，且对管理员同样生效；禁止强推和删除 `main`。无需人工批准（`required_approving_review_count = 0`），自己的 PR 在检查通过后可直接 Squash 合并。
 
 ## 7. 出问题时
 
