@@ -351,12 +351,39 @@ async function init() {
   });
   document.getElementById('btnAddTC').onclick = addTC;
   document.getElementById('samplesBody').addEventListener('input', onSampleEdit);
+  document.getElementById('samplesBody').addEventListener('click', (e) => {
+    const del = e.target?.closest?.('.tc-del');
+    if (!del) return;
+    const index = Number(del.dataset.index);
+    if (Number.isInteger(index)) deleteTC(index);
+  });
   document.getElementById('resultsBody').addEventListener('click', (e) => {
     const item = e.target?.closest?.('.diag-item');
-    if (!item) return;
-    const index = Number(item.dataset.diagIndex);
-    if (!Number.isInteger(index)) return;
-    window.ATTCodeErrors?.jumpTo?.(index);
+    if (item) {
+      const index = Number(item.dataset.diagIndex);
+      if (Number.isInteger(index)) window.ATTCodeErrors?.jumpTo?.(index);
+      return;
+    }
+    const head = e.target?.closest?.('.test-case-head');
+    if (head) head.nextElementSibling?.classList.toggle('open');
+  });
+  document.getElementById('subsBody').addEventListener('click', (e) => {
+    const head = e.target?.closest?.('.sub-head2');
+    if (head) head.nextElementSibling?.classList.toggle('open');
+  });
+  document.getElementById('resultsBody').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const head = e.target?.closest?.('.test-case-head');
+    if (!head) return;
+    e.preventDefault();
+    head.nextElementSibling?.classList.toggle('open');
+  });
+  document.getElementById('subsBody').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const head = e.target?.closest?.('.sub-head2');
+    if (!head) return;
+    e.preventDefault();
+    head.nextElementSibling?.classList.toggle('open');
   });
   document.getElementById('wsUrl').onchange = (e) => {
     localStorage.setItem('att-ws-url', e.target.value);
@@ -414,6 +441,16 @@ async function init() {
     if (!psId) { showToast('请输入题单 ID', 'error'); return; }
     requestCrawl({ type: 'crawl-lg', psId });
   };
+  const handleCrawlAction = (e) => {
+    const button = e.target?.closest?.('[data-crawl-action]');
+    if (!button) return;
+    const action = button.dataset.crawlAction;
+    if (action === 'add') addCrawledProblem();
+    else if (action === 'add-batch') addCrawledBatch();
+    else if (action === 'ai') aiGenerateForCrawled();
+  };
+  document.getElementById('crawlActions').addEventListener('click', handleCrawlAction);
+  document.getElementById('agentActions').addEventListener('click', handleCrawlAction);
 
   // 恢复上次选择的界面语言（需等页面文案渲染完成后执行）
   window.UILanguage?.init?.();
@@ -1130,7 +1167,7 @@ function renderResults() {
       ? `<div class="label">输入（样例 ${i + 1}）</div><pre>${escapeHtml(r.tcInput || '(空)')}</pre>`
       : '';
     return `<div class="test-case ${cls}">
-      <div class="test-case-head" onclick="this.nextElementSibling.classList.toggle('open')">
+      <div class="test-case-head" role="button" tabindex="0">
         <span class="tc-id">${isRun ? '样例' : '用例'} ${i + 1}</span>
         <span class="tc-status ${cls}">${statusText}</span>
         <span class="tc-time">${r.timeOut ? '超时' : r.time + 'ms'}</span>
@@ -1277,9 +1314,9 @@ function handleAIMessage(msg) {
     if (request.problem === crawledProblem) {
       agentGeneratedTests = judgeTests;
       document.getElementById('crawlActions').innerHTML =
-        `<button class="btn btn-green" onclick="addCrawledProblem()">加入题库（${judgeTests.length} 组用例）</button>`;
+        `<button type="button" class="btn btn-green" data-crawl-action="add">加入题库（${judgeTests.length} 组用例）</button>`;
       document.getElementById('agentActions').innerHTML =
-        '<button class="btn btn-ghost" onclick="aiGenerateForCrawled()">重新生成</button>';
+        '<button type="button" class="btn btn-ghost" data-crawl-action="ai">重新生成</button>';
     }
     setAIStatus(request, `已生成 ${tests.length} 组用例，判题共 ${judgeTests.length} 组${msg.savedTo ? '，已存入本地评测服务' : ''}`, 'green');
   } catch (e) {
@@ -1314,7 +1351,7 @@ function renderSamples() {
       <div class="tc-card-head">
         <span class="num">用例 ${i + 1}</span>
         <span class="tc-src-badge ${t._custom ? 'custom' : ''}">${t._custom ? '自定义' : '内置'}</span>
-        <span class="tc-del" onclick="deleteTC(${i})" title="删除该用例">删除</span>
+        <button type="button" class="tc-del" data-index="${i}" title="删除该用例">删除</button>
       </div>
       <div class="tc-card-body">
         <div class="tc-field-label">输入</div>
@@ -1408,7 +1445,7 @@ function renderSubmissions() {
   const vname = { AC: '通过', WA: '答案错误', TLE: '超时', CE: '编译错误', RE: '运行时错误' };
   body.innerHTML = subs.map((s, i) => `
     <div class="sub-card ${s.verdict}">
-      <div class="sub-head2" onclick="this.nextElementSibling.classList.toggle('open')">
+      <div class="sub-head2" role="button" tabindex="0">
         <span class="idx">#${subs.length - i}</span>
         <span class="when">${s.timeStr}</span>
         <span class="verdict ${s.verdict}">${vname[s.verdict] || s.verdict}</span>
@@ -1472,11 +1509,23 @@ function renderStats() {
     </div>
     
     <div class="stats-section">
-      <h3>难度分布</h3>
-      <div class="diff-bar">
-        <div class="seg easy" style="width:${easyPct}%">${easySolved}/${easyTotal}</div>
-        <div class="seg medium" style="width:${medPct}%">${medSolved}/${medTotal}</div>
-        <div class="seg hard" style="width:${hardPct}%">${hardSolved}/${hardTotal}</div>
+      <h3>难度进度</h3>
+      <div class="diff-list">
+        <div class="diff-row">
+          <span class="diff-name easy">简单</span>
+          <div class="diff-track"><div class="diff-fill easy" style="width:${easyPct}%"></div></div>
+          <span class="diff-count">${easySolved}/${easyTotal}</span>
+        </div>
+        <div class="diff-row">
+          <span class="diff-name medium">中等</span>
+          <div class="diff-track"><div class="diff-fill medium" style="width:${medPct}%"></div></div>
+          <span class="diff-count">${medSolved}/${medTotal}</span>
+        </div>
+        <div class="diff-row">
+          <span class="diff-name hard">困难</span>
+          <div class="diff-track"><div class="diff-fill hard" style="width:${hardPct}%"></div></div>
+          <span class="diff-count">${hardSolved}/${hardTotal}</span>
+        </div>
       </div>
     </div>
     
@@ -1624,7 +1673,7 @@ function displayCrawlResult(msg) {
         <div class="cp-desc">${escapeHtml((p.description || '').substring(0, 200))}...</div>
       </div>`;
     }).join('');
-    actions.innerHTML = `<button class="btn btn-green" onclick="addCrawledBatch()">全部加入题库</button>`;
+    actions.innerHTML = `<button type="button" class="btn btn-green" data-crawl-action="add-batch">全部加入题库</button>`;
     // 存储批量结果
     window._crawledBatch = msg.problems;
     return;
@@ -1654,8 +1703,8 @@ function displayCrawlResult(msg) {
   if (msg.tests && msg.tests.length > 0) {
     // 已带样例（如洛谷官方样例）
     agentGeneratedTests = [];
-    actions.innerHTML = `<button class="btn btn-green" onclick="addCrawledProblem()">加入题库 (${msg.tests.length} 组用例)</button>
-      <button class="btn btn-ghost" onclick="aiGenerateForCrawled()">AI 补充造数据</button>`;
+    actions.innerHTML = `<button type="button" class="btn btn-green" data-crawl-action="add">加入题库 (${msg.tests.length} 组用例)</button>
+      <button type="button" class="btn btn-ghost" data-crawl-action="ai">AI 补充造数据</button>`;
     agentSection.style.display = 'block';
     const status = document.getElementById('agentStatus');
     status.textContent = alreadyGenerating ? 'AI 正在生成测试数据…' : '已含官方样例，可直接加入题库';
@@ -1663,7 +1712,7 @@ function displayCrawlResult(msg) {
     document.getElementById('agentActions').innerHTML = '';
   } else {
     // 无样例 → 自动触发 AI 造数据（Codeforces 常见）
-    actions.innerHTML = `<button class="btn btn-ghost" onclick="aiGenerateForCrawled()" title="手动重新生成">手动 AI 造数据</button>`;
+    actions.innerHTML = `<button type="button" class="btn btn-ghost" data-crawl-action="ai" title="手动重新生成">手动 AI 造数据</button>`;
     agentSection.style.display = 'block';
     const status = document.getElementById('agentStatus');
     status.textContent = '该题无自带样例';

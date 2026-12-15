@@ -1,6 +1,6 @@
 {
   "name": "algorithm-training-tool",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "可离线运行的算法学习桌面软件：内置题库、四语言本地评测、爬题、AI 造数据、题面/界面翻译与口胡挑战。",
   "main": "src/desktop/main.js",
   "author": "wait-yyy",
