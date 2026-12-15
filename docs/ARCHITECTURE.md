@@ -18,7 +18,7 @@ ATT 有两种共享同一套服务端代码的运行形态。
 | `src/server/services/` | 评测、爬题、模型接口、口胡代码生成、题面/界面翻译、测试用例解析与持久化 |
 | `skills/` | 随软件分发、约束口胡模式模型行为的标准 Skill |
 | `src/desktop/` | Electron 主进程、窗口生命周期与用户数据迁移 |
-| `data/` | 内置题库、随软件分发的判题数据；用户数据目录下的 `problem-images/` 缓存爬取题目的题面图片 |
+| `data/` | 内置题库、随软件分发的判题数据；用户数据目录下的 `problem-images/` 缓存爬取题目的题面图片，`ebooks/` 保存导入电子书的解析结果与插图 |
 | `test/` | Node.js 内置测试运行器的回归测试 |
 | `scripts/` | 静态检查等开发脚本 |
 | `build/` | 安装包图标等 electron-builder 构建资源 |
@@ -33,6 +33,12 @@ ATT 有两种共享同一套服务端代码的运行形态。
 口胡生成由 `src/server/services/kouhu.js` 执行。服务先净化题面并截取最多两组可见样例，再读取 `skills/kouhu-mode/SKILL.md` 作为系统约束。第一次模型调用把用户口述翻译为代码，同时记录明确步骤、歧义和遗漏。第二次模型调用独立审查候选代码。审查失败时前端保留预览并禁用应用。
 
 浏览器端 `public/js/kouhu.js` 按题目和语言保存口述、当前结果、已应用代码和挑战记录。只有编辑器源码与已应用结果完全一致时，下一次隐藏测试提交才会关联到该口胡挑战。提交后复盘使用生成时记录的遗漏项，避免后续草稿覆盖历史结果。
+
+侧栏资料库由 `public/js/library.js` 实现：`localStorage` 的 `att-library-v1` 保存文件夹树（`folders: [{ id, name, parentId }]`）、题目与电子书的归属映射（`problemFolders` / `ebookFolders`）以及折叠状态。`app.js` 的 `renderProblemList()` 在检测到 `window.ATTLibrary` 时委托给资料库渲染，资料库通过 `window.ATT` 暴露的 `getProblems` / `getProgress` / `selectProblem` / `showToast` 访问题目与进度，不直接读写 `app.js` 内部状态；文件夹与条目的增删改、拖拽移动、搜索和移动弹窗都通过 `#problemList` 上的事件委托处理，兼容 CSP。随机抽题会调用 `ATTLibrary.revealProblem(id)` 展开目标文件夹。电子书列表来自服务端 `GET /api/ebooks`，导入采用 `POST /api/ebooks?name=<文件名>` 原始字节上传（不依赖 multipart），成功后按当前选中文件夹写入 `ebookFolders`。
+
+电子书服务位于 `src/server/services/ebooks.js`，以 `data/ebooks/` 为根目录：索引文件 `index.json` 保存元数据列表，每本书的内容存为 `<id>.json`（`{ meta, chapters }`），EPUB 插图存放在 `<id>/` 目录。导入时按扩展名选择解析器：EPUB 使用 `adm-zip` 读取 `META-INF/container.xml`、OPF 的 metadata / manifest / spine，按 spine 顺序抽取章节并解析 EPUB3 `nav` 或 NCX 目录标题；正文经 `sanitizeHtml` 仅保留白名单排版标签，移除脚本、样式、事件属性与 `javascript:` 链接，`<image>` 转为 `<img>`，插图经路径归一化后按内容哈希命名保存并改写为 `/api/ebooks/<id>/assets/<hash>.<ext>`；TXT 支持 UTF-8/UTF-16/GB18030 解码并按章节标题分章，Markdown 复用内置 markdown-it 渲染并禁止原始 HTML。解析限制为单文件 80 MB、最多 600 章、单章 2 MB HTML、最多 800 张插图、单图 10 MB，写入使用临时文件加重命名保证原子性，失败时清理半成品。HTTP 路由在 `src/server/http-server.js` 中处理 `GET/POST /api/ebooks`、`GET/DELETE /api/ebooks/<id>` 与只读资源 `GET /api/ebooks/<id>/assets/<file>`，资源文件名严格匹配 32 位十六进制哈希与位图扩展名，防止目录穿越。
+
+浏览器端阅读器由 `public/js/ebook-reader.js` 实现：点击资料库电子书时拉取章节 JSON，在题目工作区内显示 `#readerView`（目录、章节下拉框、字号、上一章/下一章、关闭），`localStorage` 的 `att-reader-progress` 按书记录章节与滚动比例，`att-reader-settings` 保存字号与目录显隐。阅读器与做题区互斥：打开时隐藏 `#problemTab` 与口胡工作区，`app.js` 的 `judge` / `runCode` / `compileCode` 和做题快捷键会通过 `isReaderActive()` 跳过，`selectProblem` 会调用 `ATTEbookReader.hide()` 关闭阅读器。
 
 翻译由 `src/server/services/translator.js` 提供，同时支持免费引擎和 AI 引擎。免费引擎优先调用 Bing 网页翻译，失败时切换到 Google，无需 API Key，但需要联网；AI 引擎复用「设置 → LLM 接口」的模型配置。爬题结果在返回前端前会把仍为外语的题面字段转换为简体中文，公式和样例保持原样。浏览器端 `public/js/translate.js` 负责题面翻译工具栏、Chrome 风格翻译提示和通用语言翻译器；`public/js/ui-language.js` 负责整页界面语言切换，按语言缓存译文并监听后续动态渲染的文案做增量补翻。前端模块遵循 `public/js/kouhu.js` 的约定，通过 `window.ATT` 暴露的桥接方法访问当前题目、模型配置、WebSocket 消息发送和提示能力，避免直接耦合 `app.js` 内部状态。
 
@@ -54,7 +60,7 @@ Codeforces 爬取由 `src/server/services/codeforces.js` 和 `src/server/utils/c
 
 - Electron 渲染进程关闭 Node.js 集成，并启用上下文隔离和 Chromium 沙箱。
 - 桌面服务只监听回环地址，使用系统分配的空闲端口。
-- HTTP 静态文件处理会拒绝越过 `public/` 的路径；`/api/problem-images/` 只允许 `<32位哈希>.<受支持扩展名>` 形式的文件名，只从 `data/problem-images/` 读取。页面 CSP 只允许同源脚本和样式，题面中的原始 HTML 由 markdown-it 转义；图片允许同源本地缓存及 `http(s)` 远程地址，可能存在加载外部图片的隐私影响。页面交互不依赖内联事件处理器：动态渲染的删除、展开、爬取结果操作等按钮统一通过 `data-*` 属性和事件委托绑定，避免被 CSP 拦截。
+- HTTP 静态文件处理会拒绝越过 `public/` 的路径；`/api/problem-images/` 只允许 `<32位哈希>.<受支持扩展名>` 形式的文件名，只从 `data/problem-images/` 读取；`/api/ebooks/<id>/assets/` 同样只允许 32 位哈希位图文件名。电子书上传限制 80 MB，正文与图片在服务端解析、清洗后入库，前端不直接渲染原始 EPUB HTML；上传接口无鉴权，仅适用于本机或可信网络。页面 CSP 只允许同源脚本和样式，题面中的原始 HTML 由 markdown-it 转义；图片允许同源本地缓存及 `http(s)` 远程地址，可能存在加载外部图片的隐私影响。页面交互不依赖内联事件处理器：动态渲染的删除、展开、爬取结果操作、资料库与阅读器等按钮统一通过 `data-*` 属性和事件委托绑定，避免被 CSP 拦截。
 - API Key 保存在 Chromium 的本地站点存储中。它不会被写入项目文件，但会以明文形式留在当前用户配置目录。
 - 口胡服务仅向模型发送公开题面、最多两组可见样例、目标语言和用户口述，不会发送隐藏测试数据。
 - 题面翻译与界面翻译使用 AI 引擎时会向所配置的模型发送题面字段或界面文案；使用免费引擎时会把这些文本发送给 Bing / Google 公共翻译接口。爬题自动翻译只发送识别为外语的题面字段，测试用例不参与翻译。

@@ -6,6 +6,7 @@ const { loadConfig } = require('./config');
 const { startHttpServer } = require('./http-server');
 const { startWebSocketServer } = require('./websocket-server');
 const codeforces = require('./services/codeforces');
+const { createEbookLibrary } = require('./services/ebooks');
 const evaluator = require('./services/evaluator');
 const { createKouhuService } = require('./services/kouhu');
 const llm = require('./services/llm');
@@ -28,6 +29,7 @@ async function startApplication(overrides = {}) {
   });
   const logger = overrides.logger || console;
   const imageCache = overrides.imageCache || createProblemImageCache({ dataDir: config.dataDir, logger });
+  const ebookLibrary = overrides.ebookLibrary || createEbookLibrary({ dataDir: config.dataDir, logger });
   evaluator.setTmpDirectory(config.tmpDir);
 
   const websocket = await startWebSocketServer({
@@ -50,6 +52,7 @@ async function startApplication(overrides = {}) {
     http = await startHttpServer({
       checkForUpdates: (checkOptions) => updateChecker.check(checkOptions),
       dataDir: config.dataDir,
+      ebookLibrary,
       host: config.host,
       imageDirectory: imageCache.directory,
       port: config.httpPort,

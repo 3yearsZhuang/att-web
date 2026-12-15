@@ -470,6 +470,10 @@ function refreshProblemList() {
 }
 
 function renderProblemList() {
+  if (window.ATTLibrary?.render) {
+    window.ATTLibrary.render();
+    return;
+  }
   const list = document.getElementById('problemList');
   const kw = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
   let filtered = state.problems;
@@ -531,6 +535,7 @@ function pickRandomProblem() {
   document.getElementById('searchInput').value = '';
   document.querySelectorAll('.filter-btn[data-diff]').forEach(b => b.classList.toggle('active', b.dataset.diff === 'all'));
   state.filter = 'all';
+  window.ATTLibrary?.revealProblem?.(p.id);
   renderProblemList();
   selectProblem(p);
   const el = document.querySelector(`.problem-item[data-id="${p.id}"]`);
@@ -543,13 +548,37 @@ function pickRandomProblem() {
 }
 
 // ===== Select Problem =====
+function isReaderActive() {
+  const view = document.getElementById('readerView');
+  return Boolean(view && !view.hidden);
+}
+
+function showWelcomeView() {
+  flushCodeSave();
+  window.ATTEbookReader?.hide?.();
+  state.currentProblem = null;
+  state.visibleEvaluationId = null;
+  const welcome = document.getElementById('welcome');
+  const problemTab = document.getElementById('problemTab');
+  const kouhu = document.getElementById('kouhuWorkspace');
+  const readerView = document.getElementById('readerView');
+  if (problemTab) problemTab.style.display = 'none';
+  if (kouhu) kouhu.hidden = true;
+  if (readerView) readerView.hidden = true;
+  if (welcome) welcome.style.display = '';
+  document.getElementById('mainTitle').textContent = '选择题目开始训练';
+  document.getElementById('mainBadges').innerHTML = '';
+}
+
 function selectProblem(problem) {
   flushCodeSave();
+  window.ATTEbookReader?.hide?.();
   state.currentProblem = problem;
   state.visibleEvaluationId = null;
   state.results = [];
   
   document.getElementById('welcome').style.display = 'none';
+  document.getElementById('readerView').hidden = true;
   document.getElementById('problemTab').style.display = 'flex';
   
   document.getElementById('mainTitle').textContent = `${String(problem.id).padStart(3,'0')}. ${problem.title}`;
@@ -963,7 +992,7 @@ function handleSampleRunResult(msg, tests) {
 
 // ===== Actions =====
 function judge() {
-  if (!state.currentProblem) return;
+  if (!state.currentProblem || isReaderActive()) return;
   saveCode();
   const code = document.getElementById('codeInput').value;
   if (!code.trim()) { showToast('请先编写代码', 'error'); return; }
@@ -992,7 +1021,7 @@ function judge() {
 }
 
 function runCode() {
-  if (!state.currentProblem) return;
+  if (!state.currentProblem || isReaderActive()) return;
   saveCode();
   const code = document.getElementById('codeInput').value;
   if (!code.trim()) { showToast('请先编写代码', 'error'); return; }
@@ -1014,6 +1043,7 @@ function runCode() {
 }
 
 function compileCode() {
+  if (isReaderActive()) return;
   saveCode();
   const code = document.getElementById('codeInput').value;
   if (!code.trim()) { showToast('请先编写代码', 'error'); return; }
@@ -2008,8 +2038,8 @@ function bindShortcuts() {
   document.addEventListener('keydown', (e) => {
     if (!e.ctrlKey) return;
     const key = e.key.toLowerCase();
-    if (key === 'enter') { e.preventDefault(); if (state.currentProblem) judge(); }
-    else if (key === 'b') { e.preventDefault(); if (state.currentProblem) runCode(); }
+    if (key === 'enter') { e.preventDefault(); if (state.currentProblem && !isReaderActive()) judge(); }
+    else if (key === 'b') { e.preventDefault(); if (state.currentProblem && !isReaderActive()) runCode(); }
     else if (key === 's') {
       if (document.activeElement && document.activeElement.id === 'codeInput') {
         e.preventDefault(); saveCode(); showToast('代码已保存', 'success');
@@ -2102,7 +2132,12 @@ function initSplitters() {
 setTimeout(initSplitters, 100);
 
 function escapeHtml(s) {
-  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function escapeAttr(s) {
@@ -2136,6 +2171,10 @@ window.ATT = Object.freeze({
   getCurrentProblem: () => state.currentProblem,
   getCurrentLanguage: () => state.currentLang,
   getCurrentCode: () => document.getElementById('codeInput').value,
+  getProblems: () => state.problems,
+  getProgress: () => state.progress,
+  selectProblem,
+  showWelcomeView,
   getLLMConfig: () => getLLMConfig(),
   validateLLMConfig,
   sendMessage: sendWS,

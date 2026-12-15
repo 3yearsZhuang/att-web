@@ -25,15 +25,148 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
 };
 
-function writeJson(response, statusCode, payload) {
+function writeJson(response, statusCode, payload, extraHeaders = {}) {
   const body = JSON.stringify(payload);
   response.writeHead(statusCode, {
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
     'X-Content-Type-Options': 'nosniff',
+    ...extraHeaders,
   });
   response.end(body);
+}
+
+function readRequestBody(request, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+    request.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > limit) {
+        const error = new Error('请求内容过大');
+        error.statusCode = 413;
+        fail(error);
+        request.resume();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks));
+    });
+    request.on('error', fail);
+  });
+}
+
+function ebookErrorStatus(error) {
+  return Number.isInteger(error?.statusCode) ? error.statusCode : 500;
+}
+
+async function handleEbookRequest(request, response, requestUrl, library) {
+  const method = request.method;
+  const pathname = requestUrl.pathname;
+  if (!library) {
+    writeJson(response, 503, { ok: false, error: '电子书服务不可用' });
+    return;
+  }
+  try {
+    if (pathname === '/api/ebooks') {
+      if (method === 'GET' || method === 'HEAD') {
+        writeJson(response, 200, { ok: true, ebooks: library.list() });
+        return;
+      }
+      if (method === 'POST') {
+        let fileName = requestUrl.searchParams.get('name') || '';
+        if (!fileName) {
+          try {
+            fileName = decodeURIComponent(String(request.headers['x-file-name'] || ''));
+          } catch {
+            fileName = '';
+          }
+        }
+        if (!fileName) fileName = '未命名电子书';
+        const limit = (library.limits?.maxUploadBytes || 80 * 1024 * 1024) + 1024 * 1024;
+        const buffer = await readRequestBody(request, limit);
+        const ebook = library.importFile({ fileName, buffer });
+        writeJson(response, 201, { ok: true, ebook });
+        return;
+      }
+      writeJson(response, 405, { ok: false, error: 'Method Not Allowed' }, { Allow: 'GET, HEAD, POST' });
+      return;
+    }
+
+    const assetMatch = /^\/api\/ebooks\/([a-z0-9]{8,32})\/assets\/([^/]+)$/.exec(pathname);
+    if (assetMatch) {
+      if (method !== 'GET' && method !== 'HEAD') {
+        writeJson(response, 405, { ok: false, error: 'Method Not Allowed' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      let fileName;
+      try {
+        fileName = decodeURIComponent(assetMatch[2]);
+      } catch {
+        writeJson(response, 400, { ok: false, error: 'Bad Request' });
+        return;
+      }
+      const assetPath = library.assetFilePath(assetMatch[1], fileName);
+      if (!assetPath) {
+        writeJson(response, 404, { ok: false, error: '资源不存在' });
+        return;
+      }
+      fs.stat(assetPath, (statError, stats) => {
+        if (statError || !stats.isFile()) {
+          writeJson(response, 404, { ok: false, error: '资源不存在' });
+          return;
+        }
+        response.writeHead(200, {
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'Content-Length': stats.size,
+          'Content-Type': MIME_TYPES[path.extname(assetPath).toLowerCase()] || 'application/octet-stream',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        if (request.method === 'HEAD') {
+          response.end();
+          return;
+        }
+        const stream = fs.createReadStream(assetPath);
+        stream.on('error', () => response.destroy());
+        stream.pipe(response);
+      });
+      return;
+    }
+
+    const bookMatch = /^\/api\/ebooks\/([a-z0-9]{8,32})$/.exec(pathname);
+    if (bookMatch) {
+      const id = bookMatch[1];
+      if (method === 'GET' || method === 'HEAD') {
+        const book = library.get(id);
+        writeJson(response, 200, { ok: true, meta: book.meta, chapters: book.chapters });
+        return;
+      }
+      if (method === 'DELETE') {
+        library.remove(id);
+        writeJson(response, 200, { ok: true });
+        return;
+      }
+      writeJson(response, 405, { ok: false, error: 'Method Not Allowed' }, { Allow: 'GET, HEAD, DELETE' });
+      return;
+    }
+
+    writeJson(response, 404, { ok: false, error: 'Not Found' });
+  } catch (error) {
+    const status = ebookErrorStatus(error);
+    const message = status >= 500 ? '电子书操作失败，请稍后重试' : (error.message || '电子书操作失败');
+    writeJson(response, status, { ok: false, error: message });
+  }
 }
 
 function startHttpServer(options) {
@@ -41,18 +174,26 @@ function startHttpServer(options) {
   const problemFile = path.resolve(options.dataDir, 'problems.json');
   const imageDirectory = path.resolve(options.imageDirectory || path.join(options.dataDir, 'problem-images'));
   const server = http.createServer((request, response) => {
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      response.writeHead(405, { Allow: 'GET, HEAD' });
-      response.end('Method Not Allowed');
-      return;
-    }
-
     let requestUrl;
     try {
       requestUrl = new URL(request.url, 'http://127.0.0.1');
     } catch {
       response.writeHead(400);
       response.end('Bad Request');
+      return;
+    }
+
+    if (requestUrl.pathname === '/api/ebooks' || requestUrl.pathname.startsWith('/api/ebooks/')) {
+      handleEbookRequest(request, response, requestUrl, options.ebookLibrary).catch(() => {
+        if (!response.headersSent) writeJson(response, 500, { ok: false, error: '电子书操作失败' });
+        else response.destroy();
+      });
+      return;
+    }
+
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { Allow: 'GET, HEAD' });
+      response.end('Method Not Allowed');
       return;
     }
 
@@ -170,4 +311,4 @@ function startHttpServer(options) {
   });
 }
 
-module.exports = { startHttpServer };
+module.exports = { startHttpServer, readRequestBody };

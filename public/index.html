@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="css/kouhu.css">
   <link rel="stylesheet" href="css/translate.css">
   <link rel="stylesheet" href="css/rich-text.css">
+  <link rel="stylesheet" href="css/library.css">
   <meta name="color-scheme" content="dark">
 </head>
 <body>
@@ -20,12 +21,12 @@
         <div class="logo">AT</div>
         <h1>Algorithm <span>Training</span></h1>
       </div>
-      <div class="sub">离线算法训练助手 · <b id="problemCount">0</b> 题</div>
+      <div class="sub">离线算法训练助手 · <b id="problemCount">0</b> 题 · <b id="ebookCount">0</b> 本</div>
     </div>
     <div class="sidebar-tools">
       <div class="search-box">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16" y2="16"/></svg>
-        <input type="text" id="searchInput" placeholder="搜索题目 / 标签…" style="width:100%">
+        <input type="text" id="searchInput" placeholder="搜索题目 / 电子书 / 标签…" style="width:100%">
       </div>
       <div class="progress-ring">
         <div class="ring">
@@ -48,7 +49,12 @@
         <button class="filter-btn" data-diff="hard">困难</button>
         <button class="filter-btn" id="btnRandom" title="从「没写过」（未AC且未尝试）的题里随机抽一题，本地抽取，无需评测服务">🎲 随机一题</button>
       </div>
-    <div class="problem-list" id="problemList"></div>
+      <div class="library-toolbar">
+        <button class="btn btn-ghost btn-sm" id="btnNewFolder" type="button" title="新建文件夹，用于整理题目和电子书">＋ 新建文件夹</button>
+        <button class="btn btn-ghost btn-sm" id="btnImportEbook" type="button" title="导入 EPUB / TXT / Markdown 电子书，保存到所选文件夹">导入电子书</button>
+        <input type="file" id="ebookFileInput" accept=".epub,.txt,.md,.markdown" multiple hidden>
+      </div>
+    <div class="problem-list library-tree" id="problemList" aria-label="资料库"></div>
   </div>
 
   <!-- Main -->
@@ -141,6 +147,32 @@
                   <p style="color:var(--fg3);text-align:center;padding:20px">点击「提交」后此处显示评测记录<br>（AC / WA / TLE / CE / RE）</p>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+        <div class="reader-view" id="readerView" hidden>
+          <aside class="reader-toc" id="readerTocPanel">
+            <div class="reader-toc-head">
+              <span>目录</span>
+              <span id="readerTocCount"></span>
+            </div>
+            <div class="reader-toc-list" id="readerTocList"></div>
+          </aside>
+          <div class="reader-main">
+            <div class="reader-toolbar">
+              <button class="btn btn-ghost btn-sm" id="btnReaderToc" type="button" title="显示或隐藏目录">☰ 目录</button>
+              <select id="readerChapterSelect" aria-label="选择章节"></select>
+              <span class="reader-progress" id="readerProgress"></span>
+              <div class="reader-toolbar-actions">
+                <button class="btn btn-ghost btn-sm" id="btnReaderFontDown" type="button" title="减小正文字号">A−</button>
+                <button class="btn btn-ghost btn-sm" id="btnReaderFontUp" type="button" title="增大正文字号">A+</button>
+                <button class="btn btn-ghost btn-sm" id="btnReaderPrev" type="button">上一章</button>
+                <button class="btn btn-primary btn-sm" id="btnReaderNext" type="button">下一章</button>
+                <button class="btn btn-ghost btn-sm" id="btnReaderClose" type="button" title="关闭阅读器，返回欢迎页">✕ 关闭</button>
+              </div>
+            </div>
+            <div class="reader-scroll" id="readerScroll">
+              <article class="reader-content" id="readerContent"></article>
             </div>
           </div>
         </div>
@@ -354,7 +386,8 @@
               支持 C++、C、Python、Java 四种语言的编译运行和自动评测。<br>
               支持题面翻译、通用语言翻译器和整页界面语言切换（免费引擎或 AI）。<br>
               口胡挑战会把明确口述严格转换为代码，并由独立审查阻止擅自补全思路。<br>
-              内置 130+ 道精选算法题，支持用户导入自定义题目。<br>
+              内置 130+ 道精选算法题，支持用户导入自定义题目；侧栏资料库可按文件夹整理题目与电子书。<br>
+              支持导入 EPUB / TXT / Markdown 电子书，内置阅读器可记住阅读进度与字号。<br>
               做题数据默认保存在本机。联网拉题和调用模型时，只会向对应服务发送所需信息。
             </p>
           </div>
@@ -389,6 +422,31 @@
       <button class="btn btn-ghost" id="btnResetCodeTemplate">恢复内置模板</button>
       <button class="btn btn-ghost" id="btnSaveCodeTemplate">保存模板</button>
       <button class="btn btn-primary" id="btnApplyCodeTemplate">保存并应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新建 / 重命名文件夹弹窗 -->
+<div class="modal-overlay" id="folderDialogOverlay">
+  <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="folderDialogTitle">
+    <h2 id="folderDialogTitle">新建文件夹</h2>
+    <p class="dialog-hint" id="folderDialogHint"></p>
+    <input type="text" class="inputbox dialog-input" id="folderDialogInput" maxlength="40" placeholder="文件夹名称" autocomplete="off">
+    <div class="dialog-status" id="folderDialogStatus" role="status"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="btnFolderDialogCancel" type="button">取消</button>
+      <button class="btn btn-primary" id="btnFolderDialogConfirm" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 移动题目 / 电子书到文件夹弹窗 -->
+<div class="modal-overlay" id="moveDialogOverlay">
+  <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="moveDialogTitle">
+    <h2 id="moveDialogTitle">移动到文件夹</h2>
+    <div class="move-list" id="moveList"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="btnMoveCancel" type="button">取消</button>
     </div>
   </div>
 </div>
@@ -520,6 +578,8 @@
   <script src="js/diagnostics.js" defer></script>
   <script src="js/code-errors.js" defer></script>
   <script src="js/app.js" defer></script>
+  <script src="js/library.js" defer></script>
+  <script src="js/ebook-reader.js" defer></script>
   <script src="js/kouhu.js" defer></script>
   <script src="js/translate.js" defer></script>
   <script src="js/ui-language.js" defer></script>
