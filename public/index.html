@@ -82,6 +82,7 @@
                 <option value="python">Python</option>
                 <option value="java">Java</option>
               </select>
+              <button class="btn btn-ghost btn-sm" id="btnCodeTemplates" title="按语言自定义新题使用的代码模板">模板</button>
               <button class="btn btn-kouhu btn-sm" id="btnKouhuMode" title="只根据你的口述生成代码">✦ 口胡挑战</button>
               <span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 提交 · <kbd>Ctrl</kbd>+<kbd>B</kbd> 运行</span>
               <div class="spacer"></div>
@@ -331,6 +332,35 @@
           </div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- 自定义代码模板弹窗 -->
+<div class="modal-overlay" id="codeTemplateOverlay">
+  <div class="modal template-modal" role="dialog" aria-modal="true" aria-labelledby="codeTemplateTitle">
+    <div class="template-modal-head">
+      <h2 id="codeTemplateTitle">自定义代码模板</h2>
+    </div>
+    <p class="template-help" style="margin-top:0">按语言设置新题的初始代码。已有题目草稿保持不变，也可以保存后手动应用到当前代码。</p>
+    <div class="template-toolbar">
+      <label for="templateLanguage">模板语言</label>
+      <select id="templateLanguage">
+        <option value="cpp">C++</option>
+        <option value="c">C</option>
+        <option value="python">Python</option>
+        <option value="java">Java</option>
+      </select>
+      <span class="template-origin" id="templateOrigin">内置默认模板</span>
+    </div>
+    <textarea class="template-editor" id="templateEditor" spellcheck="false" aria-label="代码模板内容"></textarea>
+    <p class="template-help">模板仅保存在当前浏览器。按 Ctrl+S 可保存当前模板，Tab 可插入四个空格。</p>
+    <div class="template-status" id="templateStatus" role="status"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost template-close" id="btnCloseCodeTemplates">关闭</button>
+      <button class="btn btn-ghost" id="btnResetCodeTemplate">恢复内置模板</button>
+      <button class="btn btn-ghost" id="btnSaveCodeTemplate">保存模板</button>
+      <button class="btn btn-primary" id="btnApplyCodeTemplate">保存并应用</button>
     </div>
   </div>
 </div>

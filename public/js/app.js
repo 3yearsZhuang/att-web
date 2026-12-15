@@ -26,6 +26,167 @@ const TEMPLATES = {
   java: `import java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        // 在此编写代码\n    }\n}`
 };
 
+const CODE_TEMPLATE_STORAGE_KEY = 'att-code-templates';
+const CODE_TEMPLATE_LANGUAGE_NAMES = { cpp: 'C++', c: 'C', python: 'Python', java: 'Java' };
+let customCodeTemplates = loadCustomCodeTemplates();
+let templateEditorLang = 'cpp';
+
+function loadCustomCodeTemplates() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CODE_TEMPLATE_STORAGE_KEY) || '{}');
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+    const templates = {};
+    for (const lang of Object.keys(TEMPLATES)) {
+      if (typeof saved[lang] === 'string' && saved[lang].trim()) templates[lang] = saved[lang];
+    }
+    return templates;
+  } catch (e) {
+    console.warn('读取自定义代码模板失败', e);
+    return {};
+  }
+}
+
+function getCodeTemplate(lang) {
+  return Object.prototype.hasOwnProperty.call(customCodeTemplates, lang)
+    ? customCodeTemplates[lang] : TEMPLATES[lang];
+}
+
+function setCodeTemplateStatus(message, tone = 'fg3') {
+  const status = document.getElementById('templateStatus');
+  status.textContent = message;
+  status.style.color = `var(--${tone})`;
+}
+
+function renderCodeTemplateEditor() {
+  const hasCustom = Object.prototype.hasOwnProperty.call(customCodeTemplates, templateEditorLang);
+  const origin = document.getElementById('templateOrigin');
+  document.getElementById('templateLanguage').value = templateEditorLang;
+  document.getElementById('templateEditor').value = getCodeTemplate(templateEditorLang);
+  origin.textContent = hasCustom ? '自定义模板' : '内置默认模板';
+  origin.classList.toggle('custom', hasCustom);
+
+  const applyButton = document.getElementById('btnApplyCodeTemplate');
+  const matchesEditor = !!state.currentProblem && templateEditorLang === state.currentLang;
+  applyButton.disabled = !matchesEditor;
+  applyButton.title = !state.currentProblem
+    ? '请先从题库选择一道题'
+    : (matchesEditor ? '保存模板并替换当前编辑器中的代码' : '模板语言需与当前编辑器语言一致');
+}
+
+function openCodeTemplateEditor() {
+  templateEditorLang = state.currentLang;
+  renderCodeTemplateEditor();
+  setCodeTemplateStatus('');
+  document.getElementById('codeTemplateOverlay').classList.add('show');
+  setTimeout(() => document.getElementById('templateEditor').focus(), 0);
+}
+
+function closeCodeTemplateEditor() {
+  document.getElementById('codeTemplateOverlay').classList.remove('show');
+  document.getElementById('btnCodeTemplates').focus();
+}
+
+function saveCustomCodeTemplate(showFeedback = true) {
+  const source = document.getElementById('templateEditor').value;
+  const languageName = CODE_TEMPLATE_LANGUAGE_NAMES[templateEditorLang];
+  if (!source.trim()) {
+    setCodeTemplateStatus('模板内容不能为空', 'red');
+    if (showFeedback) showToast('模板内容不能为空', 'error');
+    return false;
+  }
+  const next = { ...customCodeTemplates, [templateEditorLang]: source };
+  try {
+    localStorage.setItem(CODE_TEMPLATE_STORAGE_KEY, JSON.stringify(next));
+    customCodeTemplates = next;
+  } catch (e) {
+    setCodeTemplateStatus('保存失败：浏览器本地存储不可用', 'red');
+    if (showFeedback) showToast('模板保存失败，请检查浏览器存储权限', 'error');
+    return false;
+  }
+  renderCodeTemplateEditor();
+  setCodeTemplateStatus(`${languageName} 模板已保存`, 'green');
+  if (showFeedback) showToast(`${languageName} 代码模板已保存`, 'success');
+  return true;
+}
+
+function resetCustomCodeTemplate() {
+  const languageName = CODE_TEMPLATE_LANGUAGE_NAMES[templateEditorLang];
+  const editor = document.getElementById('templateEditor');
+  const hasCustom = Object.prototype.hasOwnProperty.call(customCodeTemplates, templateEditorLang);
+  if (!hasCustom && editor.value === TEMPLATES[templateEditorLang]) {
+    setCodeTemplateStatus('当前已经是内置默认模板');
+    return;
+  }
+  if (!confirm(`确定恢复 ${languageName} 的内置模板吗？当前自定义模板或未保存的修改将被清除。`)) return;
+  const next = { ...customCodeTemplates };
+  delete next[templateEditorLang];
+  try {
+    localStorage.setItem(CODE_TEMPLATE_STORAGE_KEY, JSON.stringify(next));
+    customCodeTemplates = next;
+  } catch (e) {
+    setCodeTemplateStatus('恢复失败：浏览器本地存储不可用', 'red');
+    return;
+  }
+  renderCodeTemplateEditor();
+  setCodeTemplateStatus(`已恢复 ${languageName} 内置模板，当前题目代码未改动`, 'green');
+}
+
+function applyCustomCodeTemplate() {
+  if (!state.currentProblem || templateEditorLang !== state.currentLang) return;
+  const source = document.getElementById('templateEditor').value;
+  if (!source.trim()) {
+    saveCustomCodeTemplate(false);
+    return;
+  }
+  const codeInput = document.getElementById('codeInput');
+  const languageName = CODE_TEMPLATE_LANGUAGE_NAMES[templateEditorLang];
+  if (codeInput.value.trim() && codeInput.value !== source &&
+      !confirm(`应用模板会替换当前 ${languageName} 代码，已填写的内容将被覆盖。是否继续？`)) return;
+  if (!saveCustomCodeTemplate(false)) return;
+  codeInput.value = source;
+  updateLineNumbers();
+  saveCode();
+  closeCodeTemplateEditor();
+  showToast(`${languageName} 模板已保存并应用`, 'success');
+}
+
+function setupCodeTemplates() {
+  document.getElementById('btnCodeTemplates').onclick = openCodeTemplateEditor;
+  document.getElementById('btnCloseCodeTemplates').onclick = closeCodeTemplateEditor;
+  document.getElementById('btnSaveCodeTemplate').onclick = () => saveCustomCodeTemplate();
+  document.getElementById('btnApplyCodeTemplate').onclick = applyCustomCodeTemplate;
+  document.getElementById('btnResetCodeTemplate').onclick = resetCustomCodeTemplate;
+  document.getElementById('templateLanguage').onchange = (event) => {
+    templateEditorLang = event.target.value;
+    renderCodeTemplateEditor();
+    setCodeTemplateStatus('');
+    document.getElementById('templateEditor').focus();
+  };
+  document.getElementById('codeTemplateOverlay').onclick = (event) => {
+    if (event.target.id === 'codeTemplateOverlay') closeCodeTemplateEditor();
+  };
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && document.getElementById('codeTemplateOverlay').classList.contains('show')) {
+      closeCodeTemplateEditor();
+    }
+  });
+  const editor = document.getElementById('templateEditor');
+  editor.oninput = () => setCodeTemplateStatus('有未保存的修改', 'yellow');
+  editor.onkeydown = (event) => {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      editor.value = editor.value.substring(0, start) + '    ' + editor.value.substring(end);
+      editor.selectionStart = editor.selectionEnd = start + 4;
+      setCodeTemplateStatus('有未保存的修改', 'yellow');
+    } else if (event.ctrlKey && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      saveCustomCodeTemplate();
+    }
+  };
+}
+
 let codeSaveTimer = null;
 
 const llmPresets = {
@@ -151,6 +312,7 @@ async function init() {
   };
   
   // Settings
+  setupCodeTemplates();
   document.getElementById('btnConnect').onclick = connectWS;
   
   // Panel tabs (样例/结果/提交)
@@ -344,7 +506,7 @@ function loadCode() {
   if (!state.currentProblem) return;
   const prog = state.progress[state.currentProblem.id];
   const codeInput = document.getElementById('codeInput');
-  codeInput.value = prog?.code?.[state.currentLang] ?? TEMPLATES[state.currentLang];
+  codeInput.value = prog?.code?.[state.currentLang] ?? getCodeTemplate(state.currentLang);
   updateLineNumbers();
 }
 
