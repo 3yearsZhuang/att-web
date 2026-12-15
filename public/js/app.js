@@ -448,8 +448,14 @@ async function init() {
     if (action === 'add') addCrawledProblem();
     else if (action === 'add-batch') addCrawledBatch();
     else if (action === 'ai') aiGenerateForCrawled();
+    else if (action === 'ai-batch') queueBatchAI();
+    else if (action === 'ai-one') {
+      const index = Number(button.dataset.index);
+      if (Number.isInteger(index)) queueBatchAI([index]);
+    }
   };
   document.getElementById('crawlActions').addEventListener('click', handleCrawlAction);
+  document.getElementById('crawlResultBody').addEventListener('click', handleCrawlAction);
   document.getElementById('agentActions').addEventListener('click', handleCrawlAction);
 
   // 恢复上次选择的界面语言（需等页面文案渲染完成后执行）
@@ -578,8 +584,10 @@ function renderRichText(value) {
 // 题面翻译模块不可用时的降级渲染
 function renderPlainProblemDescription(problem) {
   const desc = document.getElementById('problemDesc');
+  const sourceLink = problemSourceLink(problem.source_url);
   desc.innerHTML = `
     <h2>${escapeHtml(problem.title)}</h2>
+    ${sourceLink ? `<div class="problem-source">${sourceLink}</div>` : ''}
     <div class="section"><h3>题目描述</h3><div class="rich-text">${renderRichText(problem.description)}</div></div>
     <div class="section"><h3>输入格式</h3><div class="rich-text">${renderRichText(problem.input_format)}</div></div>
     <div class="section"><h3>输出格式</h3><div class="rich-text">${renderRichText(problem.output_format)}</div></div>
@@ -1269,6 +1277,25 @@ function clearAIRequests() {
     setAIStatus(request, '评测服务已断开，连接后重新生成', 'red');
   }
   state.pendingAI.clear();
+  batchAIQueue = [];
+  if (batchAIInFlight !== null) {
+    const active = crawledBatch[batchAIInFlight];
+    if (active) {
+      active.status = 'error';
+      active.statusText = '评测服务已断开，连接后重新生成';
+      active.tone = 'red';
+      updateBatchCard(batchAIInFlight);
+    }
+    batchAIInFlight = null;
+  }
+  crawledBatch.forEach((item, index) => {
+    if (item.status !== 'queued') return;
+    item.status = 'idle';
+    item.statusText = '等待生成已取消';
+    item.tone = 'fg3';
+    updateBatchCard(index);
+  });
+  if (crawledBatch.length) renderBatchActions();
   const syncing = state.llmStatusRequestId === state.llmRequests['set-llm-config'];
   if (Object.values(state.llmRequests).includes(state.llmStatusRequestId)) {
     setLLMStatus(syncing ? '已保存在浏览器，连接后同步' : '评测服务已断开，连接后重试', 'yellow');
@@ -1296,6 +1323,10 @@ function applyGeneratedTests(problem, tests, judgeTests) {
 function handleAIMessage(msg) {
   const request = state.pendingAI.get(msg.id);
   if (!request) return;
+  if (request.batchIndex !== undefined) {
+    handleBatchAIMessage(request, msg);
+    return;
+  }
   if (msg.type === 'agent-progress') {
     setAIStatus(request, msg.message || 'AI 正在生成测试数据…', 'yellow');
     return;
@@ -1630,6 +1661,9 @@ function exportProgress() {
 // ===== Crawl Functions =====
 let crawledProblem = null;
 let agentGeneratedTests = [];
+let crawledBatch = [];
+let batchAIQueue = [];
+let batchAIInFlight = null;
 
 function requestCrawl(message) {
   const id = ++msgId;
@@ -1660,22 +1694,32 @@ function displayCrawlResult(msg) {
   agentSection.style.display = 'none';
   crawledProblem = null;
   agentGeneratedTests = [];
+  crawledBatch = [];
+  batchAIQueue = [];
+  batchAIInFlight = null;
 
   // 批量结果
   if (msg.problems && Array.isArray(msg.problems)) {
     title.textContent = `(${msg.problems.length} 道题目)`;
-    body.innerHTML = msg.problems.map((p, i) => {
-      const diffMap = { easy: '简单', medium: '中等', hard: '困难' };
-      const diffClass = p.difficulty || 'medium';
-      return `<div class="crawl-problem-card" data-idx="${i}">
-        <div class="cp-title">${String(i+1)}. ${escapeHtml(p.title)}</div>
-        <div class="cp-meta"><span class="badge ${diffClass}">${diffMap[diffClass] || '中等'}</span> ${p.tags?.map(t=>`<span class="badge tag">${escapeHtml(t)}</span>`).join('') || ''}</div>
-        <div class="cp-desc">${escapeHtml((p.description || '').substring(0, 200))}...</div>
-      </div>`;
-    }).join('');
-    actions.innerHTML = `<button type="button" class="btn btn-green" data-crawl-action="add-batch">全部加入题库</button>`;
-    // 存储批量结果
-    window._crawledBatch = msg.problems;
+    const usedIds = new Set(state.problems.map(p => p.id));
+    crawledBatch = msg.problems.map(problem => {
+      const existing = problem.source_url
+        ? state.problems.find(p => p.source_url === problem.source_url) : null;
+      const prepared = existing ? { ...problem, id: existing.id } : prepareCrawledProblem(problem, usedIds);
+      const official = generatedTestCases(prepared.tests);
+      return {
+        problem: prepared,
+        officialTests: official,
+        allTests: official,
+        status: 'idle',
+        statusText: official.length
+          ? `已含 ${official.length} 组自带样例，可点击「AI 造数据」补充`
+          : '无自带样例，可点击「AI 造数据」生成',
+        tone: 'fg3',
+      };
+    });
+    renderCrawledBatch();
+    renderBatchActions();
     return;
   }
 
@@ -1683,9 +1727,11 @@ function displayCrawlResult(msg) {
   title.textContent = '';
   const diffMap = { easy: '简单', medium: '中等', hard: '困难' };
   const diffClass = msg.difficulty || 'medium';
+  const sourceLink = problemSourceLink(msg.source_url);
   body.innerHTML = `<div class="crawl-problem-card">
     <div class="cp-title">${escapeHtml(msg.title)}</div>
     <div class="cp-meta"><span class="badge ${diffClass}">${diffMap[diffClass] || '中等'}</span> ${msg.tags?.map(t=>`<span class="badge tag">${escapeHtml(t)}</span>`).join('') || ''}</div>
+    ${sourceLink ? `<div class="cp-source">${sourceLink}</div>` : ''}
     <div class="cp-desc">${escapeHtml((msg.description || '').substring(0, 500))}${(msg.description||'').length > 500 ? '...' : ''}</div>
   </div>`;
 
@@ -1724,6 +1770,171 @@ function displayCrawlResult(msg) {
   }
 }
 
+function renderCrawledBatch() {
+  const body = document.getElementById('crawlResultBody');
+  const diffMap = { easy: '简单', medium: '中等', hard: '困难' };
+  body.innerHTML = crawledBatch.map((item, i) => {
+    const p = item.problem;
+    const diffClass = p.difficulty || 'medium';
+    const desc = String(p.description || '');
+    const sourceLink = problemSourceLink(p.source_url);
+    const buttonLabel = item.status === 'done' ? '重新生成'
+      : (item.status === 'error' ? '重试' : 'AI 造数据');
+    return `<div class="crawl-problem-card" data-idx="${i}">
+      <div class="cp-title">${String(i + 1)}. ${escapeHtml(p.title)}</div>
+      <div class="cp-meta"><span class="badge ${diffClass}">${diffMap[diffClass] || '中等'}</span> ${(p.tags || []).map(t => `<span class="badge tag">${escapeHtml(t)}</span>`).join('')}${sourceLink ? ` <span class="cp-source-inline">${sourceLink}</span>` : ''}</div>
+      <div class="cp-desc">${escapeHtml(desc.substring(0, 200))}${desc.length > 200 ? '...' : ''}</div>
+      <div class="cp-ai-row">
+        <span class="cp-ai-status" style="color:var(--${item.tone})">${escapeHtml(item.statusText)}</span>
+        <button type="button" class="btn btn-ghost btn-sm" data-crawl-action="ai-one" data-index="${i}">${buttonLabel}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateBatchCard(index) {
+  const item = crawledBatch[index];
+  const card = document.querySelector(`.crawl-problem-card[data-idx="${index}"]`);
+  if (!item || !card) return;
+  const status = card.querySelector('.cp-ai-status');
+  if (status) {
+    status.textContent = item.statusText;
+    status.style.color = `var(--${item.tone})`;
+  }
+  const button = card.querySelector('[data-crawl-action="ai-one"]');
+  if (button) {
+    const busy = item.status === 'generating' || item.status === 'queued';
+    button.disabled = busy;
+    button.textContent = item.status === 'generating' ? '生成中…'
+      : (item.status === 'queued' ? '等待中…'
+        : (item.status === 'done' ? '重新生成' : (item.status === 'error' ? '重试' : 'AI 造数据')));
+  }
+}
+
+function renderBatchActions() {
+  const actions = document.getElementById('crawlActions');
+  if (!actions || !crawledBatch.length) return;
+  const total = crawledBatch.length;
+  const active = batchAIQueue.length > 0 || batchAIInFlight !== null;
+  const done = crawledBatch.filter(item => item.status === 'done').length;
+  let label;
+  if (active) label = `AI 造数据中 ${done}/${total}…`;
+  else if (done === total) label = '全部重新生成（AI）';
+  else if (done > 0) label = `AI 造数据（剩余 ${total - done} 题）`;
+  else label = `AI 造数据（${total} 题）`;
+  actions.innerHTML = `<button type="button" class="btn btn-green" data-crawl-action="add-batch">全部加入题库</button>
+    <button type="button" class="btn btn-ghost" data-crawl-action="ai-batch" ${active ? 'disabled' : ''}>${label}</button>`;
+}
+
+function queueBatchAI(indices) {
+  if (!crawledBatch.length) return;
+  const config = getLLMConfig();
+  const useForm = config.apiKey || config.provider === 'custom';
+  if (useForm) {
+    const error = validateLLMConfig(config);
+    if (error) { showToast('AI 生成失败：' + error, 'error'); return; }
+  }
+  const targets = Array.isArray(indices)
+    ? indices
+    : crawledBatch.map((item, i) => (item.status === 'done' ? -1 : i)).filter(i => i >= 0);
+  const queue = targets.length ? targets : crawledBatch.map((_, i) => i);
+  let queued = 0;
+  for (const index of queue) {
+    const item = crawledBatch[index];
+    if (!item || item.status === 'generating' || item.status === 'queued') continue;
+    item.status = 'queued';
+    item.statusText = '等待 AI 生成…';
+    item.tone = 'yellow';
+    batchAIQueue.push(index);
+    updateBatchCard(index);
+    queued++;
+  }
+  if (!queued) return;
+  renderBatchActions();
+  runNextBatchAI();
+}
+
+function runNextBatchAI() {
+  if (batchAIInFlight !== null) return;
+  const index = batchAIQueue.shift();
+  if (index === undefined) { renderBatchActions(); return; }
+  const item = crawledBatch[index];
+  if (!item) { runNextBatchAI(); return; }
+  item.status = 'generating';
+  item.statusText = 'AI 正在生成测试数据…';
+  item.tone = 'yellow';
+  updateBatchCard(index);
+  renderBatchActions();
+
+  const tests = generatedTestCases(item.problem.tests);
+  const request = { problem: item.problem, tests, batchIndex: index };
+  const config = getLLMConfig();
+  const useForm = config.apiKey || config.provider === 'custom';
+  const id = ++msgId;
+  const message = { type: 'generate-tests', id, problem: { ...item.problem, tests } };
+  if (useForm) message.llmConfig = config;
+  if (!sendWS(message)) {
+    item.status = 'error';
+    item.statusText = 'AI 生成失败：评测服务未连接或发送失败，连接后重试';
+    item.tone = 'red';
+    updateBatchCard(index);
+    runNextBatchAI();
+    return;
+  }
+  state.pendingAI.set(id, request);
+  batchAIInFlight = index;
+}
+
+function handleBatchAIMessage(request, msg) {
+  const index = request.batchIndex;
+  const item = crawledBatch[index];
+  if (msg.type === 'agent-progress') {
+    if (item) {
+      item.statusText = msg.message || 'AI 正在生成测试数据…';
+      updateBatchCard(index);
+    }
+    return;
+  }
+  state.pendingAI.delete(msg.id);
+  const finish = () => {
+    if (batchAIInFlight === index) batchAIInFlight = null;
+    renderBatchActions();
+    runNextBatchAI();
+  };
+  const tests = generatedTestCases(msg.tests);
+  if (msg.error || !tests.length) {
+    if (item) {
+      item.status = 'error';
+      item.statusText = 'AI 生成失败：' + (msg.error || '模型没有返回有效用例');
+      item.tone = 'red';
+      updateBatchCard(index);
+    }
+    finish();
+    return;
+  }
+  const returnedJudgeTests = generatedTestCases(msg.judgeTests);
+  const judgeTests = returnedJudgeTests.length ? returnedJudgeTests : [...request.tests, ...tests];
+  try {
+    if (item) {
+      item.allTests = judgeTests;
+      item.status = 'done';
+      item.statusText = `已生成 ${tests.length} 组用例，判题共 ${judgeTests.length} 组${msg.savedTo ? '，已存入本地评测服务' : ''}`;
+      item.tone = 'green';
+      updateBatchCard(index);
+      const added = state.problems.find(p => p.id === item.problem.id && p.source_url === item.problem.source_url);
+      if (added) applyGeneratedTests(added, tests, judgeTests);
+    }
+  } catch (e) {
+    if (item) {
+      item.status = 'error';
+      item.statusText = '生成完成，但保存浏览器数据失败：' + e.message;
+      item.tone = 'red';
+      updateBatchCard(index);
+    }
+  }
+  finish();
+}
+
 function aiGenerateForCrawled() {
   if (!crawledProblem) return;
   startAIGeneration(crawledProblem);
@@ -1753,13 +1964,29 @@ function addCrawledProblem() {
 }
 
 function addCrawledBatch() {
-  const problems = window._crawledBatch || [];
-  const usedIds = new Set(state.problems.map(p => p.id));
+  if (!crawledBatch.length) { showToast('没有可加入的题目', 'error'); return; }
+  const payload = crawledBatch.map(item => {
+    const official = generatedTestCases(item.problem.tests);
+    const hasAI = item.status === 'done' && Array.isArray(item.allTests) && item.allTests.length > 0;
+    const entry = { ...item.problem, tests: hasAI ? item.allTests : official };
+    if (hasAI) {
+      entry._officialTests = official;
+      entry._sampleCount = Math.max(1, official.length);
+    }
+    return entry;
+  });
   try {
-    const added = mergeImportedProblems(problems.map(p => prepareCrawledProblem(p, usedIds)));
+    const added = mergeImportedProblems(payload);
+    for (const item of crawledBatch) {
+      if (item.status !== 'done' || !Array.isArray(item.allTests) || !item.allTests.length) continue;
+      const target = state.problems.find(p => p.id === item.problem.id && p.source_url === item.problem.source_url);
+      if (target) setJudgeTests(target, item.allTests.map(t => ({ input: t.input, output: t.output })));
+    }
     applyCustomTests(added);
     refreshProblemList();
-    showToast(`已加入 ${added.length} 道题目，跳过 ${problems.length - added.length} 道重复题目`, 'success');
+    const skipped = payload.length - added.length;
+    const aiCount = crawledBatch.filter(item => item.status === 'done').length;
+    showToast(`已加入 ${added.length} 道题目，跳过 ${skipped} 道重复题目${aiCount ? `（${aiCount} 题已含 AI 造数据）` : ''}`, 'success');
   } catch (e) {
     showToast('加入题库失败: ' + e.message, 'error');
   }
@@ -1876,6 +2103,22 @@ setTimeout(initSplitters, 100);
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function escapeAttr(s) {
+  return escapeHtml(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function safeHttpUrl(value) {
+  const url = String(value ?? '').trim();
+  return /^https?:\/\//i.test(url) ? url : '';
+}
+
+// 原题链接：只接受 http(s) 地址，在新窗口/系统浏览器中打开
+function problemSourceLink(url, label = '原题链接 ↗') {
+  const safe = safeHttpUrl(url);
+  if (!safe) return '';
+  return `<a class="problem-source-link" href="${escapeAttr(safe)}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(safe)}">${label}</a>`;
 }
 
 function showToast(msg, type) {

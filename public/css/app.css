@@ -324,6 +324,13 @@ body {
 .crawl-problem-card .cp-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
 .crawl-problem-card .cp-meta { font-size: 12px; color: var(--fg3); }
 .crawl-problem-card .cp-desc { font-size: 12px; color: var(--fg2); margin-top: 6px; max-height: 120px; overflow-y: auto; line-height: 1.5; }
+.crawl-problem-card .cp-source { margin-top: 6px; font-size: 12px; }
+.crawl-problem-card .cp-source-inline { margin-left: 6px; }
+.crawl-problem-card .cp-ai-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+.crawl-problem-card .cp-ai-status { font-size: 12px; color: var(--fg3); min-width: 0; }
+.problem-source { margin: -4px 0 14px; font-size: 12px; line-height: 1.6; }
+.problem-source-link { color: var(--accent2); text-decoration: none; border-bottom: 1px dashed currentColor; }
+.problem-source-link:hover { color: var(--accent); border-bottom-style: solid; }
 
 /* Modal */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }

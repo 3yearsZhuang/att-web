@@ -37,6 +37,14 @@
     return escapeHtml(value).replace(/\n/g, '<br>');
   }
 
+  // 原题链接：只接受 http(s) 地址
+  function problemSourceHTML(problem, isEn) {
+    const url = String(problem?.source_url ?? '').trim();
+    if (!/^https?:\/\//i.test(url)) return '';
+    const label = isEn ? 'Original problem ↗' : '原题链接 ↗';
+    return `<div class="problem-source"><a class="problem-source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(url)}">${label}</a></div>`;
+  }
+
   // ===== 题面翻译器 =====
   function translationKey(problem, targetLang) {
     const signature = [
@@ -105,6 +113,7 @@
       ? `<span class="translate-badge">${isEn ? 'Translated' : '译文'}</span>` : '';
     return `
       <h2>${escapeHtml(problem.title || '')}${badge}</h2>
+      ${problemSourceHTML(problem, isEn)}
       <div class="section"><h3>${labels.desc}</h3><div class="rich-text">${renderRich(problem.description)}</div></div>
       <div class="section"><h3>${labels.input}</h3><div class="rich-text">${renderRich(problem.input_format)}</div></div>
       <div class="section"><h3>${labels.output}</h3><div class="rich-text">${renderRich(problem.output_format)}</div></div>
