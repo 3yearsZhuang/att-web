@@ -1,0 +1,66 @@
+/* 题面翻译器 */
+.translate-toolbar { position: sticky; top: -16px; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -16px -16px 12px; padding: 10px 16px; background: rgba(15,17,23,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.translate-toolbar .btn-sm { font-size: 11px; padding: 3px 9px; }
+.translate-toolbar select { background: var(--bg3); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; font-size: 11px; padding: 3px 6px; outline: none; }
+.translate-toolbar select:focus { border-color: var(--accent); }
+.translate-status { flex-basis: 100%; font-size: 11px; line-height: 1.4; color: var(--fg3); }
+.translate-badge { margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; color: var(--teal); background: rgba(91,214,201,.12); border: 1px solid rgba(91,214,201,.25); }
+
+/* 通用语言翻译器 */
+.lang-translator { position: fixed; right: 18px; bottom: 18px; width: 380px; max-width: calc(100vw - 36px); max-height: min(72vh, 620px); display: none; flex-direction: column; background: var(--bg2); border: 1px solid var(--border2); border-radius: 12px; box-shadow: var(--shadow); z-index: 150; overflow: hidden; }
+.lang-translator.show { display: flex; }
+.lt-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--bg3); border-bottom: 1px solid var(--border); }
+.lt-head b { flex: 1; font-size: 13px; color: var(--accent2); }
+.lt-close { background: transparent; border: none; color: var(--fg3); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.lt-close:hover { color: var(--fg); }
+.lt-body { padding: 12px; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; }
+.lt-row { display: flex; align-items: center; gap: 8px; }
+.lt-row label { font-size: 11px; color: var(--fg3); white-space: nowrap; }
+.lt-row select { flex: 1; min-width: 0; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; padding: 4px 7px; outline: none; }
+.lt-row select:focus { border-color: var(--accent); }
+.lt-auto { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--fg3); white-space: nowrap; cursor: pointer; }
+.lt-auto input { accent-color: var(--accent); margin: 0; }
+.lt-swap { background: var(--bg3); color: var(--fg2); border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+.lt-swap:hover { color: var(--accent2); border-color: var(--accent); }
+.lt-swap:disabled { opacity: .45; cursor: not-allowed; }
+.lt-input, .lt-result { width: 100%; min-height: 100px; max-height: 230px; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 13px; line-height: 1.55; outline: none; resize: vertical; font-family: inherit; }
+.lt-input:focus, .lt-result:focus { border-color: var(--accent); }
+.lt-result { white-space: pre-wrap; overflow-y: auto; color: var(--fg2); }
+.lt-result.placeholder { color: var(--fg3); }
+.lt-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+.lt-actions .btn-sm { font-size: 11px; padding: 3px 9px; }
+.lt-status { min-height: 15px; font-size: 11px; line-height: 1.4; color: var(--fg3); }
+
+/* Chrome 风格页面翻译提示 */
+.ct-bubble { position: fixed; top: 70px; right: 24px; width: 340px; max-width: calc(100vw - 32px); background: #fff; color: #202124; border-radius: 16px; box-shadow: 0 12px 36px rgba(0,0,0,.35); padding: 18px 20px 16px; z-index: 320; display: none; }
+.ct-bubble.show { display: block; animation: ctFade .18s ease-out; }
+@keyframes ctFade { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.ct-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ct-head b { flex: 1; font-size: 15px; font-weight: 600; }
+.ct-close { background: transparent; border: none; color: #5f6368; font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.ct-close:hover { color: #202124; }
+.ct-label { font-size: 11px; color: #5f6368; margin-bottom: 6px; }
+.ct-select { width: 100%; background: #f1f3f4; color: #202124; border: 1px solid #dadce0; border-radius: 8px; font-size: 13px; padding: 9px 10px; outline: none; margin-bottom: 12px; }
+.ct-always { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #3c4043; cursor: pointer; margin-bottom: 16px; }
+.ct-always input { accent-color: #1a73e8; margin: 0; }
+.ct-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.ct-primary { background: #202124; color: #fff; border: none; border-radius: 8px; padding: 8px 22px; font-size: 13px; cursor: pointer; }
+.ct-primary:hover { background: #000; }
+.ct-secondary { background: transparent; color: #3c4043; border: 1px solid #dadce0; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+.ct-secondary:hover { background: #f1f3f4; }
+
+/* 界面语言切换弹窗 */
+.lang-modal { max-width: 420px; }
+.lang-modal h2 { display: flex; align-items: center; gap: 8px; }
+.lang-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
+.lang-engine { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.lang-engine label { font-size: 11px; color: var(--fg3); white-space: nowrap; }
+.lang-engine select { flex: 1; min-width: 0; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; padding: 5px 8px; outline: none; }
+.lang-engine select:focus { border-color: var(--accent); }
+.lang-option { display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 9px; color: var(--fg2); cursor: pointer; text-align: left; font-size: 13px; transition: all .15s; }
+.lang-option:hover { border-color: var(--accent); color: var(--fg); }
+.lang-option.active { border-color: var(--accent); background: rgba(109,140,255,.13); color: var(--accent2); }
+.lang-option .flag { font-size: 19px; line-height: 1; }
+.lang-option .meta { display: flex; flex-direction: column; gap: 2px; }
+.lang-option .meta small { color: var(--fg3); font-size: 10px; }
+.lang-status { margin-top: 12px; min-height: 16px; font-size: 11px; color: var(--fg3); }

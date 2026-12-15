@@ -7,7 +7,7 @@ function send(socket, payload) {
 }
 
 async function handleMessage(message, socket, services, socketLLMConfig) {
-  const { evaluator, kouhu, llm, logger } = services;
+  const { evaluator, kouhu, llm, logger, translator } = services;
 
   switch (message.type) {
     case 'ping':
@@ -142,6 +142,21 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
       } else {
         throw new Error('请输入 Codeforces 题目 URL 或比赛 ID');
       }
+      const count = Array.isArray(result?.problems) ? result.problems.length : 1;
+      send(socket, {
+        type: 'crawl-progress',
+        requestId: message.id,
+        stage: 'translating',
+        message: `已获取 ${count} 道题目，正在转换为简体中文...`,
+      });
+      result = await translator.translateCrawledResultToChinese(result, (done, total, problem) => {
+        send(socket, {
+          type: 'crawl-progress',
+          requestId: message.id,
+          stage: 'translating',
+          message: `中文题面处理完成 ${done}/${total}：${problem.title}`,
+        });
+      });
       send(socket, { type: 'crawl-result', ...result, requestId: message.id });
       return socketLLMConfig;
     }
@@ -169,7 +184,99 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
       } else {
         throw new Error('请输入洛谷题号或题单 ID');
       }
+      const count = Array.isArray(result?.problems) ? result.problems.length : 1;
+      send(socket, {
+        type: 'crawl-progress',
+        requestId: message.id,
+        stage: 'translating',
+        message: `已获取 ${count} 道题目，正在转换为简体中文...`,
+      });
+      result = await translator.translateCrawledResultToChinese(result, (done, total, problem) => {
+        send(socket, {
+          type: 'crawl-progress',
+          requestId: message.id,
+          stage: 'translating',
+          message: `中文题面处理完成 ${done}/${total}：${problem.title}`,
+        });
+      });
       send(socket, { type: 'crawl-result', ...result, requestId: message.id });
+      return socketLLMConfig;
+    }
+
+    case 'translate-problem': {
+      const targetLang = message.targetLang === 'en' ? 'en' : 'zh-CN';
+      logger.info?.(`[Agent] Translating problem: ${message.problem?.title} -> ${targetLang}`);
+      try {
+        const config = llm.getLLMConfig(message.llmConfig, socketLLMConfig);
+        const result = await translator.translateProblemWithLLM(config, message.problem, targetLang);
+        send(socket, { type: 'translate-result', id: message.id, targetLang, ...result });
+      } catch (error) {
+        send(socket, { type: 'translate-result', id: message.id, targetLang, error: error.message });
+      }
+      return socketLLMConfig;
+    }
+
+    case 'translate-problem-free': {
+      const targetLang = message.targetLang === 'en' ? 'en' : 'zh-CN';
+      logger.info?.(`[Free] Translating problem: ${message.problem?.title} -> ${targetLang}`);
+      try {
+        const result = await translator.translateProblemFree(message.problem, targetLang);
+        send(socket, { type: 'translate-result', id: message.id, targetLang, ...result });
+      } catch (error) {
+        send(socket, { type: 'translate-result', id: message.id, targetLang, error: error.message });
+      }
+      return socketLLMConfig;
+    }
+
+    case 'translate-text': {
+      const sourceLang = String(message.sourceLang || 'auto');
+      const targetLang = String(message.targetLang || 'zh-CN');
+      logger.info?.(`[Agent] Translating text: ${sourceLang} -> ${targetLang}`);
+      try {
+        const config = llm.getLLMConfig(message.llmConfig, socketLLMConfig);
+        const result = await translator.translateTextWithLLM(config, message.text, sourceLang, targetLang);
+        send(socket, { type: 'translate-text-result', id: message.id, sourceLang, targetLang, ...result });
+      } catch (error) {
+        send(socket, { type: 'translate-text-result', id: message.id, sourceLang, targetLang, error: error.message });
+      }
+      return socketLLMConfig;
+    }
+
+    case 'translate-free': {
+      const sourceLang = String(message.sourceLang || 'auto');
+      const targetLang = String(message.targetLang || 'zh-CN');
+      logger.info?.(`[Free] Translating text: ${sourceLang} -> ${targetLang}`);
+      try {
+        const result = await translator.translateTextFree(message.text, sourceLang, targetLang);
+        send(socket, { type: 'translate-free-result', id: message.id, sourceLang, targetLang, ...result });
+      } catch (error) {
+        send(socket, { type: 'translate-free-result', id: message.id, sourceLang, targetLang, error: error.message });
+      }
+      return socketLLMConfig;
+    }
+
+    case 'translate-page-free': {
+      const targetLang = String(message.targetLang || 'zh-CN');
+      logger.info?.(`[Free] Translating ${Array.isArray(message.strings) ? message.strings.length : 0} UI strings -> ${targetLang}`);
+      try {
+        const result = await translator.translatePageStringsFree(message.strings, targetLang);
+        send(socket, { type: 'translate-page-result', id: message.id, targetLang, ...result });
+      } catch (error) {
+        send(socket, { type: 'translate-page-result', id: message.id, targetLang, error: error.message });
+      }
+      return socketLLMConfig;
+    }
+
+    case 'translate-page': {
+      const targetLang = String(message.targetLang || 'zh-CN');
+      logger.info?.(`[Agent] Translating ${Array.isArray(message.strings) ? message.strings.length : 0} UI strings -> ${targetLang}`);
+      try {
+        const config = llm.getLLMConfig(message.llmConfig, socketLLMConfig);
+        const result = await translator.translatePageStringsWithLLM(config, message.strings, targetLang);
+        send(socket, { type: 'translate-page-result', id: message.id, targetLang, ...result });
+      } catch (error) {
+        send(socket, { type: 'translate-page-result', id: message.id, targetLang, error: error.message });
+      }
       return socketLLMConfig;
     }
 

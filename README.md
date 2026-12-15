@@ -1,6 +1,6 @@
 # Algorithm Training Tool (ATT)
 
-ATT 是面向算法课程和竞赛备考的本地练习软件。页面在同一处提供选题、代码编辑、样例运行、提交判题和口胡挑战，内置 **133 道题、318 组样例**，支持 C++、C、Python 和 Java。安装依赖及所需工具链后，题库、编辑、运行、判题和进度统计可离线使用。
+ATT 是面向算法课程和竞赛备考的本地练习软件。页面在同一处提供选题、代码编辑、样例运行、提交判题、题面/界面翻译和口胡挑战，内置 **133 道题、318 组样例**，支持 C++、C、Python 和 Java。安装依赖及所需工具链后，题库、编辑、运行、判题和进度统计可离线使用；翻译功能需要联网或配置模型接口。
 
 [快速开始](#快速开始) · [做题与题库](#做题与题库) · [判题规则](#判题规则) · [AI 造数据](#ai-造数据) · [口胡挑战](#口胡挑战) · [技术参考](#技术参考) · [自检与排查](#自检与排查)
 
@@ -58,6 +58,9 @@ npm start
 1. **选题。** 按标题、标签或难度筛选。「随机一题」优先选择尚未尝试的题。
 2. **写代码并调试。** 切换到所需语言，在「样例」面板添加或编辑输入和期望输出。按 `Ctrl+B` 或点「运行」批量执行。编辑器内按 `Ctrl+S` 可立即保存草稿，切题或切换语言时也会保存。点代码工具栏的「模板」可按语言自定义新题的初始代码；模板保存在当前浏览器，已有草稿不受影响，也可在确认后保存并应用到当前代码。
 3. **提交并复盘。** 按 `Ctrl+Enter` 或点「提交」。在「结果」查看用例通过情况，在「提交」回看每题最近 30 条记录及其代码快照。
+4. **翻译题面。** 打开非中文题面（如从 Codeforces 爬取的英文题）时会自动弹出 Chrome 风格的「翻译英语页面？」提示：选择目标语言（默认中文简体），可勾选「始终翻译」让后续外语题面自动翻译，点「翻译」即可翻译标题、描述、格式与数据范围；也可在题面面板工具栏手动翻译，并在免费引擎与 AI 翻译间切换。译文会在当前会话内缓存，可随时切换原文/译文。
+5. **语言翻译器。** 点右上角「🌐 翻译器」打开浮窗，可翻译任意文本，支持中、英、日、法、德、西互译。默认使用**免费翻译引擎**（Bing 翻译，国内网络可直连；失败自动切换 Google 备用通道），无需任何 API 配置，联网即可用；也可切换到 AI 翻译（需 LLM 配置）。支持粘贴页面选中文本、交换语言、勾选「自动」后输入停顿即自动翻译、复制译文，按 `Ctrl+Enter` 快速翻译。
+6. **整页语言切换。** 点右上角「🈶 界面语言」选择目标语言，系统会把当前页面所有界面文案批量翻译并替换；默认使用免费翻译引擎（无需配置），也可在弹窗中切换为 AI 翻译（需 LLM 配置）。选择「简体中文」可恢复原文。语言偏好保存在浏览器 `att-ui-lang`，再次打开会自动恢复；翻译结果按语言缓存在浏览器中。
 
 ### 导入自定义题库
 
@@ -78,7 +81,7 @@ npm start
 
 ### 从题站获取题目
 
-「爬取」页接受 Codeforces 单题 URL 或比赛 ID、洛谷题号或题单 ID。需要评测服务和对应站点可访问。单题预览缺少样例时会尝试调用 AI 造数据。把抓取的单题加入题库时，前两组用例显示为样例，完整用例用作该题的提交测试集。批量加入采用各题返回的用例。
+「爬取」页接受 Codeforces 单题 URL 或比赛 ID、洛谷题号或题单 ID。需要评测服务和对应站点可访问。所有爬取结果会在预览及加入题库前自动转换为简体中文，覆盖标题、题目描述、输入输出格式和数据范围；原本为中文的字段不会重复翻译，公式、变量和测试用例保持原样。外语题面使用免费翻译服务，需要网络；翻译失败时会明确提示，不会把未翻译结果当作成功结果返回。单题预览缺少样例时会尝试调用 AI 造数据。把抓取的单题加入题库时，前两组用例显示为样例，完整用例用作该题的提交测试集。批量加入采用各题返回的用例。
 
 ## 判题规则
 
@@ -120,6 +123,7 @@ npm start
 口胡草稿、生成结果、已应用代码和挑战记录按「题目 ID + 语言」保存在浏览器 `att-kouhu-v1` 中。应用代码后可以继续使用普通编译、样例运行和隐藏测试提交。只有编辑器里的代码仍与口胡应用结果完全一致时，本次提交才会计入口胡挑战记录。
 
 口胡挑战复用「设置 → LLM 接口」中的模型配置。一次生成包含代码生成和约束审查两次模型调用。
+
 ## 技术参考
 
 ### 组件与数据
@@ -141,10 +145,12 @@ npm start
 | 导入题目、编辑后的样例、提交用例快照 | 浏览器 `att-imported-problems`、`att-custom-tests`、`att-judge-tests` |
 | 服务地址、面板布局和已保存的模型配置 | 浏览器 `att-ws-url`、`att-split`、`att-llm-*` |
 | 口胡草稿、生成结果和挑战记录 | 浏览器 `att-kouhu-v1` |
+| 自动翻译外语题面的偏好 | 浏览器 `att-auto-translate` |
+| 界面语言偏好和界面翻译缓存 | 浏览器 `att-ui-lang`、`att-ui-dict-<语言>` |
 
 「导出进度」把做题状态和草稿写入 `att-progress-YYYY-MM-DD.json`，用于查看和归档。「导入题库」读取题目数组。「重置」清除做题状态和草稿。完整迁移涉及浏览器站点数据和项目的 `data/testdata/` 文件。
 
-已保存的 API Key 以明文写入浏览器本地存储，经 WebSocket 发送给评测服务，再由评测服务用它向所配置的模型端点认证。AI 造数据发送题面、约束及最多三组原始样例。口胡挑战发送净化后的题面、最多两组可见样例、目标语言和用户口述，不会发送隐藏测试。评测时，源码通过 WebSocket 交给本机服务执行。
+已保存的 API Key 以明文写入浏览器本地存储，经 WebSocket 发送给评测服务，再由评测服务用它向所配置的模型端点认证。AI 造数据发送题面、约束及最多三组原始样例。口胡挑战发送净化后的题面、最多两组可见样例、目标语言和用户口述，不会发送隐藏测试。题面翻译与界面翻译在 AI 引擎下会把题面字段或界面文案发送给所配置的模型；免费引擎会把对应文本发送给 Bing / Google 公共翻译接口。爬题自动翻译只发送识别为外语的题面字段，测试用例不参与翻译。评测时，源码通过 WebSocket 交给本机服务执行。
 
 评测使用启动服务的系统账号权限，HTTP 和 WebSocket 默认监听所有网络接口。请在本机运行可信代码，并通过防火墙限制其他设备对两个端口的访问。
 
@@ -164,6 +170,12 @@ npm start
 | `llm-test` / `llm-list-models` | `id` 和模型配置字段 | `llm-test-result` / `llm-models-result` |
 | `generate-tests` | `id`、`problem`、可选 `llmConfig` | `agent-progress` → `agent-result`，成功时含 `tests`、`judgeTests`、`savedTo` |
 | `kouhu-generate` | `id`、`problem`、`language`、`narration`、可选 `llmConfig` | `kouhu-progress` → `kouhu-result`，含代码、遗漏项、审查结果和 `applyable` |
+| `translate-problem` | `id`、`targetLang`（`zh-CN` / `en`）、`problem`、可选 `llmConfig` | `translate-result`，成功时含 `translation`、`model` |
+| `translate-problem-free` | `id`、`targetLang`、`problem` | `translate-result`，成功时含 `translation`、`model`；免费引擎，无需 `llmConfig` |
+| `translate-text` | `id`、`text`、`sourceLang`、`targetLang`、可选 `llmConfig` | `translate-text-result`，成功时含 `translation`、`model` |
+| `translate-free` | `id`、`text`、`sourceLang`、`targetLang` | `translate-free-result`，成功时含 `translation`、`model`；免费引擎，无需 `llmConfig` |
+| `translate-page` | `id`、`strings`、`targetLang`、可选 `llmConfig` | `translate-page-result`，成功时含 `translations`、`model` |
+| `translate-page-free` | `id`、`strings`、`targetLang` | `translate-page-result`，成功时含 `translations`、`model`；免费引擎，无需 `llmConfig` |
 
 `language` 取 `cpp`、`c`、`python` 或 `java`。提交结果的 `results` 用例对象包含从 0 开始的 `id`，以及 `pass`、`stdout`、`stderr`、`code`、`signal`、`timeOut`、`time`、`expected` 和 `actual`。`time` 以毫秒计。`source: "builtin"` 表示使用随请求提交的用例，来源可以是内置题或导入题。
 
@@ -181,7 +193,7 @@ print(sum(map(int, input().split())))
 
 把第一组可见样例的期望输出改成 `999`。再次「运行」应为 `2 / 3`，再次「提交」应为 `3 / 3`。刷新后检查修改的样例和代码草稿是否保留。这个流程可同时验证连接、语言工具链、样例保存和提交用例的来源。
 
-修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式及 Python 判题回归测试。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
+修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式、翻译服务及 Python 判题回归测试。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
 
 ### 常见问题
 

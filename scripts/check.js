@@ -30,10 +30,16 @@ for (const file of javascriptFiles) {
 const requiredFiles = [
   'public/index.html',
   'public/css/app.css',
+  'public/css/kouhu.css',
+  'public/css/translate.css',
   'public/js/app.js',
+  'public/js/kouhu.js',
+  'public/js/translate.js',
+  'public/js/ui-language.js',
   'data/problems.json',
   'src/desktop/main.js',
   'src/server/index.js',
+  'src/server/services/translator.js',
 ];
 for (const relativePath of requiredFiles) {
   if (!fs.existsSync(path.join(root, relativePath))) {

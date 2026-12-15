@@ -402,6 +402,9 @@ async function init() {
     if (!psId) { showToast('请输入题单 ID', 'error'); return; }
     requestCrawl({ type: 'crawl-lg', psId });
   };
+
+  // 恢复上次选择的界面语言（需等页面文案渲染完成后执行）
+  window.UILanguage?.init?.();
 }
 
 // ===== Problem List =====
@@ -501,7 +504,24 @@ function selectProblem(problem) {
   badges.innerHTML = `<span class="badge ${problem.difficulty}">${diffMap[problem.difficulty]}</span>` +
     problem.tags.map(t => `<span class="badge tag">${escapeHtml(t)}</span>`).join('');
   
-  // Render problem description
+  if (window.TranslateMode?.onProblemChanged) {
+    window.TranslateMode.onProblemChanged(problem);
+  } else {
+    renderPlainProblemDescription(problem);
+  }
+  
+  loadCode();
+  renderResults();
+  ensureJudgeTests(problem); // 先固化隐藏集，再做任何样例编辑，防止隐藏集被样例污染
+  renderSamples();
+  renderSubmissions();
+  switchPanel('samples');
+  renderProblemList();
+  window.KouhuMode?.onProblemChanged?.(problem);
+}
+
+// 题面翻译模块不可用时的降级渲染
+function renderPlainProblemDescription(problem) {
   const desc = document.getElementById('problemDesc');
   desc.innerHTML = `
     <h2>${escapeHtml(problem.title)}</h2>
@@ -512,15 +532,6 @@ function selectProblem(problem) {
     <div class="section"><h3>时间/内存限制</h3><p>${escapeHtml(problem.time_limit ?? 1000)}ms / ${escapeHtml(problem.memory_limit ?? 256)}MB</p></div>
     <div class="section"><h3>测试用例</h3><p>共 ${(problem.tests || []).length} 组，可在右侧「样例」标签中编辑</p></div>
   `;
-  
-  loadCode();
-  renderResults();
-  ensureJudgeTests(problem); // 先固化隐藏集，再做任何样例编辑，防止隐藏集被样例污染
-  renderSamples();
-  renderSubmissions();
-  switchPanel('samples');
-  renderProblemList();
-  window.KouhuMode?.onProblemChanged?.(problem);
 }
 
 function loadCode() {
@@ -717,6 +728,8 @@ function connectWS() {
       state.visibleEvaluationId = null;
       clearAIRequests();
       window.KouhuMode?.onDisconnected?.();
+      window.TranslateMode?.onDisconnected?.();
+      window.UILanguage?.onDisconnected?.();
       setWSStatus('offline', '未连接');
       document.getElementById('wsHint').style.display = 'inline';
       // 自动重试
@@ -767,6 +780,8 @@ function sendEvaluation(message, request) {
 let msgId = 0;
 function handleWSMessage(msg) {
   window.KouhuMode?.handleMessage?.(msg);
+  window.TranslateMode?.handleMessage?.(msg);
+  window.UILanguage?.handleMessage?.(msg);
   if (msg.type === 'crawl-progress') {
     const requestId = msg.requestId ?? msg.id;
     if (state.crawlRequestId === null || (requestId != null && requestId !== state.crawlRequestId)) return;

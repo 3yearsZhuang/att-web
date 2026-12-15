@@ -6,6 +6,7 @@
 <title>Algorithm Training Tool - 离线算法训练助手</title>
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/kouhu.css">
+  <link rel="stylesheet" href="css/translate.css">
   <meta name="color-scheme" content="dark">
 </head>
 <body>
@@ -55,6 +56,8 @@
       <span class="title" id="mainTitle">选择题目开始训练</span>
       <span id="wsHint" style="display:none;font-size:12px;color:var(--yellow);margin-left:8px">⬅ 先运行 start.bat 启动评测服务</span>
       <div class="badges" id="mainBadges"></div>
+      <button class="btn btn-ghost btn-sm" id="btnUiLanguage" title="切换整个界面的语言">🈶 界面语言</button>
+      <button class="btn btn-ghost btn-sm" id="btnLanguageTranslator" title="打开语言翻译器（可翻译任意文本）">🌐 翻译器</button>
     </div>
     <div class="tabs">
       <div class="tab active" data-tab="problem">题目</div>
@@ -195,6 +198,7 @@
       <!-- Crawl Tab -->
       <div class="tab-content" id="tab-crawl">
         <div class="crawl-tab" id="crawlContent">
+          <p style="margin:0 0 12px;color:var(--fg3);font-size:12px">爬取结果会在预览和入库前自动转换为简体中文；外语题面需联网使用免费翻译，公式、变量和测试用例保持原样。</p>
           <div class="crawl-section">
             <h3>Codeforces 爬取</h3>
             <div class="crawl-row">
@@ -325,6 +329,7 @@
             <p style="color:var(--fg2);font-size:13px;line-height:1.6">
               <b style="color:var(--accent)">Algorithm Training Tool</b> 是一个离线算法训练助手。<br>
               支持 C++、C、Python、Java 四种语言的编译运行和自动评测。<br>
+              支持题面翻译、通用语言翻译器和整页界面语言切换（免费引擎或 AI）。<br>
               口胡挑战会把明确口述严格转换为代码，并由独立审查阻止擅自补全思路。<br>
               内置 130+ 道精选算法题，支持用户导入自定义题目。<br>
               做题数据默认保存在本机。联网拉题和调用模型时，只会向对应服务发送所需信息。
@@ -365,9 +370,105 @@
   </div>
 </div>
 
+<!-- 界面语言切换弹窗 -->
+<div class="modal-overlay" id="langOverlay">
+  <div class="modal lang-modal" role="dialog" aria-modal="true" aria-labelledby="langTitle">
+    <h2 id="langTitle">🈶 选择界面语言</h2>
+    <p style="font-size:12px;color:var(--fg3);line-height:1.6">选择后会自动翻译整个页面。默认使用免费翻译引擎，无需配置；也可以切换为 AI 翻译（需 LLM 配置）。</p>
+    <div class="lang-engine">
+      <label for="langEngine">引擎</label>
+      <select id="langEngine">
+        <option value="free" selected>免费翻译（无需配置）</option>
+        <option value="ai">AI 翻译（需 LLM 配置）</option>
+      </select>
+    </div>
+    <div class="lang-grid" id="langGrid">
+      <button class="lang-option active" data-lang="zh-CN"><span class="flag">🇨🇳</span><span class="meta">简体中文<small>Original</small></span></button>
+      <button class="lang-option" data-lang="en"><span class="flag">🇬🇧</span><span class="meta">English<small>英语</small></span></button>
+      <button class="lang-option" data-lang="ja"><span class="flag">🇯🇵</span><span class="meta">日本語<small>日语</small></span></button>
+      <button class="lang-option" data-lang="fr"><span class="flag">🇫🇷</span><span class="meta">Français<small>法语</small></span></button>
+      <button class="lang-option" data-lang="de"><span class="flag">🇩🇪</span><span class="meta">Deutsch<small>德语</small></span></button>
+      <button class="lang-option" data-lang="es"><span class="flag">🇪🇸</span><span class="meta">Español<small>西班牙语</small></span></button>
+    </div>
+    <div class="lang-status" id="langStatus"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="btnCloseLangOverlay">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通用语言翻译器 -->
+<div class="lang-translator" id="langTranslator">
+  <div class="lt-head">
+    <b>🌐 语言翻译器</b>
+    <button class="lt-close" id="btnCloseTranslator" title="关闭">×</button>
+  </div>
+  <div class="lt-body">
+    <div class="lt-row">
+      <label for="ltSource">来源</label>
+      <select id="ltSource">
+        <option value="auto">自动检测</option>
+        <option value="zh-CN">中文</option>
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+        <option value="fr">Français</option>
+        <option value="de">Deutsch</option>
+        <option value="es">Español</option>
+      </select>
+      <button class="lt-swap" id="btnSwapLang" title="交换语言">⇄</button>
+      <label for="ltTarget">目标</label>
+      <select id="ltTarget">
+        <option value="zh-CN" selected>中文</option>
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+        <option value="fr">Français</option>
+        <option value="de">Deutsch</option>
+        <option value="es">Español</option>
+      </select>
+    </div>
+    <div class="lt-row">
+      <label for="ltEngine">引擎</label>
+      <select id="ltEngine">
+        <option value="free" selected>免费翻译（无需配置）</option>
+        <option value="ai">AI 翻译（需 LLM 配置）</option>
+      </select>
+      <label class="lt-auto" title="输入停顿后自动翻译，像浏览器翻译一样"><input type="checkbox" id="ltAuto"> 自动</label>
+    </div>
+    <textarea class="lt-input" id="ltInput" placeholder="输入或粘贴要翻译的文字…（Ctrl+Enter 翻译）"></textarea>
+    <div class="lt-result placeholder" id="ltResult">译文会显示在这里</div>
+    <div class="lt-actions">
+      <button class="btn btn-ghost btn-sm" id="btnPasteSelection">粘贴选中文本</button>
+      <button class="btn btn-ghost btn-sm" id="btnClearTranslation">清空</button>
+      <button class="btn btn-ghost btn-sm" id="btnCopyTranslation">复制译文</button>
+      <button class="btn btn-primary btn-sm" id="btnTranslateText">翻译</button>
+    </div>
+    <div class="lt-status" id="ltStatus"></div>
+  </div>
+</div>
+
+<!-- Chrome 风格页面翻译提示 -->
+<div class="ct-bubble" id="ctBubble" role="dialog" aria-modal="false" aria-labelledby="ctTitle">
+  <div class="ct-head">
+    <b id="ctTitle">翻译英语页面？</b>
+    <button class="ct-close" id="ctClose" title="关闭">×</button>
+  </div>
+  <div class="ct-label">翻译为</div>
+  <select class="ct-select" id="ctTarget">
+    <option value="zh-CN" selected>中文（简体）</option>
+    <option value="en">English</option>
+  </select>
+  <label class="ct-always"><input type="checkbox" id="ctAlways"> <span id="ctAlwaysText">始终翻译英语页面</span></label>
+  <div class="ct-actions">
+    <button class="ct-primary" id="ctTranslate">翻译</button>
+    <button class="ct-secondary" id="ctLater">以后再说</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
   <script src="js/app.js" defer></script>
   <script src="js/kouhu.js" defer></script>
+  <script src="js/translate.js" defer></script>
+  <script src="js/ui-language.js" defer></script>
 </body>
 </html>
