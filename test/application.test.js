@@ -40,6 +40,21 @@ test('serves the UI and data and accepts WebSocket pings', { timeout: 10000 }, a
     assert.equal(Array.isArray(problems), true);
     assert.equal(problems.length, 133);
 
+    const imageName = `${'a'.repeat(32)}.png`;
+    const imageDirectory = path.join(dataDirectory, 'problem-images');
+    fs.mkdirSync(imageDirectory, { recursive: true });
+    const imageBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]);
+    fs.writeFileSync(path.join(imageDirectory, imageName), imageBytes);
+    const imageResponse = await fetch(`${application.urls.http}/api/problem-images/${imageName}`);
+    assert.equal(imageResponse.status, 200);
+    assert.equal(imageResponse.headers.get('content-type'), 'image/png');
+    assert.equal(imageResponse.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    assert.deepEqual(Buffer.from(await imageResponse.arrayBuffer()), imageBytes);
+    const missingImage = await fetch(`${application.urls.http}/api/problem-images/${'b'.repeat(32)}.png`);
+    assert.equal(missingImage.status, 404);
+    const traversalImage = await fetch(`${application.urls.http}/api/problem-images/..%2Fproblems.json`);
+    assert.equal(traversalImage.status, 404);
+
     const pong = await new Promise((resolve, reject) => {
       const socket = new WebSocket(application.urls.ws);
       socket.once('open', () => socket.send(JSON.stringify({ type: 'ping' })));

@@ -10,6 +10,7 @@ const evaluator = require('./services/evaluator');
 const { createKouhuService } = require('./services/kouhu');
 const llm = require('./services/llm');
 const luogu = require('./services/luogu');
+const { createProblemImageCache } = require('./services/problem-images');
 const { createTestGenerator } = require('./services/test-generator');
 const { createTestStore } = require('./services/test-store');
 const { createTranslator } = require('./services/translator');
@@ -26,12 +27,14 @@ async function startApplication(overrides = {}) {
     repo: process.env.ATT_UPDATE_REPO || undefined,
   });
   const logger = overrides.logger || console;
+  const imageCache = overrides.imageCache || createProblemImageCache({ dataDir: config.dataDir, logger });
   evaluator.setTmpDirectory(config.tmpDir);
 
   const websocket = await startWebSocketServer({
     ...config,
     codeforces,
     evaluator,
+    imageCache,
     kouhu,
     llm,
     logger,
@@ -48,6 +51,7 @@ async function startApplication(overrides = {}) {
       checkForUpdates: (checkOptions) => updateChecker.check(checkOptions),
       dataDir: config.dataDir,
       host: config.host,
+      imageDirectory: imageCache.directory,
       port: config.httpPort,
       publicDir: config.publicDir,
       version: config.version,

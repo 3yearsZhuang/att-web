@@ -49,6 +49,18 @@ test('protects math tokens and restores them after translation', () => {
   assert.equal(protectMathTokens('well-known').tokens.length, 0);
 });
 
+test('protects markdown images so local image paths survive translation', () => {
+  const source = 'As shown below:\n\n![grid diagram](/api/problem-images/0123456789abcdef0123456789abcdef.png)\n\nColor the cells.';
+  const { protectedText, tokens } = protectMathTokens(source);
+  assert.ok(tokens.includes('![grid diagram](/api/problem-images/0123456789abcdef0123456789abcdef.png)'));
+  assert.ok(!protectedText.includes('/api/problem-images/'));
+  const translated = protectedText.replace('As shown below', '如下图所示').replace('Color the cells', '给格子染色');
+  assert.equal(
+    restoreMathTokens(translated, tokens),
+    '如下图所示:\n\n![grid diagram](/api/problem-images/0123456789abcdef0123456789abcdef.png)\n\n给格子染色.',
+  );
+});
+
 test('protects complete math delimiters before tokenizing identifiers', () => {
   const source = 'Given $a_i + b_j$ and $$\\sum_{i=1}^{n} a_i$$ plus \\(x + y\\), compute $O(n)$ time.';
   const { protectedText, tokens } = protectMathTokens(source);

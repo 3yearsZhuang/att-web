@@ -128,8 +128,9 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
         message: '正在获取 Codeforces 题目...',
       });
       let result;
+      const crawlOptions = services.imageCache ? { imageCache: services.imageCache } : {};
       if (message.url) {
-        result = await services.codeforces.crawlCodeforcesSingle(message.url);
+        result = await services.codeforces.crawlCodeforcesSingle(message.url, crawlOptions);
         send(socket, {
           type: 'crawl-progress',
           requestId: message.id,
@@ -137,7 +138,7 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
           message: `已获取: ${result.title}`,
         });
       } else if (message.contestId) {
-        const contest = await services.codeforces.crawlCodeforcesContest(message.contestId);
+        const contest = await services.codeforces.crawlCodeforcesContest(message.contestId, crawlOptions);
         result = { contestName: contest.contestName, problems: contest.problems };
       } else {
         throw new Error('请输入 Codeforces 题目 URL 或比赛 ID');

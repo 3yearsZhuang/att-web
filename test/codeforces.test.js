@@ -2,6 +2,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const { createProblemImageCache } = require('../src/server/services/problem-images');
 
 const {
   convertCodeforcesMath,
@@ -242,6 +247,48 @@ test('crawlCodeforcesSingle builds a complete problem with statement and samples
   assert.match(result.constraints, /时间限制: 2000ms/);
   assert.match(result.constraints, /内存限制: 256MB/);
   assert.deepEqual(result._cfInfo, { contestId: '1700', problemIndex: 'A' });
+});
+
+test('crawlCodeforcesSingle downloads statement images and rewrites them to local URLs', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-cf-images-'));
+  const pngBytes = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  ]);
+  const htmlWithImage = PROBLEM_HTML.replace(
+    '<p>For the first test case,',
+    '<p><img class="tex-graphics" src="https://espresso.codeforces.com/abc123.png"></p><p>For the first test case,',
+  );
+  const imageCalls = [];
+  const imageCache = createProblemImageCache({
+    dataDir,
+    logger: { warn() {} },
+    fetchImpl: async (url) => {
+      imageCalls.push(url);
+      return { status: 200, data: pngBytes };
+    },
+  });
+  const problems = [
+    { contestId: 1700, index: 'A', name: 'Image Problem', rating: 1200, tags: ['math'] },
+  ];
+  const sources = [{ name: 'mock', buildUrl: (contestId, index) => `https://mock/${contestId}/${index}`, timeoutMs: 100 }];
+  try {
+    const result = await crawlCodeforcesSingle('https://codeforces.com/contest/1700/problem/A', {
+      problems,
+      fetchImpl: async () => ({ status: 200, data: htmlWithImage }),
+      sources,
+      imageCache,
+    });
+    const match = result.description.match(/!\[\]\((\/api\/problem-images\/[a-f0-9]{32}\.png)\)/);
+    assert.ok(match, 'description should reference the local image URL');
+    assert.ok(!result.description.includes('espresso.codeforces.com'));
+    assert.deepEqual(imageCalls, ['https://espresso.codeforces.com/abc123.png']);
+    const savedPath = path.join(dataDir, 'problem-images', path.basename(match[1]));
+    assert.deepEqual(fs.readFileSync(savedPath), pngBytes);
+    assert.equal(result.tests.length, 2);
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
 });
 
 test('crawlCodeforcesContest fetches every problem of the contest in order', async () => {

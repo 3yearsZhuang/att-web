@@ -154,6 +154,17 @@ function buildCodeforcesProblem(info, meta, page) {
   };
 }
 
+async function localizeProblemImages(problem, options) {
+  const cache = options.imageCache;
+  if (!cache || typeof cache.localizeProblem !== 'function') return problem;
+  try {
+    return await cache.localizeProblem(problem);
+  } catch (error) {
+    options.logger?.warn?.(`[CF] 题面图片本地化失败，保留原链接: ${error.message}`);
+    return problem;
+  }
+}
+
 async function crawlCodeforcesSingle(url, options = {}) {
   const info = extractCFProblem(url);
   if (!info) throw new Error('无法解析 Codeforces URL，格式如 https://codeforces.com/contest/1700/problem/A');
@@ -167,7 +178,7 @@ async function crawlCodeforcesSingle(url, options = {}) {
   if (!meta) throw new Error(`未找到题目 ${info.contestId}${info.problemIndex}`);
 
   const page = await fetchCodeforcesPage(info.contestId, info.problemIndex, options);
-  return buildCodeforcesProblem(info, meta, page);
+  return localizeProblemImages(buildCodeforcesProblem(info, meta, page), options);
 }
 
 async function crawlCodeforcesContest(contestId, options = {}) {
@@ -185,7 +196,10 @@ async function crawlCodeforcesContest(contestId, options = {}) {
       const meta = contestProblems[position];
       try {
         const page = await fetchCodeforcesPage(contestId, meta.index, options);
-        results[position] = buildCodeforcesProblem({ contestId, problemIndex: meta.index }, meta, page);
+        results[position] = await localizeProblemImages(
+          buildCodeforcesProblem({ contestId, problemIndex: meta.index }, meta, page),
+          options,
+        );
       } catch (error) {
         console.error(`[CF] Failed: ${contestId}${meta.index}: ${error.message}`);
       }

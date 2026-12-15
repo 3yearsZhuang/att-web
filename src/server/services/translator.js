@@ -117,6 +117,8 @@ function protectMathTokens(text) {
     return '\u27E6' + (tokens.length - 1) + '\u27E7';
   };
   const protectedText = String(text)
+    // Markdown 图片（含本地图片地址）整体保护，避免 URL 被翻译引擎改写或拆断
+    .replace(/!\[[^\]]*\]\([^)\s]+(?:\s+(?:"[^"]*"|'[^']*'))?\)/g, stash)
     .replace(/\$\$[\s\S]*?\$\$/g, stash)
     .replace(/\\\[[\s\S]*?\\\]/g, stash)
     .replace(/\\\([\s\S]*?\\\)/g, stash)

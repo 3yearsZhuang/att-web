@@ -44,6 +44,75 @@ function fetch(url, opts = {}, cookies = {}, redirectCount = 0) {
     });
 }
 
+// 下载二进制资源（图片等），返回 Buffer，超过 maxBytes 时中断
+function fetchBuffer(url, opts = {}, cookies = {}, redirectCount = 0) {
+    return new Promise((resolve, reject) => {
+        if (redirectCount > 5) return reject(new Error('Too many redirects'));
+        const mod = url.startsWith('https') ? https : http;
+        const cookieStr = Object.entries(cookies).map(([k,v]) => `${k}=${v}`).join('; ');
+        const headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+            'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+            ...(cookieStr ? { 'Cookie': cookieStr } : {}),
+            ...opts.headers,
+        };
+        const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 20000;
+        const maxBytes = Number(opts.maxBytes) > 0 ? Number(opts.maxBytes) : 20 * 1024 * 1024;
+        let settled = false;
+        const finish = (fn, value) => {
+            if (settled) return;
+            settled = true;
+            fn(value);
+        };
+        const req = mod.get(url, { headers, timeout: timeoutMs }, (res) => {
+            (res.headers['set-cookie'] || []).forEach(sc => {
+                const [pair] = sc.split(';');
+                const eqIdx = pair.indexOf('=');
+                if (eqIdx > 0) {
+                    cookies[pair.substring(0, eqIdx).trim()] = pair.substring(eqIdx + 1).trim();
+                }
+            });
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                let loc = res.headers.location;
+                if (loc.startsWith('//')) {
+                    loc = `${new URL(url).protocol}${loc}`;
+                } else if (loc.startsWith('/')) {
+                    const u = new URL(url);
+                    loc = `${u.protocol}//${u.host}${loc}`;
+                }
+                res.resume();
+                return fetchBuffer(loc, opts, cookies, redirectCount + 1).then(
+                    value => finish(resolve, value),
+                    error => finish(reject, error),
+                );
+            }
+            const chunks = [];
+            let size = 0;
+            res.on('data', (chunk) => {
+                size += chunk.length;
+                if (size > maxBytes) {
+                    const error = new Error('Response too large');
+                    error.code = 'REQUEST_TOO_LARGE';
+                    res.destroy();
+                    req.destroy();
+                    finish(reject, error);
+                    return;
+                }
+                chunks.push(chunk);
+            });
+            res.on('end', () => finish(resolve, { status: res.statusCode, data: Buffer.concat(chunks), headers: res.headers }));
+            res.on('error', error => finish(reject, error));
+        });
+        req.on('error', error => finish(reject, error));
+        req.on('timeout', () => {
+            req.destroy();
+            const error = new Error('Request timeout');
+            finish(reject, error);
+        });
+    });
+}
+
 function fetchJSON(url, opts = {}) {
     return fetch(url, opts).then(r => {
         if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
@@ -86,6 +155,7 @@ function htmlToText(html) {
 
 module.exports = {
   fetch,
+  fetchBuffer,
   fetchJSON,
   extractLuoguData,
   htmlToText,

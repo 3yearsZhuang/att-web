@@ -4,10 +4,17 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
+const { IMAGE_FILE_PATTERN, ROUTE_PREFIX } = require('./services/problem-images');
+
 const MIME_TYPES = {
+  '.avif': 'image/avif',
+  '.bmp': 'image/bmp',
   '.css': 'text/css; charset=utf-8',
+  '.gif': 'image/gif',
   '.html': 'text/html; charset=utf-8',
   '.ico': 'image/x-icon',
+  '.jpeg': 'image/jpeg',
+  '.jpg': 'image/jpeg',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
@@ -32,6 +39,7 @@ function writeJson(response, statusCode, payload) {
 function startHttpServer(options) {
   const publicDirectory = path.resolve(options.publicDir);
   const problemFile = path.resolve(options.dataDir, 'problems.json');
+  const imageDirectory = path.resolve(options.imageDirectory || path.join(options.dataDir, 'problem-images'));
   const server = http.createServer((request, response) => {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { Allow: 'GET, HEAD' });
@@ -68,7 +76,30 @@ function startHttpServer(options) {
 
     let filePath;
     let isProblemsFile = false;
-    if (requestUrl.pathname === '/problems.json' || requestUrl.pathname === '/api/problems') {
+    let isProblemImage = false;
+    if (requestUrl.pathname.startsWith(ROUTE_PREFIX)) {
+      let filename;
+      try {
+        filename = decodeURIComponent(requestUrl.pathname.slice(ROUTE_PREFIX.length));
+      } catch {
+        response.writeHead(400);
+        response.end('Bad Request');
+        return;
+      }
+      if (!IMAGE_FILE_PATTERN.test(filename)) {
+        response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        response.end('Not Found');
+        return;
+      }
+      filePath = path.resolve(imageDirectory, filename);
+      const relativeToImages = path.relative(imageDirectory, filePath);
+      if (relativeToImages.startsWith('..') || path.isAbsolute(relativeToImages)) {
+        response.writeHead(403);
+        response.end('Forbidden');
+        return;
+      }
+      isProblemImage = true;
+    } else if (requestUrl.pathname === '/problems.json' || requestUrl.pathname === '/api/problems') {
       filePath = problemFile;
       isProblemsFile = true;
     } else {
@@ -98,7 +129,9 @@ function startHttpServer(options) {
       }
       const isDocument = path.extname(filePath) === '.html';
       response.writeHead(200, {
-        'Cache-Control': isDocument || isProblemsFile ? 'no-cache' : 'public, max-age=3600',
+        'Cache-Control': isProblemImage
+          ? 'public, max-age=31536000, immutable'
+          : isDocument || isProblemsFile ? 'no-cache' : 'public, max-age=3600',
         'Content-Length': stats.size,
         'Content-Security-Policy': [
           "default-src 'self'",
