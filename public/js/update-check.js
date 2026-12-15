@@ -180,6 +180,17 @@
     };
   }
 
+  function desktopAutoHandled() {
+    return Boolean(
+      desktopUpdater &&
+      ['downloading', 'ready', 'installing'].includes(desktopState.status)
+    );
+  }
+
+  function desktopUpdateVersion() {
+    return String(desktopState.version || lastResult?.latestVersion || '');
+  }
+
   function renderDesktopControls() {
     const statusEl = $('updateInstallStatus');
     const installBtn = $('btnUpdateInstall');
@@ -227,9 +238,10 @@
     const previous = desktopState;
     desktopState = state;
     if (state.status === 'ready' && previous.status !== 'ready') {
-      toast(`新版本 ${formatVersion(state.version)} 已下载，重启软件后自动更新`, 'success');
+      toast(`新版本 ${formatVersion(state.version)} 已下载，确认后立即重启更新`, 'success');
       setAboutStatus(`新版本 ${formatVersion(state.version)} 已下载，重启后自动更新`, 'update');
     } else if (state.status === 'downloading' && previous.status !== 'downloading') {
+      toast(`发现新版本 ${formatVersion(state.version)}，正在后台下载更新…`, 'success');
       setAboutStatus(`正在后台下载新版本 ${formatVersion(state.version)}…`, 'update');
     } else if (state.status === 'installing') {
       setAboutStatus('正在重启并安装更新…', 'update');
@@ -238,6 +250,18 @@
     }
     updateHeaderButton();
     if ($('updateOverlay')?.classList.contains('show')) renderDesktopControls();
+    if (state.status === 'ready' && previous.status !== 'ready') {
+      const version = String(state.version || '');
+      const shouldPrompt = version &&
+        version !== getIgnoredVersion() &&
+        !isSnoozed(version) &&
+        !$('updateOverlay')?.classList.contains('show');
+      if (shouldPrompt) {
+        setTimeout(() => {
+          if (!$('updateOverlay')?.classList.contains('show')) openDesktopUpdateModal();
+        }, 300);
+      }
+    }
   }
 
   function maybeRequestDesktopUpdate(result) {
@@ -318,8 +342,8 @@
       notesEl.classList.add('plain');
       if (result.source === 'desktop') {
         notesEl.textContent = desktopState.status === 'ready'
-          ? '新版本已下载完成，退出软件时会自动安装；也可以点击下方「立即重启更新」。'
-          : '新版本正在后台下载，完成后可重启安装。';
+          ? '新版本已下载完成，点击下方「立即重启更新」即可完成升级；直接退出软件也会自动安装。'
+          : '新版本正在后台下载，完成后会提醒你确认重启更新。';
       } else {
         notesEl.textContent = result.source === 'main'
           ? `main 分支的版本号已更新到 ${formatVersion(result.latestVersion)}，但对应的 GitHub Release 安装包可能尚未发布。可以查看最新提交或拉取最新源码，也可以等待安装包发布后再更新。`
@@ -331,23 +355,27 @@
     assetsEl.textContent = '';
     assetsEl.hidden = true;
     const assetLinks = [];
-    if (isReleaseSource) {
-      if (release.installer) {
-        assetLinks.push(buildAssetLink('安装包（推荐）', release.installer.url, formatSize(release.installer.size)));
+    // 安装版已由桌面自动更新接管时，不再引导去 GitHub 手动下载
+    const desktopHandled = desktopAutoHandled() || desktopState.status === 'ready';
+    if (!desktopHandled) {
+      if (isReleaseSource) {
+        if (release.installer) {
+          assetLinks.push(buildAssetLink('安装包（推荐）', release.installer.url, formatSize(release.installer.size)));
+        }
+        if (release.portable) {
+          assetLinks.push(buildAssetLink('便携版', release.portable.url, formatSize(release.portable.size)));
+        }
+        for (const download of release.downloads || []) {
+          if (download.kind === 'installer' || download.kind === 'portable') continue;
+          assetLinks.push(buildAssetLink(download.name || '下载文件', download.url, formatSize(download.size)));
+        }
+        if (release.url) assetLinks.push(buildAssetLink('GitHub Release 页面', release.url));
+      } else if (result.source === 'main') {
+        assetLinks.push(buildAssetLink('查看 main 最新提交', `${repoUrl}/commits/main`));
+        assetLinks.push(buildAssetLink('GitHub Releases 页面', `${repoUrl}/releases`));
+      } else if (repoUrl && result.source !== 'desktop') {
+        assetLinks.push(buildAssetLink('GitHub 仓库', repoUrl));
       }
-      if (release.portable) {
-        assetLinks.push(buildAssetLink('便携版', release.portable.url, formatSize(release.portable.size)));
-      }
-      for (const download of release.downloads || []) {
-        if (download.kind === 'installer' || download.kind === 'portable') continue;
-        assetLinks.push(buildAssetLink(download.name || '下载文件', download.url, formatSize(download.size)));
-      }
-      if (release.url) assetLinks.push(buildAssetLink('GitHub Release 页面', release.url));
-    } else if (result.source === 'main') {
-      assetLinks.push(buildAssetLink('查看 main 最新提交', `${repoUrl}/commits/main`));
-      assetLinks.push(buildAssetLink('GitHub Releases 页面', `${repoUrl}/releases`));
-    } else if (repoUrl) {
-      assetLinks.push(buildAssetLink('GitHub 仓库', repoUrl));
     }
     if (assetLinks.length) {
       assetsEl.hidden = false;
@@ -356,7 +384,9 @@
 
     const download = $('btnUpdateDownload');
     let primary = null;
-    if (isReleaseSource) {
+    if (desktopHandled) {
+      primary = null;
+    } else if (isReleaseSource) {
       if (release.installer) primary = { url: release.installer.url, label: '下载安装包' };
       else if (release.portable) primary = { url: release.portable.url, label: '下载便携版' };
       else if (release.url) primary = { url: release.url, label: '查看发布页' };
@@ -372,6 +402,8 @@
     } else {
       download.hidden = true;
     }
+    const ignoreBtn = $('btnUpdateIgnore');
+    if (ignoreBtn) ignoreBtn.hidden = desktopHandled;
     renderDesktopControls();
   }
 
@@ -462,7 +494,7 @@
   }
 
   function remindLater() {
-    const version = lastResult?.latestVersion;
+    const version = desktopUpdateVersion();
     if (version) {
       storageSet(STORAGE_SNOOZE, JSON.stringify({ version, until: Date.now() + SNOOZE_MS }));
     }

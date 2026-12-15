@@ -48,7 +48,7 @@ Codeforces 爬取由 `src/server/services/codeforces.js` 和 `src/server/utils/c
 
 版本更新检查由 `src/server/services/update-checker.js` 完成：请求 GitHub Releases、`main` 分支的 `package.json` 与最新提交，按语义化版本比较本地与远端版本，结果经 `GET /api/update-check`（`force=1` 绕过缓存）返回，并在服务端缓存成功结果 10 分钟、失败结果 1 分钟。Release 附件按文件名区分安装包（含 `Setup` 的 `.exe`/`.msi`）与便携版（其余 `.exe`）。浏览器端 `public/js/update-check.js` 在启动后、每 5 分钟、回到页面和恢复联网时检查更新，发现新版本时高亮顶部按钮、弹出更新说明，并用浏览器本地存储记录忽略的版本与 24 小时稍后提醒。网络失败时自动检查静默跳过，不影响离线使用。
 
-桌面安装版的自动更新由 `src/desktop/main.js` 中的 `electron-updater` 完成：打包时根据 `package.json` 的 `build.publish`（GitHub `wait-yyy/att-web`）生成 `app-update.yml`，安装版启动约 4 秒后检查一次、之后每 30 分钟检查，发现新版本自动在后台下载；下载进度和就绪状态通过 IPC `att:update-state` 经 `src/desktop/preload.js` 暴露的 `window.attDesktop.updater` 同步给页面，页面顶部按钮与更新弹窗据此显示下载进度和「立即重启更新」。`autoInstallOnAppQuit` 打开，下载完成后正常退出也会安装；点击立即更新时主进程调用 `autoUpdater.quitAndInstall(true, true)` 静默安装并重启。开发模式（`!app.isPackaged`）和便携版（`PORTABLE_EXECUTABLE_*`）禁用自动更新，只保留手动下载链接。发布新版本时必须把 `npm run dist` 生成的 `latest.yml` 一并上传到 GitHub Release。页面运行在 `sandbox: true` 且启用上下文隔离，只通过 preload 暴露最小化的更新接口。
+桌面安装版的自动更新由 `src/desktop/main.js` 中的 `electron-updater` 完成：打包时根据 `package.json` 的 `build.publish`（GitHub `wait-yyy/att-web`）生成 `app-update.yml`，安装版启动约 4 秒后检查一次、之后每 30 分钟检查，发现新版本自动在后台下载；下载进度和就绪状态通过 IPC `att:update-state` 经 `src/desktop/preload.js` 暴露的 `window.attDesktop.updater` 同步给页面，页面顶部按钮与更新弹窗据此显示下载进度和「立即重启更新」。下载完成（`ready`）时页面会自动弹出更新弹窗提醒确认，并隐藏 GitHub 下载入口，按 24 小时稍后提醒与忽略版本记录去重。`autoInstallOnAppQuit` 打开，下载完成后正常退出也会安装；点击立即更新时主进程调用 `autoUpdater.quitAndInstall(true, true)` 静默安装并重启。开发模式（`!app.isPackaged`）和便携版（`PORTABLE_EXECUTABLE_*`）禁用自动更新，只保留手动下载链接。发布新版本时必须把 `npm run dist` 生成的 `latest.yml` 一并上传到 GitHub Release。页面运行在 `sandbox: true` 且启用上下文隔离，只通过 preload 暴露最小化的更新接口。
 
 ## 安全边界
 
