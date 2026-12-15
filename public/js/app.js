@@ -11,7 +11,6 @@ const state = {
   pendingEvaluations: new Map(),
   visibleEvaluationId: null,
   pendingAI: new Map(),
-  sampleAIStatus: new Map(),
   llmRequests: {},
   llmStatusRequestId: null,
   crawlRequestId: null,
@@ -351,7 +350,6 @@ async function init() {
     };
   });
   document.getElementById('btnAddTC').onclick = addTC;
-  document.getElementById('btnAITests').onclick = aiGenerateForCurrent;
   document.getElementById('samplesBody').addEventListener('input', onSampleEdit);
   document.getElementById('resultsBody').addEventListener('click', (e) => {
     const item = e.target?.closest?.('.diag-item');
@@ -956,7 +954,7 @@ function runCode() {
   const tests = (state.currentProblem.tests || [])
     .map(t => ({ input: t.input ?? '', output: t.output ?? '', generated: t._generated }))
     .filter(t => t.generated || t.input.trim() !== '' || t.output.trim() !== '');
-  if (!tests.length) { showToast('暂无可运行样例，请先在「样例」中填写或点击「AI 造数据」', 'error'); switchPanel('samples'); return; }
+  if (!tests.length) { showToast('暂无可运行样例，请先在「样例」中点击「+ 新增」填写', 'error'); switchPanel('samples'); return; }
 
   const message = {
     type: 'run-batch',
@@ -1194,25 +1192,14 @@ function switchPanel(name) {
   document.querySelectorAll('.panel-content').forEach(c => c.classList.toggle('active', c.id === 'ptab-' + name));
 }
 
-// —— AI 造数据（当前题）：题面+官方样例交给模型，生成后服务端落盘 testdata/，提交时取用 ——
-function aiGenerateForCurrent() {
-  const p = state.currentProblem;
-  if (!p) { showToast('请先选择题库中的一道题', 'error'); return; }
-  startAIGeneration(p, 'samples');
-}
-
-function getOfficialTests(problem) {
-  const imported = state.importedProblems.find(entry => entry.id === problem.id);
-  return state.builtinTests.get(problem.id) ?? imported?._officialTests ?? imported?.tests ?? problem.tests ?? [];
-}
-
-function startAIGeneration(problem, mode) {
+// —— AI 造数据（仅用于「爬取」页获取的题目）：题面+已有样例交给模型，生成后服务端落盘 testdata/，提交时取用 ——
+function startAIGeneration(problem) {
   if ([...state.pendingAI.values()].some(request => request.problem.id === problem.id)) {
     showToast('这道题正在生成测试数据');
     return;
   }
-  const tests = generatedTestCases(mode === 'crawl' ? problem.tests : getOfficialTests(problem));
-  const request = { problem, tests, mode };
+  const tests = generatedTestCases(problem.tests);
+  const request = { problem, tests };
   const config = getLLMConfig();
   const useForm = config.apiKey || config.provider === 'custom';
   if (useForm) {
@@ -1234,22 +1221,10 @@ function startAIGeneration(problem, mode) {
 }
 
 function setAIStatus(request, text, tone) {
-  if (request.mode === 'samples') {
-    state.sampleAIStatus.set(request.problem.id, { text, tone });
-    if (state.currentProblem?.id === request.problem.id) renderSampleAIStatus();
-  } else if (crawledProblem === request.problem) {
-    const status = document.getElementById('agentStatus');
-    status.textContent = text;
-    status.style.color = `var(--${tone})`;
-  }
-}
-
-function renderSampleAIStatus() {
-  const status = state.sampleAIStatus.get(state.currentProblem?.id);
-  const element = document.getElementById('sampleAIStatus');
-  element.hidden = !status;
-  element.textContent = status?.text || '';
-  element.style.color = status ? `var(--${status.tone})` : '';
+  if (crawledProblem !== request.problem) return;
+  const status = document.getElementById('agentStatus');
+  status.textContent = text;
+  status.style.color = `var(--${tone})`;
 }
 
 function clearAIRequests() {
@@ -1297,18 +1272,14 @@ function handleAIMessage(msg) {
   const returnedJudgeTests = generatedTestCases(msg.judgeTests);
   const judgeTests = returnedJudgeTests.length ? returnedJudgeTests : [...request.tests, ...tests];
   try {
-    if (request.mode === 'samples') {
-      applyGeneratedTests(request.problem, tests, judgeTests);
-    } else {
-      const added = state.problems.find(p => p.id === request.problem.id && p.source_url === request.problem.source_url);
-      if (added) applyGeneratedTests(added, tests, judgeTests);
-      if (request.problem === crawledProblem) {
-        agentGeneratedTests = judgeTests;
-        document.getElementById('crawlActions').innerHTML =
-          `<button class="btn btn-green" onclick="addCrawledProblem()">加入题库（${judgeTests.length} 组用例）</button>`;
-        document.getElementById('agentActions').innerHTML =
-          '<button class="btn btn-ghost" onclick="aiGenerateForCrawled()">重新生成</button>';
-      }
+    const added = state.problems.find(p => p.id === request.problem.id && p.source_url === request.problem.source_url);
+    if (added) applyGeneratedTests(added, tests, judgeTests);
+    if (request.problem === crawledProblem) {
+      agentGeneratedTests = judgeTests;
+      document.getElementById('crawlActions').innerHTML =
+        `<button class="btn btn-green" onclick="addCrawledProblem()">加入题库（${judgeTests.length} 组用例）</button>`;
+      document.getElementById('agentActions').innerHTML =
+        '<button class="btn btn-ghost" onclick="aiGenerateForCrawled()">重新生成</button>';
     }
     setAIStatus(request, `已生成 ${tests.length} 组用例，判题共 ${judgeTests.length} 组${msg.savedTo ? '，已存入本地评测服务' : ''}`, 'green');
   } catch (e) {
@@ -1331,7 +1302,6 @@ function applyCustomTests(problems = state.problems) {
 function renderSamples() {
   const p = state.currentProblem;
   if (!p) return;
-  renderSampleAIStatus();
   const tests = p.tests || [];
   document.getElementById('sampleCount').textContent = `共 ${tests.length} 组用例`;
   const body = document.getElementById('samplesBody');
@@ -1676,7 +1646,7 @@ function displayCrawlResult(msg) {
   }
   const usedIds = new Set(state.problems.map(p => p.id));
   const alreadyGenerating = [...state.pendingAI.values()].find(request =>
-    request.mode === 'crawl' && msg.source_url && request.problem.source_url === msg.source_url);
+    msg.source_url && request.problem.source_url === msg.source_url);
   for (const request of state.pendingAI.values()) usedIds.add(request.problem.id);
   // 在 AI 生成前分配 ID，保证服务端测试数据与题库使用同一个 ID。
   crawledProblem = alreadyGenerating?.problem ?? prepareCrawledProblem(msg, usedIds);
@@ -1707,7 +1677,7 @@ function displayCrawlResult(msg) {
 
 function aiGenerateForCrawled() {
   if (!crawledProblem) return;
-  startAIGeneration(crawledProblem, 'crawl');
+  startAIGeneration(crawledProblem);
 }
 
 function addCrawledProblem() {

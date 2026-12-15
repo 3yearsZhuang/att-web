@@ -88,7 +88,6 @@
                 <option value="python">Python</option>
                 <option value="java">Java</option>
               </select>
-              <button class="btn btn-ghost btn-sm" id="btnCodeTemplates" title="按语言自定义新题使用的代码模板">模板</button>
               <button class="btn btn-kouhu btn-sm" id="btnKouhuMode" title="只根据你的口述生成代码">✦ 口胡挑战</button>
               <span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 提交 · <kbd>Ctrl</kbd>+<kbd>B</kbd> 运行</span>
               <div class="spacer"></div>
@@ -116,10 +115,8 @@
                 <div class="panel-mini-header">
                   <span id="sampleCount">共 0 组用例</span>
                   <span style="margin-left:auto"></span>
-                  <button class="btn btn-ghost btn-sm" id="btnAITests" title="调用 LLM 生成用例：前 2 组作为可见样例，其余纳入隐藏测试集">✨ AI 造数据</button>
                   <button class="btn btn-green btn-sm" id="btnAddTC">+ 新增</button>
                 </div>
-                <p id="sampleAIStatus" role="status" hidden style="padding:6px 4px;font-size:12px"></p>
                 <div id="samplesBody"></div>
                 <p style="color:var(--fg3);font-size:11px;padding:6px 4px;line-height:1.6">
                   样例仅供「运行」调试，可自由编辑；<b style="color:var(--yellow)">提交判定使用隐藏测试集</b>（不可见、不可改），与样例结果无关。
@@ -233,7 +230,7 @@
             <div class="crawl-actions" id="crawlActions"></div>
           </div>
           <div class="crawl-section" id="agentSection" style="display:none">
-            <h3>Agent 造数据</h3>
+            <h3>AI 造数据</h3>
             <div id="agentStatus"></div>
             <div class="crawl-actions" id="agentActions"></div>
           </div>
@@ -312,6 +309,14 @@
             <div class="settings-row">
               <label>状态</label>
               <span id="llmStatus" style="color:var(--red)">未配置</span>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>代码模板</h3>
+            <p style="margin:0 0 6px;color:var(--fg2);font-size:13px;line-height:1.6">按语言自定义新题使用的初始代码。模板保存在当前浏览器，已有题目草稿保持不变。</p>
+            <div class="settings-row">
+              <label>模板设置</label>
+              <button class="btn btn-ghost btn-sm" id="btnCodeTemplates" title="按语言自定义新题使用的代码模板">编辑代码模板</button>
             </div>
           </div>
           <div class="settings-section">
