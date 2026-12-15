@@ -195,6 +195,8 @@ print(sum(map(int, input().split())))
 
 修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式、翻译服务及 Python 判题回归测试。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
 
+所有改动请走分支加 Pull Request 合入 `main`，提交信息、验证要求和分支保护见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+
 ### 常见问题
 
 | 现象 | 排查方法 |
