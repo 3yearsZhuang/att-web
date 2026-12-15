@@ -53,6 +53,19 @@ function startHttpServer(options) {
       return;
     }
 
+    if (requestUrl.pathname === '/api/update-check') {
+      if (typeof options.checkForUpdates !== 'function') {
+        writeJson(response, 200, { ok: false, error: '更新检查服务不可用' });
+        return;
+      }
+      const force = requestUrl.searchParams.get('force') === '1';
+      Promise.resolve()
+        .then(() => options.checkForUpdates({ force }))
+        .then((payload) => writeJson(response, 200, payload))
+        .catch(() => writeJson(response, 200, { ok: false, error: '更新检查失败，请稍后重试' }));
+      return;
+    }
+
     let filePath;
     let isProblemsFile = false;
     if (requestUrl.pathname === '/problems.json' || requestUrl.pathname === '/api/problems') {

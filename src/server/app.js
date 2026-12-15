@@ -13,6 +13,7 @@ const luogu = require('./services/luogu');
 const { createTestGenerator } = require('./services/test-generator');
 const { createTestStore } = require('./services/test-store');
 const { createTranslator } = require('./services/translator');
+const { createUpdateChecker } = require('./services/update-checker');
 
 async function startApplication(overrides = {}) {
   const config = loadConfig(overrides);
@@ -20,6 +21,10 @@ async function startApplication(overrides = {}) {
   const testGenerator = createTestGenerator({ llmChat: llm.llmChat, testStore });
   const kouhu = overrides.kouhu || createKouhuService({ llmChat: llm.llmChat });
   const translator = overrides.translator || createTranslator({ llmChat: llm.llmChat });
+  const updateChecker = overrides.updateChecker || createUpdateChecker({
+    currentVersion: config.version,
+    repo: process.env.ATT_UPDATE_REPO || undefined,
+  });
   const logger = overrides.logger || console;
   evaluator.setTmpDirectory(config.tmpDir);
 
@@ -40,6 +45,7 @@ async function startApplication(overrides = {}) {
   let http;
   try {
     http = await startHttpServer({
+      checkForUpdates: (checkOptions) => updateChecker.check(checkOptions),
       dataDir: config.dataDir,
       host: config.host,
       port: config.httpPort,

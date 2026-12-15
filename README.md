@@ -53,6 +53,14 @@ npm start
 
 在 Bash 中可运行 `ATT_HTTP_PORT=9887 ATT_PORT=9886 npm start`。打开 `http://localhost:9887`，在「设置」里把评测服务地址调整为 `ws://localhost:9886`。浏览器按站点地址保存进度，HTTP 端口变化后会使用另一份浏览器存储。
 
+### 版本更新检查
+
+软件启动约 1.5 秒后会自动检查更新，之后每 5 分钟检查一次，并在回到页面或恢复联网时补查。检查由本机服务请求 GitHub 的公开接口，结果在服务端缓存 10 分钟；可通过环境变量 `GITHUB_TOKEN` 提高 API 限额，不联网时只会静默跳过，不影响离线使用。
+
+发现比当前版本更新的 GitHub Release 或 `main` 分支版本号后，顶部「检查更新」按钮会高亮为「⬆ 有新版本 vX.Y.Z」并提示一次。点击可查看更新说明、下载安装包或便携版；「稍后提醒」在 24 小时内不再弹出，「忽略此版本」不再为该版本显示提示。也可以在「设置 → 关于」中手动检查，手动检查会绕过服务端缓存（15 秒内重复点击除外）。
+
+是否更新以 `package.json` 的版本号为准：发布新版本时请递增版本号并推送。GitHub Release 附件的文件名包含 `Setup` 的 `.exe` 视为安装包，其余 `.exe` 视为便携版；只有 `main` 分支版本号提高、尚无对应 Release 时会提示查看最新提交。可用 `ATT_UPDATE_REPO=owner/repo` 临时指定其他 GitHub 仓库作为更新源。
+
 ## 做题与题库
 
 1. **选题。** 按标题、标签或难度筛选。「随机一题」优先选择尚未尝试的题。
@@ -129,7 +137,7 @@ npm start
 
 ### 组件与数据
 
-`public/` 使用原生 HTML、CSS 和 JavaScript。模块划分、桌面数据目录及安全边界见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。题面 Markdown 与 LaTeX 由 `public/js/rich-text.js` 调用 `public/vendor/` 下的 markdown-it 和 KaTeX 渲染，来源版本与许可见 [public/vendor/README.md](./public/vendor/README.md)；两个库缺失时自动退回纯文本。代码报错由 `public/js/diagnostics.js` 解析 g++/gcc、javac、Python 的编译与运行时报错，`public/js/code-errors.js` 负责在编辑器上绘制行高亮、波浪线并支持点击定位。
+`public/` 使用原生 HTML、CSS 和 JavaScript。模块划分、桌面数据目录及安全边界见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。题面 Markdown 与 LaTeX 由 `public/js/rich-text.js` 调用 `public/vendor/` 下的 markdown-it 和 KaTeX 渲染，来源版本与许可见 [public/vendor/README.md](./public/vendor/README.md)；两个库缺失时自动退回纯文本。代码报错由 `public/js/diagnostics.js` 解析 g++/gcc、javac、Python 的编译与运行时报错，`public/js/code-errors.js` 负责在编辑器上绘制行高亮、波浪线并支持点击定位。版本更新检查由 `src/server/services/update-checker.js` 提供 `GET /api/update-check`（`force=1` 强制刷新，默认走 10 分钟缓存），`public/js/update-check.js` 负责定时轮询、更新弹窗和提示。
 
 ```text
 浏览器 ── HTTP 9877 ──────► src/server ──► public/、data/problems.json
@@ -148,6 +156,7 @@ npm start
 | 口胡草稿、生成结果和挑战记录 | 浏览器 `att-kouhu-v1` |
 | 自动翻译外语题面的偏好 | 浏览器 `att-auto-translate` |
 | 界面语言偏好和界面翻译缓存 | 浏览器 `att-ui-lang`、`att-ui-dict-<语言>` |
+| 更新检查忽略的版本、已提示的版本和稍后提醒 | 浏览器 `att-update-ignored-version`、`att-update-notified-version`、`att-update-snooze` |
 
 「导出进度」把做题状态和草稿写入 `att-progress-YYYY-MM-DD.json`，用于查看和归档。「导入题库」读取题目数组。「重置」清除做题状态和草稿。完整迁移涉及浏览器站点数据和项目的 `data/testdata/` 文件。
 
@@ -194,7 +203,7 @@ print(sum(map(int, input().split())))
 
 把第一组可见样例的期望输出改成 `999`。再次「运行」应为 `2 / 3`，再次「提交」应为 `3 / 3`。刷新后检查修改的样例和代码草稿是否保留。这个流程可同时验证连接、语言工具链、样例保存和提交用例的来源。
 
-修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式、翻译服务、报错解析及 Python 判题回归测试。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
+修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式、翻译服务、报错解析、更新检查及 Python 判题回归测试。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
 
 所有改动请走分支加 Pull Request 合入 `main`，提交信息、验证要求和分支保护见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
@@ -208,6 +217,7 @@ print(sum(map(int, input().split())))
 | 测试模型返回 `401` / `403` | 检查当前表单里的 API Key、账户权限和模型权限。 |
 | 模型返回 `404` 或响应不是 JSON | 检查 Base URL 指向的接口及模型 ID。支持列表接口时，可先点「拉取」。 |
 | 模型没有返回正文或可用用例 | 查看页面提示里的结束原因和接口报错，确认模型支持所用接口，再重试生成。 |
+| 检查更新失败或提示频率受限 | 确认本机能访问 GitHub；匿名 API 每小时限额 60 次，可设置 `GITHUB_TOKEN` 提高限额。服务端缓存 10 分钟，稍后重试即可，不影响离线评测。 |
 
 ## 许可
 

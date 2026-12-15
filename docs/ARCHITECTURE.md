@@ -40,6 +40,8 @@ ATT 有两种共享同一套服务端代码的运行形态。
 
 代码报错定位由浏览器端两个模块完成：`public/js/diagnostics.js` 解析评测服务返回的编译器或解释器原始输出（g++/gcc 的 `file:line:col: error` 与 caret 范围、javac 多语言错误及 caret 行、Python `SyntaxError` 块与 `Sorry:` 单行错误、Python/Java 运行时堆栈），生成 `{ stage, line, column, endColumn, message }` 诊断数组；`public/js/code-errors.js` 根据诊断在编辑器文本层上方绘制行高亮与波浪线，同步行号标红与滚动，并在 `app.js` 渲染「结果」面板时提供点击跳转到代码行列的能力。代码编辑后会移除已改动行对应的诊断，下次编译或运行重新解析；原始报错文本始终保留在可展开的详情中。
 
+版本更新检查由 `src/server/services/update-checker.js` 完成：请求 GitHub Releases、`main` 分支的 `package.json` 与最新提交，按语义化版本比较本地与远端版本，结果经 `GET /api/update-check`（`force=1` 绕过缓存）返回，并在服务端缓存成功结果 10 分钟、失败结果 1 分钟。Release 附件按文件名区分安装包（含 `Setup` 的 `.exe`/`.msi`）与便携版（其余 `.exe`）。浏览器端 `public/js/update-check.js` 在启动后、每 5 分钟、回到页面和恢复联网时检查更新，发现新版本时高亮顶部按钮、弹出更新说明，并用浏览器本地存储记录忽略的版本与 24 小时稍后提醒。网络失败时自动检查静默跳过，不影响离线使用。
+
 ## 安全边界
 
 - Electron 渲染进程关闭 Node.js 集成，并启用上下文隔离和 Chromium 沙箱。
@@ -49,3 +51,4 @@ ATT 有两种共享同一套服务端代码的运行形态。
 - 口胡服务仅向模型发送公开题面、最多两组可见样例、目标语言和用户口述，不会发送隐藏测试数据。
 - 题面翻译与界面翻译使用 AI 引擎时会向所配置的模型发送题面字段或界面文案；使用免费引擎时会把这些文本发送给 Bing / Google 公共翻译接口。爬题自动翻译只发送识别为外语的题面字段，测试用例不参与翻译。
 - 用户源码以启动软件的系统账号运行。只应执行可信代码。
+- 更新检查只由服务端请求 GitHub 的公开接口（可附带 `GITHUB_TOKEN`），不上传任何本地数据；版本号、更新说明和下载链接均来自 GitHub API，前端用 `textContent` 或富文本渲染器展示，外链通过新窗口打开。

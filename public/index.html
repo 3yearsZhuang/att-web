@@ -58,6 +58,7 @@
       <span class="title" id="mainTitle">选择题目开始训练</span>
       <span id="wsHint" style="display:none;font-size:12px;color:var(--yellow);margin-left:8px">⬅ 先运行 start.bat 启动评测服务</span>
       <div class="badges" id="mainBadges"></div>
+      <button class="btn btn-ghost btn-sm" id="btnUpdateCheck" title="检查是否有新版本">检查更新</button>
       <button class="btn btn-ghost btn-sm" id="btnUiLanguage" title="切换整个界面的语言">🈶 界面语言</button>
       <button class="btn btn-ghost btn-sm" id="btnLanguageTranslator" title="打开语言翻译器（可翻译任意文本）">🌐 翻译器</button>
     </div>
@@ -331,6 +332,17 @@
           </div>
           <div class="settings-section">
             <h3>关于</h3>
+            <div class="settings-row">
+              <label>当前版本</label>
+              <span id="aboutVersion" style="color:var(--fg2)">-</span>
+            </div>
+            <div class="settings-row">
+              <label>检查更新</label>
+              <div class="update-about-actions">
+                <button class="btn btn-ghost btn-sm" id="btnAboutUpdateCheck">检查更新</button>
+                <span id="aboutUpdateStatus" class="update-status" role="status"></span>
+              </div>
+            </div>
             <p style="color:var(--fg2);font-size:13px;line-height:1.6">
               <b style="color:var(--accent)">Algorithm Training Tool</b> 是一个离线算法训练助手。<br>
               支持 C++、C、Python、Java 四种语言的编译运行和自动评测。<br>
@@ -371,6 +383,29 @@
       <button class="btn btn-ghost" id="btnResetCodeTemplate">恢复内置模板</button>
       <button class="btn btn-ghost" id="btnSaveCodeTemplate">保存模板</button>
       <button class="btn btn-primary" id="btnApplyCodeTemplate">保存并应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 版本更新弹窗 -->
+<div class="modal-overlay" id="updateOverlay">
+  <div class="modal update-modal" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+    <div class="update-head">
+      <h2 id="updateTitle">发现新版本</h2>
+      <button class="update-close" id="btnCloseUpdate" type="button" aria-label="关闭" title="关闭">×</button>
+    </div>
+    <div class="update-versions">
+      <span class="update-version-chip">当前 <b id="updateCurrentVersion">-</b></span>
+      <span class="update-arrow" aria-hidden="true">→</span>
+      <span class="update-version-chip latest">最新 <b id="updateLatestVersion">-</b></span>
+    </div>
+    <p class="update-meta" id="updateMeta"></p>
+    <div class="update-notes" id="updateNotes"></div>
+    <div class="update-assets" id="updateAssets"></div>
+    <div class="btn-row update-actions">
+      <button class="btn btn-ghost" id="btnUpdateIgnore" type="button" title="忽略这个版本，之后有新版本仍会提醒">忽略此版本</button>
+      <button class="btn btn-ghost" id="btnUpdateLater" type="button" title="24 小时内不再弹出提示">稍后提醒</button>
+      <a class="btn btn-primary" id="btnUpdateDownload" target="_blank" rel="noopener noreferrer" href="#">前往下载</a>
     </div>
   </div>
 </div>
@@ -480,5 +515,6 @@
   <script src="js/kouhu.js" defer></script>
   <script src="js/translate.js" defer></script>
   <script src="js/ui-language.js" defer></script>
+  <script src="js/update-check.js" defer></script>
 </body>
 </html>

@@ -40,6 +40,7 @@ const requiredFiles = [
   'public/js/rich-text.js',
   'public/js/diagnostics.js',
   'public/js/code-errors.js',
+  'public/js/update-check.js',
   'public/vendor/markdown-it/markdown-it.min.js',
   'public/vendor/katex/katex.min.js',
   'public/vendor/katex/katex.min.css',
@@ -48,6 +49,7 @@ const requiredFiles = [
   'src/desktop/main.js',
   'src/server/index.js',
   'src/server/services/translator.js',
+  'src/server/services/update-checker.js',
   'src/server/utils/rich-text-source.js',
 ];
 for (const relativePath of requiredFiles) {
