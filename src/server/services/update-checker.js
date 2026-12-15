@@ -113,6 +113,17 @@ function describeError(error) {
   return '无法连接 GitHub 检查更新，请检查网络后重试';
 }
 
+function parsePackageVersion(payload) {
+  if (!payload || typeof payload.content !== 'string') return null;
+  try {
+    const decoded = Buffer.from(payload.content.replace(/\s+/g, ''), 'base64').toString('utf8');
+    const metadata = JSON.parse(decoded);
+    return parseVersion(metadata?.version) ? String(metadata.version).replace(/^v/i, '') : null;
+  } catch (error) {
+    return null;
+  }
+}
+
 function apiHeaders(token) {
   const headers = {
     Accept: 'application/vnd.github+json',
@@ -174,10 +185,7 @@ function createUpdateChecker(options = {}) {
     const headers = apiHeaders(token);
     const [releasesResult, packageResult, commitResult] = await Promise.allSettled([
       requestJson(fetchImpl, `https://api.github.com/repos/${repo}/releases?per_page=10`, { headers, timeoutMs }),
-      requestJson(fetchImpl, `https://raw.githubusercontent.com/${repo}/main/package.json`, {
-        headers: { 'User-Agent': 'att-update-checker' },
-        timeoutMs,
-      }),
+      requestJson(fetchImpl, `https://api.github.com/repos/${repo}/contents/package.json?ref=main`, { headers, timeoutMs }),
       requestJson(fetchImpl, `https://api.github.com/repos/${repo}/commits/main`, { headers, timeoutMs }),
     ]);
 
@@ -187,8 +195,8 @@ function createUpdateChecker(options = {}) {
 
     const release = selectLatestRelease(releasesResult.value);
     const releaseInfo = buildReleaseInfo(release);
-    const remoteMainVersion = packageResult.status === 'fulfilled' && parseVersion(packageResult.value?.version)
-      ? String(packageResult.value.version).replace(/^v/i, '')
+    const remoteMainVersion = packageResult.status === 'fulfilled'
+      ? parsePackageVersion(packageResult.value)
       : null;
     const commitInfo = commitResult.status === 'fulfilled' ? buildCommitInfo(commitResult.value) : null;
 

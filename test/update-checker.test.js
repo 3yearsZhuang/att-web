@@ -18,7 +18,7 @@ const {
 
 const REPO = 'wait-yyy/att-web';
 const RELEASES_URL = `https://api.github.com/repos/${REPO}/releases?per_page=10`;
-const PACKAGE_URL = `https://raw.githubusercontent.com/${REPO}/main/package.json`;
+const PACKAGE_URL = `https://api.github.com/repos/${REPO}/contents/package.json?ref=main`;
 const COMMIT_URL = `https://api.github.com/repos/${REPO}/commits/main`;
 
 function jsonResponse(data, options = {}) {
@@ -30,6 +30,10 @@ function jsonResponse(data, options = {}) {
     headers: { get: (name) => headers[String(name).toLowerCase()] ?? null },
     json: async () => data,
   };
+}
+
+function encodePackage(metadata) {
+  return Buffer.from(JSON.stringify(metadata), 'utf8').toString('base64');
 }
 
 function createFixture(overrides = {}) {
@@ -61,7 +65,7 @@ function createFixture(overrides = {}) {
         assets: [],
       },
     ]),
-    [PACKAGE_URL]: () => jsonResponse({ version: overrides.mainVersion ?? '1.5.0' }),
+    [PACKAGE_URL]: () => jsonResponse({ content: encodePackage({ version: overrides.mainVersion ?? '1.5.0' }), encoding: 'base64' }),
     [COMMIT_URL]: () => jsonResponse({
       sha: 'abcdef1234567890abcdef1234567890abcdef12',
       html_url: `https://github.com/${REPO}/commit/abcdef1234567890abcdef1234567890abcdef12`,
@@ -204,7 +208,7 @@ test('update checker degrades gracefully when GitHub is unreachable or rate limi
   const offline = createFixture({
     routes: {
       [RELEASES_URL]: () => { throw new TypeError('fetch failed'); },
-      [PACKAGE_URL]: () => jsonResponse({ version: '1.5.0' }),
+      [PACKAGE_URL]: () => jsonResponse({ content: encodePackage({ version: '1.5.0' }), encoding: 'base64' }),
       [COMMIT_URL]: () => jsonResponse({ sha: 'abc' }),
     },
   });
@@ -230,7 +234,7 @@ test('update checker degrades gracefully when GitHub is unreachable or rate limi
         status: 403,
         headers: { 'x-ratelimit-remaining': '0' },
       }),
-      [PACKAGE_URL]: () => jsonResponse({ version: '1.5.0' }),
+      [PACKAGE_URL]: () => jsonResponse({ content: encodePackage({ version: '1.5.0' }), encoding: 'base64' }),
       [COMMIT_URL]: () => jsonResponse({ sha: 'abc' }),
     },
   });
