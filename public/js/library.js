@@ -8,10 +8,12 @@
     folders: [],
     problemFolders: {},
     ebookFolders: {},
+    videoFolders: {},
     collapsed: {},
   };
 
   let ebooks = [];
+  let videos = [];
   let selectedFolderId = null;
   let folderDialog = null;
   let pendingMoveAfterCreate = null;
@@ -90,6 +92,10 @@
         for (const [key, value] of Object.entries(parsed.ebookFolders || {})) {
           if (folderIds.has(value)) library.ebookFolders[key] = value;
         }
+        library.videoFolders = {};
+        for (const [key, value] of Object.entries(parsed.videoFolders || {})) {
+          if (folderIds.has(value)) library.videoFolders[key] = value;
+        }
         library.collapsed = {};
         for (const [key, value] of Object.entries(parsed.collapsed || {})) {
           if (value) library.collapsed[key] = true;
@@ -99,6 +105,7 @@
       library.folders = [];
       library.problemFolders = {};
       library.ebookFolders = {};
+      library.videoFolders = {};
       library.collapsed = {};
     }
   }
@@ -147,6 +154,11 @@
     return folderId && folderById(folderId) ? folderId : null;
   }
 
+  function folderForVideo(videoId) {
+    const folderId = library.videoFolders[String(videoId)];
+    return folderId && folderById(folderId) ? folderId : null;
+  }
+
   function currentFilter() {
     const active = document.querySelector('.filter-btn[data-diff].active');
     return active?.dataset?.diff || 'all';
@@ -164,6 +176,7 @@
   function folderItems(folderId, includeChildren = false, applyFilter = true) {
     const problems = [];
     const books = [];
+    const videoItems = [];
     const source = applyFilter ? filterByDifficulty(allProblems()) : allProblems();
     const visit = (id) => {
       for (const problem of source) {
@@ -172,12 +185,15 @@
       for (const book of ebooks) {
         if (folderForEbook(book.id) === id) books.push(book);
       }
+      for (const video of videos) {
+        if (folderForVideo(video.id) === id) videoItems.push(video);
+      }
       if (includeChildren) {
         for (const child of childFolders(id)) visit(child.id);
       }
     };
     visit(folderId);
-    return { problems, books };
+    return { problems, books, videos: videoItems };
   }
 
   function solvedCount(problems) {
@@ -186,8 +202,25 @@
   }
 
   function unfiledItems() {
-    const { problems, books } = folderItems(null);
-    return { problems: problems.sort((a, b) => a.id - b.id), books };
+    const { problems, books, videos: videoItems } = folderItems(null);
+    return { problems: problems.sort((a, b) => a.id - b.id), books, videos: videoItems };
+  }
+
+  function formatVideoDuration(seconds) {
+    const total = Math.max(0, Math.round(Number(seconds) || 0));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    return `${minutes}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function formatFileSize(bytes) {
+    const value = Number(bytes) || 0;
+    if (value >= 1024 * 1024 * 1024) return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+    if (value >= 1024) return `${Math.round(value / 1024)} KB`;
+    return `${value} B`;
   }
 
   function currentKeyword() {
@@ -243,24 +276,44 @@
     </div>`;
   }
 
+  function videoRowHtml(video, options = {}) {
+    const active = window.ATTVideoPlayer?.getCurrentId?.() === video.id;
+    const hint = options.folderHint ? `<span class="lib-item-hint">${esc(options.folderHint)}</span>` : '';
+    const duration = Number.isFinite(video.duration) && video.duration > 0
+      ? `<span class="video-duration">${esc(formatVideoDuration(video.duration))}</span>` : '';
+    const title = `${video.title}${video.size ? ' · ' + formatFileSize(video.size) : ''}`;
+    return `<div class="video-item lib-item ${active ? 'active' : ''}" data-kind="video" data-id="${esc(video.id)}" draggable="true" tabindex="0" role="treeitem" title="${esc(title)}">
+      <span class="video-icon">🎬</span>
+      <span class="video-title">${esc(video.title)}</span>
+      ${hint}
+      ${duration}
+      <span class="video-format">${esc(video.format)}</span>
+      <span class="lib-item-actions">
+        <button type="button" data-action="move-item" title="移动到文件夹">⇄</button>
+        <button type="button" data-action="delete-video" title="删除视频">🗑</button>
+      </span>
+    </div>`;
+  }
+
   function isReaderActive() {
-    const view = $('readerView');
-    return Boolean(view && !view.hidden);
+    const reader = $('readerView');
+    const video = $('videoView');
+    return Boolean((reader && !reader.hidden) || (video && !video.hidden));
   }
 
   function folderNodeHtml(folder) {
     const childrenFolders = childFolders(folder.id);
-    const { problems, books } = folderItems(folder.id);
+    const { problems, books, videos: videoItems } = folderItems(folder.id);
     problems.sort((a, b) => a.id - b.id);
-    const hasChildren = childrenFolders.length + problems.length + books.length > 0;
+    const hasChildren = childrenFolders.length + problems.length + books.length + videoItems.length > 0;
     const collapsed = Boolean(library.collapsed[folder.id]);
     const recursive = folderItems(folder.id, true);
-    const total = recursive.problems.length + recursive.books.length;
+    const total = recursive.problems.length + recursive.books.length + recursive.videos.length;
     const solved = solvedCount(recursive.problems);
     const progressHtml = recursive.problems.length
       ? `<span class="lib-progress" title="已通过 ${solved} / ${recursive.problems.length} 题">${solved}/${recursive.problems.length}</span>`
       : '';
-    const rowTitle = `${folder.name} · 共 ${total} 项（含子文件夹）· ${recursive.problems.length} 题 / ${recursive.books.length} 本 · 已通过 ${solved} 题`;
+    const rowTitle = `${folder.name} · 共 ${total} 项（含子文件夹）· ${recursive.problems.length} 题 / ${recursive.books.length} 本 / ${recursive.videos.length} 个视频 · 已通过 ${solved} 题`;
     let html = `<div class="lib-group" data-group-folder="${esc(folder.id)}">
       <div class="lib-row ${selectedFolderId === folder.id ? 'selected' : ''}" data-folder-id="${esc(folder.id)}" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" title="${esc(rowTitle)}">
         <button class="lib-toggle" type="button" data-action="toggle-folder" aria-label="${collapsed ? '展开' : '收起'}文件夹">${hasChildren ? (collapsed ? '▸' : '▾') : '·'}</button>
@@ -279,6 +332,7 @@
       html += childrenFolders.map(child => folderNodeHtml(child)).join('');
       html += problems.map(problem => problemRowHtml(problem)).join('');
       html += books.map(book => ebookRowHtml(book)).join('');
+      html += videoItems.map(video => videoRowHtml(video)).join('');
       html += '</div>';
     }
     html += '</div>';
@@ -286,14 +340,14 @@
   }
 
   function unfiledNodeHtml(items) {
-    const total = items.problems.length + items.books.length;
+    const total = items.problems.length + items.books.length + items.videos.length;
     if (!total) return '';
     const collapsed = Boolean(library.collapsed[UNFILED_KEY]);
     const solved = solvedCount(items.problems);
     const progressHtml = items.problems.length
       ? `<span class="lib-progress" title="已通过 ${solved} / ${items.problems.length} 题">${solved}/${items.problems.length}</span>`
       : '';
-    const rowTitle = `未分类 · ${items.problems.length} 题 / ${items.books.length} 本 · 已通过 ${solved} 题`;
+    const rowTitle = `未分类 · ${items.problems.length} 题 / ${items.books.length} 本 / ${items.videos.length} 个视频 · 已通过 ${solved} 题`;
     let html = `<div class="lib-group" data-group-folder="">
       <div class="lib-row ${selectedFolderId === '' ? 'selected' : ''}" data-folder-id="" data-unfiled="1" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" title="${esc(rowTitle)}">
         <button class="lib-toggle" type="button" data-action="toggle-folder" aria-label="${collapsed ? '展开' : '收起'}未分类">${collapsed ? '▸' : '▾'}</button>
@@ -305,6 +359,7 @@
       <div class="lib-children ${collapsed ? 'collapsed' : ''}">`;
     html += items.problems.map(problem => problemRowHtml(problem)).join('');
     html += items.books.map(book => ebookRowHtml(book)).join('');
+    html += items.videos.map(video => videoRowHtml(video)).join('');
     html += '</div></div>';
     return html;
   }
@@ -321,12 +376,16 @@
       const haystack = [book.title, book.author || '', book.fileName || ''].join(' ').toLowerCase();
       return haystack.includes(keyword);
     });
-    const total = matchedProblems.length + matchedBooks.length;
+    const matchedVideos = videos.filter(video => {
+      const haystack = [video.title, video.fileName || '', video.format || ''].join(' ').toLowerCase();
+      return haystack.includes(keyword);
+    });
+    const total = matchedProblems.length + matchedBooks.length + matchedVideos.length;
     const bar = filterBarHtml();
     if (!total) {
-      return bar + '<p class="lib-empty-hint" style="text-align:center">无匹配的题目或电子书</p>';
+      return bar + '<p class="lib-empty-hint" style="text-align:center">无匹配的题目、电子书或视频</p>';
     }
-    let html = bar + `<div class="lib-search-label">搜索结果 · ${total} 项（题目 ${matchedProblems.length} · 电子书 ${matchedBooks.length}）</div>`;
+    let html = bar + `<div class="lib-search-label">搜索结果 · ${total} 项（题目 ${matchedProblems.length} · 电子书 ${matchedBooks.length} · 视频 ${matchedVideos.length}）</div>`;
     html += matchedProblems.map(problem => {
       const folderId = folderForProblem(problem.id);
       return problemRowHtml(problem, { folderHint: folderId ? folderPath(folderId) : '未分类' });
@@ -335,13 +394,17 @@
       const folderId = folderForEbook(book.id);
       return ebookRowHtml(book, { folderHint: folderId ? folderPath(folderId) : '未分类' });
     }).join('');
+    html += matchedVideos.map(video => {
+      const folderId = folderForVideo(video.id);
+      return videoRowHtml(video, { folderHint: folderId ? folderPath(folderId) : '未分类' });
+    }).join('');
     return html;
   }
 
   function targetHintText() {
-    if (selectedFolderId === null) return '未选择文件夹：导入的电子书会进入「未分类」';
+    if (selectedFolderId === null) return '未选择文件夹：导入的电子书和视频会进入「未分类」';
     if (selectedFolderId === '') return '当前目标：📥 未分类（点击文件夹可切换）';
-    return `当前目标：📁 ${folderPath(selectedFolderId) || '文件夹'}（导入电子书会保存到这里）`;
+    return `当前目标：📁 ${folderPath(selectedFolderId) || '文件夹'}（导入电子书/视频会保存到这里）`;
   }
 
   function render() {
@@ -350,12 +413,20 @@
     const previousScroll = list.scrollTop;
     const ebookCount = $('ebookCount');
     if (ebookCount) ebookCount.textContent = ebooks.length;
+    const videoCount = $('videoCount');
+    if (videoCount) videoCount.textContent = videos.length;
     if (selectedFolderId && selectedFolderId !== '' && !folderById(selectedFolderId)) selectedFolderId = null;
     const importButton = $('btnImportEbook');
     if (importButton) {
       importButton.title = selectedFolderId === null
         ? '导入 EPUB / PDF / TXT / Markdown / HTML 电子书；先点击文件夹可导入到该文件夹'
         : `导入 EPUB / PDF / TXT / Markdown / HTML 电子书到「${selectedFolderId ? (folderPath(selectedFolderId) || '文件夹') : '未分类'}」`;
+    }
+    const importVideoButton = $('btnImportVideo');
+    if (importVideoButton) {
+      importVideoButton.title = selectedFolderId === null
+        ? '导入 MP4 / WebM / OGV / MOV 视频；先点击文件夹可导入到该文件夹'
+        : `导入 MP4 / WebM / OGV / MOV 视频到「${selectedFolderId ? (folderPath(selectedFolderId) || '文件夹') : '未分类'}」`;
     }
     const targetHint = $('libraryTargetHint');
     if (targetHint) {
@@ -376,14 +447,14 @@
     let html = filterBarHtml();
     html += rootFolders.map(folder => folderNodeHtml(folder)).join('');
     html += unfiledNodeHtml(unfiled);
-    const hasContent = rootFolders.length > 0 || unfiled.problems.length + unfiled.books.length > 0;
+    const hasContent = rootFolders.length > 0 || unfiled.problems.length + unfiled.books.length + unfiled.videos.length > 0;
     if (!hasContent) {
       const filterEmpty = currentFilter() !== 'all';
       html += `<div class="lib-empty-hint">
         ${filterEmpty
           ? '当前难度筛选下没有题目，点击上方「清除筛选」查看全部。'
-          : `还没有题目或电子书。<br>
-        点击上方 <b>＋ 新建文件夹</b> 创建分类，再导入 <b>EPUB / PDF / TXT / Markdown / HTML</b> 电子书；
+          : `还没有题目、电子书或视频。<br>
+        点击上方 <b>＋ 新建文件夹</b> 创建分类，再导入 <b>EPUB / PDF / TXT / Markdown / HTML</b> 电子书或 <b>MP4 / WebM / OGV / MOV</b> 视频；
         新爬取的题目会出现在「未分类」中，可拖到任意文件夹，也可在「爬取」页直接指定保存文件夹。`}
       </div>`;
     }
@@ -403,12 +474,12 @@
     status.textContent = '';
     if (folderDialog.mode === 'rename') {
       title.textContent = '重命名文件夹';
-      hint.textContent = '修改文件夹名称，不影响其中的题目和电子书。';
+      hint.textContent = '修改文件夹名称，不影响其中的题目、电子书和视频。';
       input.value = folderDialog.name || '';
     } else {
       title.textContent = folderDialog.title || (folderDialog.mode === 'sub' ? '新建子文件夹' : '新建文件夹');
       const parent = folderDialog.parentId ? folderById(folderDialog.parentId) : null;
-      hint.textContent = folderDialog.hint || (parent ? `将创建在「${parent.name}」中。` : '创建后可以把题目或电子书拖进文件夹分类。');
+      hint.textContent = folderDialog.hint || (parent ? `将创建在「${parent.name}」中。` : '创建后可以把题目、电子书或视频拖进文件夹分类。');
       input.value = '';
     }
     overlay.classList.add('show');
@@ -486,8 +557,20 @@
   }
 
   // ===== 移动弹窗 =====
+  function folderMapForKind(kind) {
+    if (kind === 'ebook') return library.ebookFolders;
+    if (kind === 'video') return library.videoFolders;
+    return library.problemFolders;
+  }
+
+  function folderForKind(kind, id) {
+    if (kind === 'ebook') return folderForEbook(id);
+    if (kind === 'video') return folderForVideo(id);
+    return folderForProblem(id);
+  }
+
   function assignItem(kind, id, folderId) {
-    const map = kind === 'ebook' ? library.ebookFolders : library.problemFolders;
+    const map = folderMapForKind(kind);
     const key = String(id);
     const valid = folderId && folderById(folderId) ? folderId : null;
     if (valid) map[key] = valid;
@@ -524,8 +607,8 @@
     const list = $('moveList');
     const title = $('moveDialogTitle');
     if (!overlay || !list) return;
-    const current = kind === 'ebook' ? folderForEbook(id) : folderForProblem(id);
-    title.textContent = kind === 'ebook' ? '移动电子书到文件夹' : '移动题目到文件夹';
+    const current = folderForKind(kind, id);
+    title.textContent = kind === 'ebook' ? '移动电子书到文件夹' : (kind === 'video' ? '移动视频到文件夹' : '移动题目到文件夹');
     const options = flattenFolders();
     let html = `<button type="button" class="move-option ${current ? '' : 'current'}" data-move-folder="">
       <span>📥</span><span class="move-path">未分类</span>${current ? '' : '<span class="move-check">当前位置</span>'}
@@ -549,6 +632,7 @@
     if (folderId) delete library.collapsed[folderId];
     render();
     if (kind === 'problem') notifyProblemFolderChanged();
+    else if (kind === 'video') window.ATTVideoPlayer?.refreshHeader?.();
     else window.ATTEbookReader?.refreshHeader?.();
     const name = folderId ? folderPath(folderId) : '未分类';
     toast(`已移动到「${name}」`, 'success');
@@ -558,7 +642,7 @@
     const folder = folderById(folderId);
     if (!folder) return;
     const childIds = library.folders.filter(item => item.parentId === folderId).map(item => item.id);
-    const extra = childIds.length ? `其中的 ${childIds.length} 个子文件夹会移到上一级` : '其中的题目和电子书会移到上一级';
+    const extra = childIds.length ? `其中的 ${childIds.length} 个子文件夹会移到上一级` : '其中的题目、电子书和视频会移到上一级';
     if (!confirm(`确定删除文件夹「${folder.name}」吗？${extra}，不会被删除。`)) return;
     const parentId = folder.parentId || null;
     for (const [key, value] of Object.entries(library.problemFolders)) {
@@ -571,6 +655,12 @@
       if (value === folderId) {
         if (parentId) library.ebookFolders[key] = parentId;
         else delete library.ebookFolders[key];
+      }
+    }
+    for (const [key, value] of Object.entries(library.videoFolders)) {
+      if (value === folderId) {
+        if (parentId) library.videoFolders[key] = parentId;
+        else delete library.videoFolders[key];
       }
     }
     for (const child of library.folders) {
@@ -694,6 +784,156 @@
     window.ATTEbookReader?.open?.(book);
   }
 
+  // ===== 视频 =====
+  const VIDEO_EXT_RE = /\.(mp4|m4v|webm|ogv|ogg|mov)$/i;
+  const EBOOK_EXT_RE = /\.(epub|pdf|html?|txt|md|markdown)$/i;
+  const VIDEO_PROGRESS_KEY = 'att-video-progress-v1';
+  let importingVideo = false;
+
+  async function loadVideos() {
+    try {
+      const response = await fetch('/api/videos', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (data && data.ok && Array.isArray(data.videos)) {
+        videos = data.videos;
+        let changed = false;
+        for (const video of videos) {
+          if (library.videoFolders[video.id] && !folderById(library.videoFolders[video.id])) {
+            delete library.videoFolders[video.id];
+            changed = true;
+          }
+        }
+        if (changed) saveLibrary();
+      }
+    } catch {
+      // 服务不可用时保持空列表
+    }
+    render();
+    bridge()?.refreshWelcome?.();
+  }
+
+  function uploadVideoFile(file, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/api/videos?name=${encodeURIComponent(file.name)}`);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) onProgress?.(event.loaded / event.total);
+      };
+      xhr.onload = () => {
+        let data = null;
+        try { data = JSON.parse(xhr.responseText); } catch { /* ignore */ }
+        if (xhr.status >= 200 && xhr.status < 300 && data?.ok) resolve(data.video);
+        else reject(new Error(data?.error || `上传失败（HTTP ${xhr.status}）`));
+      };
+      xhr.onerror = () => reject(new Error('网络错误，上传失败'));
+      xhr.onabort = () => reject(new Error('上传已取消'));
+      xhr.send(file);
+    });
+  }
+
+  async function importVideoFiles(fileList, targetFolderId) {
+    const files = Array.from(fileList || []);
+    if (!files.length || importingVideo) return;
+    importingVideo = true;
+    const button = $('btnImportVideo');
+    const originalText = button?.textContent || '导入视频';
+    if (button) { button.disabled = true; button.textContent = '上传中…'; }
+    const requestedFolder = targetFolderId === undefined ? selectedFolderId : targetFolderId;
+    const folderId = requestedFolder && folderById(requestedFolder) ? requestedFolder : null;
+    let importedCount = 0;
+    try {
+      for (const file of files) {
+        if (!VIDEO_EXT_RE.test(file.name)) {
+          toast(`「${file.name}」不是支持的视频格式（仅支持 MP4 / WebM / OGV / MOV）`, 'error');
+          continue;
+        }
+        const label = `上传中 ${files.indexOf(file) + 1}/${files.length}`;
+        if (button) button.textContent = label;
+        try {
+          const video = await uploadVideoFile(file, (ratio) => {
+            if (button) button.textContent = `${label} · ${Math.round(ratio * 100)}%`;
+          });
+          videos = [video, ...videos.filter(item => item.id !== video.id)];
+          if (folderId) {
+            library.videoFolders[video.id] = folderId;
+            delete library.collapsed[folderId];
+          }
+          importedCount += 1;
+          toast(`已导入视频「${video.title}」`, 'success');
+        } catch (error) {
+          toast(`导入「${file.name}」失败：${error.message || '未知错误'}`, 'error');
+        }
+      }
+      if (importedCount) {
+        saveLibrary();
+        render();
+        bridge()?.refreshWelcome?.();
+      }
+    } finally {
+      importingVideo = false;
+      if (button) { button.disabled = false; button.textContent = originalText; }
+    }
+  }
+
+  async function importDroppedFiles(fileList, targetFolderId) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const bookFiles = [];
+    const videoFiles = [];
+    for (const file of files) {
+      if (VIDEO_EXT_RE.test(file.name)) videoFiles.push(file);
+      else if (EBOOK_EXT_RE.test(file.name)) bookFiles.push(file);
+      else toast(`「${file.name}」不是支持的格式（电子书支持 EPUB / PDF / TXT / MD / HTML，视频支持 MP4 / WebM / OGV / MOV）`, 'error');
+    }
+    if (bookFiles.length) await importEbookFiles(bookFiles, targetFolderId);
+    if (videoFiles.length) await importVideoFiles(videoFiles, targetFolderId);
+  }
+
+  async function deleteVideo(videoId) {
+    const video = videos.find(item => item.id === videoId);
+    if (!video) return;
+    if (!confirm(`确定删除视频「${video.title}」吗？文件会从本机数据目录中移除，无法恢复。`)) return;
+    try {
+      const response = await fetch(`/api/videos/${encodeURIComponent(videoId)}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`);
+      videos = videos.filter(item => item.id !== videoId);
+      delete library.videoFolders[videoId];
+      saveLibrary();
+      if (window.ATTVideoPlayer?.getCurrentId?.() === videoId) {
+        window.ATTVideoPlayer.close?.();
+      }
+      try {
+        const progress = JSON.parse(localStorage.getItem(VIDEO_PROGRESS_KEY) || '{}');
+        if (progress && typeof progress === 'object' && progress[videoId]) {
+          delete progress[videoId];
+          localStorage.setItem(VIDEO_PROGRESS_KEY, JSON.stringify(progress));
+        }
+      } catch { /* ignore */ }
+      render();
+      bridge()?.refreshWelcome?.();
+      toast(`已删除视频「${video.title}」`, 'success');
+    } catch (error) {
+      toast(`删除失败：${error.message || '未知错误'}`, 'error');
+    }
+  }
+
+  function openVideo(videoId) {
+    const video = videos.find(item => item.id === videoId);
+    if (!video) return;
+    window.ATTVideoPlayer?.open?.(video);
+  }
+
+  function updateVideoMeta(videoId, meta) {
+    if (!videoId || !meta) return;
+    const index = videos.findIndex(item => item.id === videoId);
+    if (index === -1) return;
+    videos[index] = { ...videos[index], ...meta };
+    render();
+  }
+
   // ===== 事件处理 =====
   function handleListClick(event) {
     const actionButton = event.target.closest?.('[data-action]');
@@ -720,6 +960,8 @@
         openMoveDialog(item.dataset.kind, item.dataset.id);
       } else if (action === 'delete-ebook' && item) {
         deleteEbook(item.dataset.id);
+      } else if (action === 'delete-video' && item) {
+        deleteVideo(item.dataset.id);
       }
       return;
     }
@@ -746,6 +988,8 @@
       if (problem) bridge()?.selectProblem?.(problem);
     } else if (item.dataset.kind === 'ebook') {
       openEbook(item.dataset.id);
+    } else if (item.dataset.kind === 'video') {
+      openVideo(item.dataset.id);
     }
   }
 
@@ -817,7 +1061,7 @@
     clearDropHighlights();
     const files = Array.from(event.dataTransfer?.files || []);
     if (files.length) {
-      importEbookFiles(files, folderId);
+      importDroppedFiles(files, folderId);
       return;
     }
     let payload = dragPayload;
@@ -828,11 +1072,10 @@
       } catch { /* ignore */ }
     }
     if (!payload || !payload.kind || payload.id == null) return;
-    const current = payload.kind === 'ebook' ? folderForEbook(payload.id) : folderForProblem(payload.id);
+    const current = folderForKind(payload.kind, payload.id);
     if ((current || '') === (folderId || '')) return;
     if (folderId === '') {
-      if (payload.kind === 'problem') delete library.problemFolders[String(payload.id)];
-      else delete library.ebookFolders[String(payload.id)];
+      delete folderMapForKind(payload.kind)[String(payload.id)];
       saveLibrary();
     } else {
       assignItem(payload.kind, payload.id, folderId || null);
@@ -840,6 +1083,7 @@
     }
     render();
     if (payload.kind === 'problem') notifyProblemFolderChanged();
+    else if (payload.kind === 'video') window.ATTVideoPlayer?.refreshHeader?.();
     else window.ATTEbookReader?.refreshHeader?.();
     const name = folderId ? folderPath(folderId) : '未分类';
     toast(`已移动到「${name}」`, 'success');
@@ -882,6 +1126,13 @@
       const files = Array.from(input.files || []);
       input.value = '';
       if (files.length) importEbookFiles(files, selectedFolderId);
+    });
+    $('btnImportVideo')?.addEventListener('click', () => $('videoFileInput')?.click());
+    $('videoFileInput')?.addEventListener('change', (event) => {
+      const input = event.target;
+      const files = Array.from(input.files || []);
+      input.value = '';
+      if (files.length) importVideoFiles(files, selectedFolderId);
     });
 
     $('btnFolderDialogConfirm')?.addEventListener('click', confirmFolderDialog);
@@ -958,6 +1209,25 @@
     return true;
   }
 
+  function revealVideo(videoId) {
+    const video = videos.find(item => item.id === videoId);
+    if (!video) return false;
+    clearSearchAndFilter();
+    const folderId = folderForVideo(videoId);
+    expandAncestors(folderId);
+    if (!folderId && library.collapsed[UNFILED_KEY]) delete library.collapsed[UNFILED_KEY];
+    selectedFolderId = folderId || '';
+    saveLibrary();
+    render();
+    const target = $('problemList')?.querySelector(`.video-item[data-id="${videoId}"]`);
+    if (target) {
+      target.scrollIntoView?.({ block: 'center' });
+      target.classList.add('flash');
+      setTimeout(() => target.classList.remove('flash'), 2400);
+    }
+    return true;
+  }
+
   function focusFolder(folderId) {
     clearSearchAndFilter();
     const normalized = folderId && folderById(folderId) ? folderId : '';
@@ -985,11 +1255,16 @@
     return { id: folderId, path: folderId ? folderPath(folderId) : '' };
   }
 
+  function getVideoFolder(videoId) {
+    const folderId = folderForVideo(videoId);
+    return { id: folderId, path: folderId ? folderPath(folderId) : '' };
+  }
+
   function getFolderStats() {
     const rows = [];
     const collect = (folder, depth) => {
       const recursive = folderItems(folder.id, true, false);
-      if (recursive.problems.length || recursive.books.length) {
+      if (recursive.problems.length || recursive.books.length || recursive.videos.length) {
         rows.push({
           id: folder.id,
           depth,
@@ -998,13 +1273,14 @@
           problemCount: recursive.problems.length,
           solvedCount: solvedCount(recursive.problems),
           ebookCount: recursive.books.length,
+          videoCount: recursive.videos.length,
         });
       }
       for (const child of childFolders(folder.id)) collect(child, depth + 1);
     };
     for (const folder of childFolders(null)) collect(folder, 0);
     const unfiled = folderItems(null, false, false);
-    if (unfiled.problems.length || unfiled.books.length) {
+    if (unfiled.problems.length || unfiled.books.length || unfiled.videos.length) {
       rows.push({
         id: '',
         depth: 0,
@@ -1013,6 +1289,7 @@
         problemCount: unfiled.problems.length,
         solvedCount: solvedCount(unfiled.problems),
         ebookCount: unfiled.books.length,
+        videoCount: unfiled.videos.length,
       });
     }
     return rows;
@@ -1044,6 +1321,33 @@
     }
   }
 
+  function getContinueWatching() {
+    try {
+      const progress = JSON.parse(localStorage.getItem(VIDEO_PROGRESS_KEY) || '{}');
+      let best = null;
+      for (const video of videos) {
+        const entry = progress?.[video.id];
+        if (!entry || !Number.isFinite(entry.updatedAt)) continue;
+        if (!best || entry.updatedAt > best.entry.updatedAt) best = { video, entry };
+      }
+      if (!best) return null;
+      const duration = Number.isFinite(best.entry.duration) && best.entry.duration > 0
+        ? best.entry.duration : (best.video.duration || 0);
+      const rawPosition = Number.isFinite(best.entry.position) ? best.entry.position : 0;
+      const position = duration > 0 ? Math.min(rawPosition, duration) : Math.max(0, rawPosition);
+      const percent = duration > 0 ? Math.min(100, Math.round(position / duration * 100)) : 0;
+      return {
+        video: best.video,
+        position,
+        duration,
+        percent,
+        finished: duration > 0 && position >= duration - 1,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   function listFolders() {
     return flattenFolders().map(({ folder, path, depth }) => ({ id: folder.id, name: folder.name, path, depth }));
   }
@@ -1059,23 +1363,30 @@
     bindEvents();
     render();
     loadEbooks();
+    loadVideos();
   }
 
   window.ATTLibrary = Object.freeze({
     render,
     refreshEbooks: loadEbooks,
+    refreshVideos: loadVideos,
     revealProblem,
     revealEbook,
+    revealVideo,
     focusFolder,
     openFolderDialog,
     openMoveDialog,
     openEbookById,
+    openVideoById: openVideo,
+    updateVideoMeta,
     listFolders,
     assignProblems,
     getProblemFolder,
     getEbookFolder,
+    getVideoFolder,
     getFolderStats,
     getContinueReading,
+    getContinueWatching,
     getSelectedFolderId: () => selectedFolderId,
   });
 

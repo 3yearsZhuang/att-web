@@ -273,3 +273,71 @@
   .reader-toc { width: 200px; }
   .reader-scroll { padding: 24px 18px 70px; }
 }
+
+/* ===== 视频播放器 ===== */
+.video-view { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; min-height: 0; background: var(--bg); }
+.video-view[hidden] { display: none; }
+.video-toolbar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg2);
+}
+.video-toolbar-title { font-size: 13px; font-weight: 600; color: var(--fg2); white-space: nowrap; }
+.video-toolbar select {
+  background: var(--bg3); color: var(--fg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 4px 8px; font-size: 12.5px; outline: none;
+  font-family: inherit; cursor: pointer;
+}
+.video-toolbar select:hover, .video-toolbar select:focus { border-color: var(--accent); }
+.video-stage {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px;
+  padding: 14px; background: #07080c; overflow: hidden;
+}
+#videoPlayer {
+  flex: 1; min-height: 0; width: 100%; max-width: 1180px; height: 100%;
+  background: #000; border-radius: 10px; outline: none;
+  box-shadow: 0 6px 26px rgba(0, 0, 0, .5);
+}
+#videoPlayer[hidden] { display: none; }
+.video-empty {
+  max-width: 520px; text-align: center; font-size: 13px; line-height: 1.7;
+  color: var(--fg2); background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px 20px;
+}
+.video-empty[hidden] { display: none; }
+
+/* ===== 资料库视频条目 ===== */
+.lib-item.video-item {
+  display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+  border-radius: var(--radius); cursor: pointer; margin-bottom: 2px;
+  border: 1px solid transparent; transition: all .13s;
+}
+.lib-item.video-item:hover { background: var(--bg3); border-color: var(--border); }
+.lib-item.video-item.active {
+  background: linear-gradient(90deg, rgba(195,155,255,.16), rgba(195,155,255,.04));
+  border-color: rgba(195,155,255,.42);
+}
+.lib-item.video-item.active .video-title { color: var(--purple); font-weight: 600; }
+.lib-item.video-item .video-icon { font-size: 13px; flex-shrink: 0; }
+.lib-item.video-item .video-title {
+  flex: 1; min-width: 0; font-size: 12.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.lib-item.video-item .video-duration {
+  font-size: 10px; color: var(--fg3); flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.lib-item.video-item .video-format {
+  font-size: 9.5px; padding: 1px 6px; border-radius: 999px;
+  background: rgba(195,155,255,.12); color: var(--purple);
+  border: 1px solid rgba(195,155,255,.22); flex-shrink: 0; text-transform: uppercase;
+}
+.lib-item.video-item:hover .video-format, .lib-item.video-item:focus-within .video-format { display: none; }
+.lib-item.video-item:hover .video-duration, .lib-item.video-item:focus-within .video-duration { display: none; }
+.lib-item.video-item .lib-item-actions button[data-action="delete-video"]:hover { background: rgba(255,107,129,.16); color: var(--red); }
+.lib-item.video-item.flash { animation: itemFlash 1.1s ease-out 2; }
+
+@media (max-width: 1120px) {
+  .video-toolbar { padding: 7px 10px; }
+  .video-stage { padding: 10px; }
+}

@@ -422,6 +422,7 @@
     lastTocIndex = -1;
     chapterIndex = 0;
 
+    window.ATTVideoPlayer?.hide?.();
     activateProblemTab();
     const welcome = $('welcome');
     const problemTab = $('problemTab');

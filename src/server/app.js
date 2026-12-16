@@ -16,6 +16,7 @@ const { createTestGenerator } = require('./services/test-generator');
 const { createTestStore } = require('./services/test-store');
 const { createTranslator } = require('./services/translator');
 const { createUpdateChecker } = require('./services/update-checker');
+const { createVideoLibrary } = require('./services/videos');
 
 async function startApplication(overrides = {}) {
   const config = loadConfig(overrides);
@@ -30,6 +31,7 @@ async function startApplication(overrides = {}) {
   const logger = overrides.logger || console;
   const imageCache = overrides.imageCache || createProblemImageCache({ dataDir: config.dataDir, logger });
   const ebookLibrary = overrides.ebookLibrary || createEbookLibrary({ dataDir: config.dataDir, logger });
+  const videoLibrary = overrides.videoLibrary || createVideoLibrary({ dataDir: config.dataDir, logger });
   evaluator.setTmpDirectory(config.tmpDir);
 
   const websocket = await startWebSocketServer({
@@ -58,6 +60,7 @@ async function startApplication(overrides = {}) {
       port: config.httpPort,
       publicDir: config.publicDir,
       version: config.version,
+      videoLibrary,
     });
   } catch (error) {
     await websocket.close();

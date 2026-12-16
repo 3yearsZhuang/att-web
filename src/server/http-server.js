@@ -5,6 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 const { IMAGE_FILE_PATTERN, ROUTE_PREFIX } = require('./services/problem-images');
+const { VideoError, parseRangeHeader } = require('./services/videos');
 
 const MIME_TYPES = {
   '.avif': 'image/avif',
@@ -171,6 +172,128 @@ async function handleEbookRequest(request, response, requestUrl, library) {
   }
 }
 
+async function handleVideoRequest(request, response, requestUrl, library) {
+  const method = request.method;
+  const pathname = requestUrl.pathname;
+  const headOnly = method === 'HEAD';
+  const sendJson = (statusCode, payload, extraHeaders) => writeJson(response, statusCode, payload, extraHeaders, headOnly);
+  if (!library) {
+    sendJson(503, { ok: false, error: '视频服务不可用' });
+    return;
+  }
+  try {
+    if (pathname === '/api/videos') {
+      if (method === 'GET' || method === 'HEAD') {
+        sendJson(200, { ok: true, videos: library.list() });
+        return;
+      }
+      if (method === 'POST') {
+        let fileName = requestUrl.searchParams.get('name') || '';
+        if (!fileName) {
+          try {
+            fileName = decodeURIComponent(String(request.headers['x-file-name'] || ''));
+          } catch {
+            fileName = '';
+          }
+        }
+        if (!fileName) fileName = '未命名视频';
+        const video = await library.importStream({ fileName, stream: request });
+        sendJson(201, { ok: true, video });
+        return;
+      }
+      sendJson(405, { ok: false, error: 'Method Not Allowed' }, { Allow: 'GET, HEAD, POST' });
+      return;
+    }
+
+    const streamMatch = /^\/api\/videos\/([a-z0-9]{8,32})\/stream$/.exec(pathname);
+    if (streamMatch) {
+      if (method !== 'GET' && method !== 'HEAD') {
+        sendJson(405, { ok: false, error: 'Method Not Allowed' }, { Allow: 'GET, HEAD' });
+        return;
+      }
+      let info;
+      try {
+        info = library.fileInfo(streamMatch[1]);
+      } catch (error) {
+        const status = error instanceof VideoError ? error.statusCode : 404;
+        sendJson(status, { ok: false, error: error.message || '视频不存在' });
+        return;
+      }
+      fs.stat(info.filePath, (statError, stats) => {
+        if (statError || !stats.isFile()) {
+          sendJson(404, { ok: false, error: '视频不存在' });
+          return;
+        }
+        const size = stats.size;
+        const range = parseRangeHeader(request.headers.range, size);
+        if (!range) {
+          response.writeHead(416, {
+            'Content-Range': `bytes */${size}`,
+            'Content-Type': 'application/json; charset=utf-8',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          response.end(headOnly ? undefined : JSON.stringify({ ok: false, error: 'Range Not Satisfiable' }));
+          return;
+        }
+        const { start, end, partial } = range;
+        const headers = {
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'private, max-age=3600',
+          'Content-Length': end - start + 1,
+          'Content-Type': info.mime,
+          'X-Content-Type-Options': 'nosniff',
+        };
+        if (partial) headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+        response.writeHead(partial ? 206 : 200, headers);
+        if (method === 'HEAD') {
+          response.end();
+          return;
+        }
+        const stream = fs.createReadStream(info.filePath, { start, end });
+        stream.on('error', () => response.destroy());
+        response.on('close', () => stream.destroy());
+        stream.pipe(response);
+      });
+      return;
+    }
+
+    const itemMatch = /^\/api\/videos\/([a-z0-9]{8,32})$/.exec(pathname);
+    if (itemMatch) {
+      const id = itemMatch[1];
+      if (method === 'GET' || method === 'HEAD') {
+        sendJson(200, { ok: true, video: library.get(id) });
+        return;
+      }
+      if (method === 'PATCH') {
+        const raw = await readRequestBody(request, 64 * 1024);
+        let patch;
+        try {
+          patch = JSON.parse(raw.toString('utf8') || '{}');
+        } catch {
+          sendJson(400, { ok: false, error: '请求内容不是有效的 JSON' });
+          return;
+        }
+        const video = library.update(id, patch);
+        sendJson(200, { ok: true, video });
+        return;
+      }
+      if (method === 'DELETE') {
+        library.remove(id);
+        sendJson(200, { ok: true });
+        return;
+      }
+      sendJson(405, { ok: false, error: 'Method Not Allowed' }, { Allow: 'GET, HEAD, PATCH, DELETE' });
+      return;
+    }
+
+    sendJson(404, { ok: false, error: 'Not Found' });
+  } catch (error) {
+    const status = error instanceof VideoError ? error.statusCode : 500;
+    const message = error instanceof VideoError ? error.message : '视频操作失败，请稍后重试';
+    sendJson(status, { ok: false, error: message });
+  }
+}
+
 function startHttpServer(options) {
   const publicDirectory = path.resolve(options.publicDir);
   const problemFile = path.resolve(options.dataDir, 'problems.json');
@@ -188,6 +311,14 @@ function startHttpServer(options) {
     if (requestUrl.pathname === '/api/ebooks' || requestUrl.pathname.startsWith('/api/ebooks/')) {
       handleEbookRequest(request, response, requestUrl, options.ebookLibrary).catch(() => {
         if (!response.headersSent) writeJson(response, 500, { ok: false, error: '电子书操作失败' }, {}, request.method === 'HEAD');
+        else response.destroy();
+      });
+      return;
+    }
+
+    if (requestUrl.pathname === '/api/videos' || requestUrl.pathname.startsWith('/api/videos/')) {
+      handleVideoRequest(request, response, requestUrl, options.videoLibrary).catch(() => {
+        if (!response.headersSent) writeJson(response, 500, { ok: false, error: '视频操作失败' }, {}, request.method === 'HEAD');
         else response.destroy();
       });
       return;
