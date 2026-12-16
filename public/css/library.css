@@ -361,11 +361,13 @@
 .quiz-drawer {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw);
   display: flex; flex-direction: column; z-index: 95;
-  background: var(--bg2); border-left: 1px solid var(--border2);
+  background: rgba(22, 26, 40, .82); backdrop-filter: blur(28px) saturate(140%); -webkit-backdrop-filter: blur(28px) saturate(140%);
+  border-left: 1px solid var(--glass-border);
   box-shadow: -18px 0 50px rgba(0,0,0,.5);
   animation: quizSlideIn .18s ease-out;
 }
 .quiz-drawer[hidden] { display: none; }
+body.is-desktop .quiz-drawer { top: 40px; }
 @keyframes quizSlideIn {
   from { transform: translateX(26px); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }

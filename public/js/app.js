@@ -71,6 +71,44 @@ function setupSidebarDrawer() {
   });
 }
 
+// ===== 自定义标题栏（桌面端无边框窗口） =====
+function setupTitlebarControls() {
+  const desktop = window.attDesktop;
+  const titlebar = document.getElementById('titlebar');
+  if (!desktop || !desktop.windowControls) {
+    // 网页版：隐藏自定义标题栏
+    if (titlebar) titlebar.style.display = 'none';
+    document.body.classList.remove('is-desktop');
+    return;
+  }
+  document.body.classList.add('is-desktop');
+  const maximizeBtn = document.getElementById('btnWinMax');
+
+  function applyMaximizedState(maximized) {
+    if (!maximizeBtn) return;
+    maximizeBtn.classList.toggle('restore', Boolean(maximized));
+    maximizeBtn.title = maximized ? '还原' : '最大化';
+    maximizeBtn.setAttribute('aria-label', maximized ? '还原' : '最大化');
+    if (maximized) {
+      maximizeBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 11 11"><rect x="1.5" y="2.5" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3.5 1.5 H8.5 A1 1 0 0 1 9.5 2.5 V7.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
+    } else {
+      maximizeBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 11 11"><rect x="1.5" y="1.5" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
+    }
+  }
+
+  document.getElementById('btnWinMin')?.addEventListener('click', () => desktop.windowControls.minimize());
+  document.getElementById('btnWinMax')?.addEventListener('click', async () => {
+    const maximized = await desktop.windowControls.toggleMaximize();
+    applyMaximizedState(maximized);
+  });
+  document.getElementById('btnWinClose')?.addEventListener('click', () => desktop.windowControls.close());
+
+  desktop.windowControls.onState((state) => {
+    if (typeof state.maximized === 'boolean') applyMaximizedState(state.maximized);
+  });
+  desktop.windowControls.isMaximized?.().then(applyMaximizedState).catch(() => {});
+}
+
 // ===== Init =====
 async function init() {
   // Load problems
@@ -115,6 +153,7 @@ async function init() {
   connectWS();
   
   setupSidebarDrawer();
+  setupTitlebarControls();
   // 搜索
   document.getElementById('searchInput').addEventListener('input', () => { renderProblemList(); });
   document.getElementById('welcome').addEventListener('click', handleWelcomeClick);

@@ -69,24 +69,45 @@ function openExternalUrl(url) {
 
 function createMainWindow(url) {
   const windowOrigin = new URL(url).origin;
-  mainWindow = new BrowserWindow({
+  // Windows 上启用背景材质（DWM 毛玻璃/亚克力），透明窗口回退到半透明背景
+  const useTransparent = process.platform === 'win32';
+  const windowOptions = {
     width: 1440,
     height: 900,
     minWidth: 1080,
     minHeight: 680,
     show: false,
     title: 'Algorithm Training Tool',
-    backgroundColor: '#0b1020',
+    backgroundColor: '#00000000',
     autoHideMenuBar: true,
+    frame: false,
+    transparent: useTransparent,
+    hasShadow: true,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, 'preload.js'),
       sandbox: true,
     },
-  });
+  };
+  if (useTransparent) {
+    // DWM 背景材质：让窗口区域透出系统毛玻璃；失败时自动降级为半透明背景
+    try {
+      windowOptions.backgroundMaterial = 'acrylic';
+    } catch {
+      windowOptions.backgroundMaterial = undefined;
+    }
+  }
+  mainWindow = new BrowserWindow(windowOptions);
 
   mainWindow.webContents.on('did-finish-load', () => sendUpdateState());
+
+  mainWindow.on('maximize', () => {
+    mainWindow.webContents.send('att:window-state', { maximized: true });
+  });
+  mainWindow.on('unmaximize', () => {
+    mainWindow.webContents.send('att:window-state', { maximized: false });
+  });
 
   mainWindow.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
     openExternalUrl(targetUrl);
@@ -104,6 +125,24 @@ function createMainWindow(url) {
   });
 
   mainWindow.loadURL(`${url}/?ws=${encodeURIComponent(application.urls.ws)}`);
+}
+
+function registerWindowIpc() {
+  ipcMain.handle('att:window-minimize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+  });
+  ipcMain.handle('att:window-toggle-maximize', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+    return mainWindow.isMaximized();
+  });
+  ipcMain.handle('att:window-close', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+  });
+  ipcMain.handle('att:window-is-maximized', () => {
+    return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized());
+  });
 }
 
 function registerUpdaterIpc() {
@@ -214,6 +253,7 @@ async function bootstrap() {
     wsPort: 0,
     tmpDir: path.join(app.getPath('temp'), 'att-eval'),
   });
+  registerWindowIpc();
   registerUpdaterIpc();
   createMainWindow(application.urls.http);
   setupAutoUpdater();

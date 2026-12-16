@@ -13,6 +13,19 @@
   <meta name="color-scheme" content="dark">
 </head>
 <body>
+<div class="titlebar" id="titlebar" aria-hidden="false">
+  <div class="titlebar-drag">
+    <div class="titlebar-brand">
+      <div class="titlebar-logo">AT</div>
+      <span class="titlebar-title">Algorithm Training Tool</span>
+    </div>
+  </div>
+  <div class="titlebar-controls">
+    <button class="titlebar-btn" id="btnWinMin" type="button" aria-label="最小化" title="最小化"><svg width="11" height="11" viewBox="0 0 11 11"><line x1="1" y1="5.5" x2="10" y2="5.5" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    <button class="titlebar-btn" id="btnWinMax" type="button" aria-label="最大化" title="最大化"><svg width="11" height="11" viewBox="0 0 11 11"><rect x="1.5" y="1.5" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    <button class="titlebar-btn titlebar-close" id="btnWinClose" type="button" aria-label="关闭" title="关闭"><svg width="11" height="11" viewBox="0 0 11 11"><line x1="1" y1="1" x2="10" y2="10" stroke="currentColor" stroke-width="1.2"/><line x1="10" y1="1" x2="1" y2="10" stroke="currentColor" stroke-width="1.2"/></svg></button>
+  </div>
+</div>
 <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
 <div class="app">
   <!-- Sidebar -->
