@@ -135,6 +135,10 @@ body {
 .btn-ghost { background: transparent; color: var(--fg2); border: 1px solid var(--border2); }
 .btn-ghost:hover { border-color: var(--accent); color: var(--accent2); background: rgba(109,140,255,.08); }
 .btn-sm { padding: 3px 12px; font-size: 12px; border-radius: 7px; }
+/* 全局键盘焦点可见性：为可交互元素提供清晰的 focus-visible 指示，提升可访问性 */
+:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+.btn:focus-visible, .filter-btn:focus-visible, .tab:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .inputbox { background: var(--bg3); color: var(--fg); border: 1px solid var(--border); border-radius: 9px; padding: 6px 12px; font-size: 13px; outline: none; transition: all .15s; font-family: inherit; }
 .inputbox:focus { border-color: var(--accent); box-shadow: var(--ring); }.code-area { flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden; min-width: 300px; container-type: inline-size; }
 .code-toolbar { padding: 7px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; background: var(--bg2); }
@@ -616,4 +620,14 @@ button.heat-cell:hover { transform: scale(1.18); }
   .countdown-item-time { order: 3; }
   .countdown-item-actions { order: 4; margin-left: auto; }
   .heatmap-footer { flex-direction: column; align-items: flex-start; }
+}
+
+/* 无障碍：尊重系统「减弱动态效果」偏好，关闭过渡与动画 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

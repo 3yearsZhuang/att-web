@@ -606,7 +606,13 @@ function connectWS() {
     };
     socket.onmessage = (event) => {
       if (state.ws !== socket) return;
-      const msg = JSON.parse(event.data);
+      let msg;
+      try {
+        msg = JSON.parse(event.data);
+      } catch (e) {
+        console.warn('收到无法解析的评测服务消息', e);
+        return;
+      }
       handleWSMessage(msg);
     };
   } catch(e) {
@@ -1351,7 +1357,6 @@ function initSplitters() {
 // Init splitters after DOM ready
 setTimeout(initSplitters, 100);
 
-// 原题链接：只接受 http(s) 地址，在新窗口/系统浏览器中打开
 // 原题链接：只接受 http(s) 地址，在新窗口/系统浏览器中打开
 function problemSourceLink(url, label = '原题链接 ↗') {
   const safe = safeHttpUrl(url);

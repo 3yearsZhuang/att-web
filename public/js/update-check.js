@@ -152,7 +152,10 @@
   function buildAssetLink(label, url, hint) {
     const link = document.createElement('a');
     link.className = 'update-asset';
-    link.href = url;
+    // 防御性校验：只接受 http(s) 下载地址，避免非预期协议注入
+    const safeUrl = /^https?:\/\//i.test(String(url || '')) ? String(url) : '';
+    if (!safeUrl) return null;
+    link.href = safeUrl;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     const name = document.createElement('span');
@@ -308,7 +311,7 @@
     const metaParts = [];
     if (isReleaseSource) {
       if (release.publishedAt) metaParts.push(`正式版发布于 ${formatDate(release.publishedAt)}`);
-    } else     if (result.source === 'main') {
+    } else if (result.source === 'main') {
       metaParts.push('GitHub main 分支已更新');
       const commit = result.main?.commit;
       if (commit) {
@@ -353,26 +356,30 @@
     assetsEl.textContent = '';
     assetsEl.hidden = true;
     const assetLinks = [];
+    const pushAsset = (label, url, hint) => {
+      const link = buildAssetLink(label, url, hint);
+      if (link) assetLinks.push(link);
+    };
     // 安装版已由桌面自动更新接管时，不再引导去 GitHub 手动下载
     const desktopHandled = desktopAutoHandled() || desktopState.status === 'ready';
     if (!desktopHandled) {
       if (isReleaseSource) {
         if (release.installer) {
-          assetLinks.push(buildAssetLink('安装包（推荐）', release.installer.url, formatSize(release.installer.size)));
+          pushAsset('安装包（推荐）', release.installer.url, formatSize(release.installer.size));
         }
         if (release.portable) {
-          assetLinks.push(buildAssetLink('便携版', release.portable.url, formatSize(release.portable.size)));
+          pushAsset('便携版', release.portable.url, formatSize(release.portable.size));
         }
         for (const download of release.downloads || []) {
           if (download.kind === 'installer' || download.kind === 'portable') continue;
-          assetLinks.push(buildAssetLink(download.name || '下载文件', download.url, formatSize(download.size)));
+          pushAsset(download.name || '下载文件', download.url, formatSize(download.size));
         }
-        if (release.url) assetLinks.push(buildAssetLink('GitHub Release 页面', release.url));
+        if (release.url) pushAsset('GitHub Release 页面', release.url);
       } else if (result.source === 'main') {
-        assetLinks.push(buildAssetLink('查看 main 最新提交', `${repoUrl}/commits/main`));
-        assetLinks.push(buildAssetLink('GitHub Releases 页面', `${repoUrl}/releases`));
+        pushAsset('查看 main 最新提交', `${repoUrl}/commits/main`);
+        pushAsset('GitHub Releases 页面', `${repoUrl}/releases`);
       } else if (repoUrl && result.source !== 'desktop') {
-        assetLinks.push(buildAssetLink('GitHub 仓库', repoUrl));
+        pushAsset('GitHub 仓库', repoUrl);
       }
     }
     if (assetLinks.length) {
@@ -393,7 +400,7 @@
     } else if (repoUrl) {
       primary = { url: repoUrl, label: '前往 GitHub' };
     }
-    if (primary) {
+    if (primary && /^https?:\/\//i.test(String(primary.url))) {
       download.href = primary.url;
       download.textContent = primary.label;
       download.hidden = false;

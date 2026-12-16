@@ -376,11 +376,16 @@ function exportProgress() {
 }
 
 function resetAllProgress() {
-  if (!confirm('确定要重置所有进度吗？此操作不可撤销。')) return;
+  if (!confirm('确定要重置所有进度吗？此操作不可撤销。\n\n将清空：已通过/已尝试记录、提交记录、学习热力图。\n保留：代码草稿、题库、电子书、视频、文件夹、AI 问答。')) return;
   clearTimeout(codeSaveTimer);
   codeSaveTimer = null;
   state.progress = {};
   localStorage.removeItem('att-progress');
+  // 同步清理提交记录与学习活动，避免重置后统计页/热力图仍显示旧数据
+  localStorage.removeItem('att-submissions');
+  localStorage.removeItem('att-activity-v1');
+  activityState = { version: 1, days: {}, backfilled: false };
+  selectedHeatDate = null;
   loadCode();
   refreshProblemList();
   renderStats();
