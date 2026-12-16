@@ -36,7 +36,7 @@ const previousBuiltinTestHashes = {
 
 let codeSaveTimer = null;
 
-// ===== 窄屏侧栏抽屉 =====
+// ===== 窄屏侧栏抽屉 + 宽屏折叠 =====
 function isNarrowLayout() {
   return window.matchMedia('(max-width: 1024px)').matches;
 }
@@ -50,22 +50,37 @@ function setSidebarOpen(open) {
   sidebar.classList.toggle('open', shouldOpen);
   backdrop.hidden = !shouldOpen;
   backdrop.classList.toggle('show', shouldOpen);
-  toggle?.setAttribute('aria-expanded', String(shouldOpen));
+  toggle?.setAttribute('aria-expanded', String(shouldOpen || !sidebar.classList.contains('collapsed')));
 }
 
 function closeSidebar() {
   setSidebarOpen(false);
 }
 
+// 宽屏折叠/展开侧栏（窄屏则走抽屉）
+function toggleSidebarCollapsed() {
+  const sidebar = document.getElementById('sidebar');
+  const toggle = document.getElementById('btnSidebarToggle');
+  if (!sidebar) return;
+  if (isNarrowLayout()) {
+    setSidebarOpen(!sidebar.classList.contains('open'));
+    return;
+  }
+  const collapsed = sidebar.classList.toggle('collapsed');
+  toggle?.classList.toggle('collapsed', collapsed);
+  toggle?.setAttribute('aria-expanded', String(!collapsed));
+  toggle?.setAttribute('aria-label', collapsed ? '展开资料库' : '收起资料库');
+  toggle?.setAttribute('title', collapsed ? '展开资料库' : '收起资料库');
+}
+
 function setupSidebarDrawer() {
   const toggle = document.getElementById('btnSidebarToggle');
   const backdrop = document.getElementById('sidebarBackdrop');
-  toggle?.addEventListener('click', () => {
-    const sidebar = document.getElementById('sidebar');
-    setSidebarOpen(!(sidebar?.classList.contains('open')));
-  });
+  toggle?.addEventListener('click', toggleSidebarCollapsed);
   backdrop?.addEventListener('click', closeSidebar);
-  window.addEventListener('resize', () => { if (!isNarrowLayout()) closeSidebar(); });
+  window.addEventListener('resize', () => {
+    if (!isNarrowLayout()) closeSidebar();
+  });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && document.getElementById('sidebar')?.classList.contains('open')) closeSidebar();
   });
@@ -1395,6 +1410,130 @@ function initSplitters() {
 
 // Init splitters after DOM ready
 setTimeout(initSplitters, 100);
+
+// ===== 右侧面板：弹出为独立浮窗 / 还原嵌入 =====
+const PANEL_FLOAT_KEY = 'att-panel-floated';
+
+function initPanelFloat() {
+  const panel = document.querySelector('.results-panel');
+  const floatBtn = document.getElementById('btnPanelFloat');
+  const embedBtn = document.getElementById('btnPanelEmbed');
+  const closeBtn = document.getElementById('btnPanelClose');
+  const handle = document.getElementById('panelFloatHandle');
+  if (!panel || !floatBtn) return;
+
+  // 恢复上次的浮窗状态与位置
+  function restoreState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PANEL_FLOAT_KEY) || 'null');
+      if (!saved || !saved.floated) return;
+      // 仅当题目页可见时恢复浮窗（浮窗只在做题时才有意义）
+      const problemTab = document.getElementById('problemTab');
+      if (problemTab && problemTab.style.display === 'none') return;
+      floatPanel();
+      if (typeof saved.x === 'number' && typeof saved.y === 'number') {
+        panel.style.left = `${Math.max(0, saved.x)}px`;
+        panel.style.top = `${Math.max(0, saved.y)}px`;
+      }
+      if (typeof saved.w === 'number' && saved.w >= 320) panel.style.width = `${saved.w}px`;
+      if (typeof saved.h === 'number' && saved.h >= 240) panel.style.height = `${saved.h}px`;
+    } catch (e) {}
+  }
+
+  function saveState() {
+    const floated = panel.classList.contains('floated');
+    if (!floated) {
+      try { localStorage.setItem(PANEL_FLOAT_KEY, JSON.stringify({ floated: false })); } catch (e) {}
+      return;
+    }
+    const rect = panel.getBoundingClientRect();
+    try {
+      localStorage.setItem(PANEL_FLOAT_KEY, JSON.stringify({
+        floated: true, x: rect.left, y: rect.top, w: rect.width, h: rect.height,
+      }));
+    } catch (e) {}
+  }
+
+  function floatPanel() {
+    if (panel.classList.contains('floated')) return;
+    const rect = panel.getBoundingClientRect();
+    panel.classList.add('floated');
+    // 初始位置：屏幕右下角，留出边距
+    const w = 460, h = 420;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const left = Math.max(12, Math.min(vw - w - 24, vw - rect.width - 24));
+    const top = Math.max(50, vh - h - 60);
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+    panel.style.width = `${w}px`;
+    panel.style.height = `${h}px`;
+    floatBtn.classList.add('embedded');
+    floatBtn.title = '还原嵌入到右侧栏';
+    floatBtn.setAttribute('aria-label', '还原嵌入到右侧栏');
+    saveState();
+  }
+
+  function embedPanel() {
+    if (!panel.classList.contains('floated')) return;
+    panel.classList.remove('floated');
+    panel.style.left = '';
+    panel.style.top = '';
+    panel.style.width = '';
+    panel.style.height = '';
+    floatBtn.classList.remove('embedded');
+    floatBtn.title = '将面板弹出为独立可拖动的浮窗';
+    floatBtn.setAttribute('aria-label', '弹出面板为独立浮窗');
+    saveState();
+  }
+
+  floatBtn.addEventListener('click', () => {
+    if (panel.classList.contains('floated')) embedPanel();
+    else floatPanel();
+  });
+  embedBtn?.addEventListener('click', embedPanel);
+  closeBtn?.addEventListener('click', embedPanel);
+
+  // 拖拽：通过浮窗标题栏把手
+  if (handle) {
+    let dragging = false;
+    let startX = 0, startY = 0, origX = 0, origY = 0;
+    handle.addEventListener('mousedown', (e) => {
+      if (!panel.classList.contains('floated')) return;
+      if (e.button !== 0) return;
+      dragging = true;
+      const rect = panel.getBoundingClientRect();
+      startX = e.clientX; startY = e.clientY;
+      origX = rect.left; origY = rect.top;
+      e.preventDefault();
+      document.body.style.userSelect = 'none';
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const w = panel.offsetWidth, h = panel.offsetHeight;
+      const nx = Math.max(0, Math.min(origX + dx, vw - 40));
+      const ny = Math.max(40, Math.min(origY + dy, vh - 40));
+      panel.style.left = `${nx}px`;
+      panel.style.top = `${ny}px`;
+    });
+    document.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      document.body.style.userSelect = '';
+      saveState();
+    });
+  }
+
+  // 拖拽/缩放结束时保存状态
+  panel.addEventListener('mouseup', () => {
+    if (panel.classList.contains('floated')) saveState();
+  });
+
+  restoreState();
+}
+
+setTimeout(initPanelFloat, 150);
 
 // 原题链接：只接受 http(s) 地址，在新窗口/系统浏览器中打开
 function problemSourceLink(url, label = '原题链接 ↗') {

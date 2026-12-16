@@ -134,10 +134,16 @@
           </div>
           <div class="splitter" id="splitter2"></div>
           <div class="results-panel">
+            <div class="panel-float-handle" id="panelFloatHandle">
+              <span class="panel-float-title" id="panelFloatTitle">样例 / 结果 / 提交</span>
+              <button class="panel-float-action embed" id="btnPanelEmbed" type="button" title="还原嵌入到右侧栏" aria-label="还原嵌入到右侧栏">⤡</button>
+              <button class="panel-float-action close" id="btnPanelClose" type="button" title="关闭浮窗（面板回到右侧栏）" aria-label="关闭浮窗">×</button>
+            </div>
             <div class="panel-tabs">
               <div class="panel-tab active" data-ptab="samples">样例</div>
               <div class="panel-tab" data-ptab="results">结果</div>
               <div class="panel-tab" data-ptab="submissions">提交</div>
+              <button class="panel-float-btn" id="btnPanelFloat" type="button" title="将面板弹出为独立可拖动的浮窗" aria-label="弹出面板为独立浮窗">⤢</button>
             </div>
             <div class="panel-body">
               <div class="panel-content active" id="ptab-samples">
