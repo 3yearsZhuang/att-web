@@ -9,6 +9,7 @@ const AdmZip = require('adm-zip');
 
 const { startApplication } = require('../src/server/app');
 const {
+  buildPdfImageChapters,
   createEbookLibrary,
   parsePlainOrMarkdown,
   sanitizeHtml,
@@ -181,7 +182,7 @@ test('ebook library rejects EPUB entries that would expand beyond the size limit
   }
 });
 
-test('ebook library extracts text from PDF pages and metadata', async () => {
+test('ebook library renders PDF pages to local images with metadata', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-pdf-'));
   try {
     const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
@@ -198,17 +199,18 @@ test('ebook library extracts text from PDF pages and metadata', async () => {
     assert.equal(meta.chapterCount, 2);
     const book = library.get(meta.id);
     assert.equal(book.chapters[0].title, '第 1 页');
-    assert.match(book.chapters[0].html, /Hello world from page one\./);
-    assert.match(book.chapters[0].html, /Second line here\./);
-    assert.match(book.chapters[1].html, /Another line on page two\./);
+    assert.equal(book.chapters[1].title, '第 2 页');
+    assert.match(book.chapters[0].html, /class="pdf-page" data-page="1"/);
+    const match = /<img src="(\/api\/ebooks\/[a-z0-9]+\/assets\/[a-f0-9]{32}\.(?:webp|jpg))"/.exec(book.chapters[0].html);
+    assert.ok(match, 'PDF page should be rendered to a local image');
+    const fileName = match[1].split('/').pop();
+    const assetPath = library.assetFilePath(meta.id, fileName);
+    assert.ok(assetPath && fs.existsSync(assetPath));
+    assert.ok(fs.statSync(assetPath).size > 100);
 
     await assert.rejects(
       library.importFile({ fileName: 'broken.pdf', buffer: Buffer.from('not a pdf') }),
       /损坏|无法解析/,
-    );
-    await assert.rejects(
-      library.importFile({ fileName: 'empty.pdf', buffer: buildPdfBuffer([[]]) }),
-      /未能从 PDF 中提取出文字/,
     );
     assert.equal(library.list().length, 1);
   } finally {
@@ -216,20 +218,18 @@ test('ebook library extracts text from PDF pages and metadata', async () => {
   }
 });
 
-test('ebook library groups pages into chapters for long PDFs', async () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-pdf-long-'));
-  try {
-    const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
-    const pages = Array.from({ length: 90 }, (_, index) => [`Line ${index + 1}`]);
-    const meta = await library.importFile({ fileName: 'long.pdf', buffer: buildPdfBuffer(pages) });
-    assert.equal(meta.chapterCount, 45);
-    const book = library.get(meta.id);
-    assert.equal(book.chapters[0].title, '第 1–2 页');
-    assert.match(book.chapters[0].html, /Line 1/);
-    assert.match(book.chapters[0].html, /Line 2/);
-  } finally {
-    fs.rmSync(dataDir, { recursive: true, force: true });
-  }
+test('buildPdfImageChapters groups pages when a PDF has many pages', () => {
+  const urls = Array.from({ length: 600 }, (_, index) =>
+    `/api/ebooks/abcdef12/assets/${String(index).padStart(32, '0')}.webp`);
+  const chapters = buildPdfImageChapters(urls);
+  assert.equal(chapters.length, 300);
+  assert.equal(chapters[0].title, '第 1–2 页');
+  assert.match(chapters[0].html, /data-page="1"/);
+  assert.match(chapters[0].html, /data-page="2"/);
+  assert.equal(chapters[299].title, '第 599–600 页');
+  const single = buildPdfImageChapters(['/api/ebooks/abcdef12/assets/abc.webp']);
+  assert.equal(single.length, 1);
+  assert.equal(single[0].title, '第 1 页');
 });
 
 test('ebook library imports HTML files and strips unsafe markup', async () => {
@@ -330,7 +330,11 @@ test('HTTP ebooks API supports upload, list, read, assets and delete', { timeout
     assert.equal(pdfMeta.format, 'pdf');
     assert.equal(pdfMeta.title, 'HTTP PDF');
     const pdfContent = await (await fetch(`${base}/api/ebooks/${pdfMeta.id}`)).json();
-    assert.match(pdfContent.chapters[0].html, /Hello PDF page/);
+    const pdfImage = /src="(\/api\/ebooks\/[^"]+\.(?:webp|jpg))"/.exec(pdfContent.chapters[0].html);
+    assert.ok(pdfImage, 'PDF page should be rendered as image');
+    const pdfImageResponse = await fetch(`${base}${pdfImage[1]}`);
+    assert.equal(pdfImageResponse.status, 200);
+    assert.match(pdfImageResponse.headers.get('content-type'), /^image\/(webp|jpeg)/);
 
     const unsupported = await fetch(`${base}/api/ebooks?name=doc.mobi`, { method: 'POST', body: 'x' });
     assert.equal(unsupported.status, 415);

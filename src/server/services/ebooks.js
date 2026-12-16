@@ -16,6 +16,12 @@ const MAX_ZIP_TOTAL_BYTES = 300 * 1024 * 1024;
 const MAX_PDF_PAGES = 4000;
 const PDF_CHAPTER_TARGET = 80;
 const MAX_PDF_CHAPTER_HTML = 1536 * 1024;
+const MAX_PDF_RENDER_PAGES = 1500;
+const MAX_PDF_RENDER_TOTAL_BYTES = 200 * 1024 * 1024;
+const MAX_PDF_PAGE_IMAGE_BYTES = 3 * 1024 * 1024;
+const PDF_RENDER_SCALE = 2;
+const PDF_RENDER_MAX_DIMENSION = 1800;
+const PDF_RENDER_CHAPTERS = 300;
 
 const ID_PATTERN = /^[a-z0-9]{8,32}$/;
 const ASSET_FILE_PATTERN = /^[a-f0-9]{32}\.(?:png|jpg|jpeg|gif|webp|bmp)$/i;
@@ -620,7 +626,80 @@ async function collectPdfOutline(doc, outline, depth = 0, results = []) {
   return results;
 }
 
-async function parsePdf(buffer) {
+function loadCanvasModule() {
+  try {
+    const canvasModule = require('@napi-rs/canvas');
+    return typeof canvasModule?.createCanvas === 'function' ? canvasModule : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildPdfImageChapters(pageUrls) {
+  const chapters = [];
+  const total = pageUrls.length;
+  if (!total) return chapters;
+  const perChapter = total <= PDF_RENDER_CHAPTERS ? 1 : Math.ceil(total / PDF_RENDER_CHAPTERS);
+  for (let start = 1; start <= total; start += perChapter) {
+    if (chapters.length >= MAX_CHAPTERS) break;
+    const end = Math.min(total, start + perChapter - 1);
+    const pages = [];
+    for (let page = start; page <= end; page += 1) {
+      pages.push(`<div class="pdf-page" data-page="${page}"><img src="${escapeHtml(pageUrls[page - 1])}" alt="第 ${page} 页" loading="lazy"></div>`);
+    }
+    const title = start === end ? `第 ${start} 页` : `第 ${start}–${end} 页`;
+    chapters.push({ id: `c${chapters.length + 1}`, title, html: pages.join('\n') });
+  }
+  return chapters;
+}
+
+async function renderPdfPages(doc, id) {
+  const canvasModule = loadCanvasModule();
+  if (!canvasModule) return null;
+  const assets = new Map();
+  const pageUrls = [];
+  let totalBytes = 0;
+  for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
+    const page = await doc.getPage(pageNumber);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const maxDimension = Math.max(baseViewport.width, baseViewport.height, 1);
+    const scale = Math.min(PDF_RENDER_SCALE, PDF_RENDER_MAX_DIMENSION / maxDimension);
+    const viewport = page.getViewport({ scale });
+    const width = Math.max(1, Math.ceil(viewport.width));
+    const height = Math.max(1, Math.ceil(viewport.height));
+    const canvas = canvasModule.createCanvas(width, height);
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, height);
+    await page.render({ canvasContext: context, viewport }).promise;
+    page.cleanup?.();
+
+    let extension = 'webp';
+    let data;
+    try {
+      data = canvas.toBuffer('image/webp', 82);
+    } catch {
+      extension = 'jpg';
+      data = canvas.toBuffer('image/jpeg', 85);
+    }
+    if (data.length > MAX_PDF_PAGE_IMAGE_BYTES) {
+      data = canvas.toBuffer('image/webp', 58);
+      extension = 'webp';
+    }
+    if (!data.length || data.length > MAX_PDF_PAGE_IMAGE_BYTES) return null;
+    if (totalBytes + data.length > MAX_PDF_RENDER_TOTAL_BYTES) return null;
+    totalBytes += data.length;
+    const digest = crypto.createHash('sha1').update(data).digest('hex').slice(0, 32);
+    const fileName = `${digest}.${extension}`;
+    if (!assets.has(fileName)) assets.set(fileName, data);
+    pageUrls.push(`/api/ebooks/${id}/assets/${fileName}`);
+  }
+  const chapters = buildPdfImageChapters(pageUrls);
+  if (!chapters.length) return null;
+  return { chapters, assets };
+}
+
+async function parsePdf(buffer, id) {
   let pdfjs;
   try {
     pdfjs = await loadPdfModule();
@@ -659,6 +738,18 @@ async function parsePdf(buffer) {
       bookAuthor = String(metadata?.info?.Author || '').replace(/\s+/g, ' ').trim().slice(0, 120);
     } catch {
       // 忽略元数据读取失败
+    }
+
+    if (doc.numPages <= MAX_PDF_RENDER_PAGES) {
+      let rendered = null;
+      try {
+        rendered = await renderPdfPages(doc, id);
+      } catch {
+        rendered = null;
+      }
+      if (rendered) {
+        return { title: bookTitle, author: bookAuthor, chapters: rendered.chapters, assets: rendered.assets };
+      }
     }
 
     const pageHtmls = [];
@@ -868,7 +959,7 @@ function createEbookLibrary({ dataDir, logger = console } = {}) {
         parsed = parseEpub(buffer, id);
         if (!parsed.title) parsed.title = fallbackTitle;
       } else if (format === 'pdf') {
-        parsed = await parsePdf(buffer);
+        parsed = await parsePdf(buffer, id);
         if (!parsed.title) parsed.title = fallbackTitle;
       } else if (format === 'html') {
         parsed = parseHtmlBook(buffer);
@@ -949,6 +1040,7 @@ function createEbookLibrary({ dataDir, logger = console } = {}) {
 
 module.exports = {
   ASSET_FILE_PATTERN,
+  buildPdfImageChapters,
   EbookError,
   ID_PATTERN,
   MAX_UPLOAD_BYTES,
