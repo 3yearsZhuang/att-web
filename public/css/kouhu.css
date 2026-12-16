@@ -13,6 +13,16 @@
   background: linear-gradient(135deg, rgba(195, 155, 255, .28), rgba(109, 140, 255, .18));
 }
 
+.btn.btn-kouhu:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.btn.btn-kouhu:disabled:hover {
+  border-color: rgba(195, 155, 255, .42);
+  background: linear-gradient(135deg, rgba(195, 155, 255, .18), rgba(109, 140, 255, .12));
+}
+
 .kouhu-workspace {
   flex: 1;
   min-height: 0;

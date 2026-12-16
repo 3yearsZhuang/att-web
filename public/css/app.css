@@ -64,6 +64,7 @@ body {
 .sidebar-filters { padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px; }
 .filter-btn { padding: 3px 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--fg2); cursor: pointer; font-size: 12px; transition: all .15s; }
 .filter-btn:hover { border-color: var(--accent); color: var(--accent2); }
+.filter-btn:active { transform: scale(.96); }
 .filter-btn.active { background: linear-gradient(135deg, var(--accent), #7c9bff); color: #fff; border-color: transparent; box-shadow: 0 3px 10px rgba(109,140,255,.35); }
 .problem-list { flex: 1; overflow-y: auto; padding: 4px 8px; }
 .problem-item { padding: 8px 12px; border-radius: var(--radius); cursor: pointer; display: flex; align-items: center; gap: 10px; transition: all .13s; margin-bottom: 3px; border: 1px solid transparent; }
@@ -132,8 +133,11 @@ body {
 .btn-green:disabled { opacity: .35; box-shadow: none; cursor: not-allowed; }
 .btn-red { background: linear-gradient(135deg, #ff5370, var(--red)); color: #fff; box-shadow: 0 3px 12px rgba(255,107,129,.3); }
 .btn-red:hover { filter: brightness(1.06); }
+.btn-red:disabled { opacity: .35; box-shadow: none; cursor: not-allowed; filter: none; }
 .btn-ghost { background: transparent; color: var(--fg2); border: 1px solid var(--border2); }
 .btn-ghost:hover { border-color: var(--accent); color: var(--accent2); background: rgba(109,140,255,.08); }
+.btn-ghost:disabled { opacity: .4; cursor: not-allowed; border-color: var(--border); color: var(--fg3); }
+.btn-ghost:disabled:hover { border-color: var(--border); color: var(--fg3); background: transparent; }
 .btn-sm { padding: 3px 12px; font-size: 12px; border-radius: 7px; }
 /* 全局键盘焦点可见性：为可交互元素提供清晰的 focus-visible 指示，提升可访问性 */
 :focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
