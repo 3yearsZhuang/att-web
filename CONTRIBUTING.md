@@ -84,8 +84,7 @@ PR 合并前确认：
 - 不直接向 `main` 推送；不在共享分支上使用 `git reset --hard` 或强推。
 - 已经推送的错误提交用 `git revert <提交号>` 生成反向提交来修正。
 - 不提交压缩包（`*.zip` 已在 `.gitignore` 中）；需要分发安装包时使用 GitHub Releases。
-- 协作者不能直接合并到 `main`：由维护者 review 后合并。
-- `main` 已开启分支保护（**Settings → Branches**）：必须经 PR 合并、`verify` 状态检查通过，且对管理员同样生效；禁止强推和删除 `main`。无需人工批准（`required_approving_review_count = 0`），自己的 PR 在检查通过后可直接 Squash 合并。
+- `main` 已开启分支保护（**Settings → Branches**）：必须经 PR 合并、`verify` 状态检查通过，且对管理员同样生效；禁止强推和删除 `main`。当前 `required_approving_review_count = 0`（无需人工批准），因此自己的 PR 在检查通过后即可直接 Squash 合并。
 
 ## 7. 出问题时
 
