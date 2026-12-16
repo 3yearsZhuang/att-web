@@ -104,7 +104,10 @@ function extractEbookMaterial(book, options = {}) {
   const meta = book?.meta || {};
   const chapters = Array.isArray(book?.chapters) ? book.chapters : [];
   const title = String(meta.title || '电子书').slice(0, 160);
-  if (meta.format === 'pdf') {
+  const wantsPageRange = options.pageStart !== undefined || options.pageEnd !== undefined;
+  const wantsChapterRange = options.chapterStart !== undefined || options.chapterEnd !== undefined;
+  // PDF 默认按页码出题；只有明确传入章节范围（文字模式 PDF 的阅读器没有分页视图）时才走章节提取
+  if (meta.format === 'pdf' && (wantsPageRange || !wantsChapterRange)) {
     const storedPages = Array.isArray(book?.textPages) ? book.textPages : null;
     const hasStoredText = storedPages && storedPages.some(text => String(text || '').trim());
     const pageTexts = hasStoredText ? storedPages : extractPdfPageTextsFromChapters(chapters);
@@ -259,21 +262,22 @@ function buildQuizMessages(input) {
 }
 
 function collectJsonCandidates(text) {
-  const candidates = [String(text || '').trim()];
-  for (const fence of String(text || '').matchAll(/```(?:json)?[ \t]*\r?\n([\s\S]*?)```/gi)) {
+  const source = String(text || '');
+  const candidates = [source.trim()];
+  for (const fence of source.matchAll(/```(?:json)?[ \t]*\r?\n([\s\S]*?)```/gi)) {
     candidates.push(fence[1].trim());
   }
-  let objectStart = text.indexOf('{');
+  let objectStart = source.indexOf('{');
   while (objectStart >= 0) {
-    const candidate = sliceBalancedObject(text, objectStart);
+    const candidate = sliceBalancedObject(source, objectStart);
     if (candidate) candidates.push(candidate);
-    objectStart = text.indexOf('{', objectStart + (candidate?.length || 1));
+    objectStart = source.indexOf('{', objectStart + (candidate?.length || 1));
   }
-  let arrayStart = text.indexOf('[');
+  let arrayStart = source.indexOf('[');
   while (arrayStart >= 0) {
-    const candidate = sliceBalancedArray(text, arrayStart);
+    const candidate = sliceBalancedArray(source, arrayStart);
     if (candidate) candidates.push(candidate);
-    arrayStart = text.indexOf('[', arrayStart + (candidate?.length || 1));
+    arrayStart = source.indexOf('[', arrayStart + (candidate?.length || 1));
   }
   return candidates;
 }

@@ -3129,7 +3129,7 @@ window.ATT = Object.freeze({
   refreshProblemFolderBadge,
   refreshCrawlFolderSelect,
   refreshWelcome: renderWelcome,
-  getLLMConfig: () => getLLMConfig(),
+  getLLMConfig: (saved) => getLLMConfig(saved === true),
   validateLLMConfig,
   sendMessage: sendWS,
   nextMessageId: () => ++msgId,

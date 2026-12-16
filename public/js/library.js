@@ -523,6 +523,7 @@
 
   function closeFolderDialog() {
     $('folderDialogOverlay')?.classList.remove('show');
+    pendingMoveAfterCreate = null;
     folderDialog = null;
   }
 
@@ -574,13 +575,13 @@
     delete library.collapsed[folder.id];
     const keepSelection = Boolean(folderDialog.keepSelection);
     const onCreated = typeof folderDialog.onCreated === 'function' ? folderDialog.onCreated : null;
+    const pendingMove = pendingMoveAfterCreate;
+    pendingMoveAfterCreate = null;
     if (!keepSelection) selectedFolderId = folder.id;
     saveLibrary();
     closeFolderDialog();
-    if (pendingMoveAfterCreate) {
-      const target = pendingMoveAfterCreate;
-      pendingMoveAfterCreate = null;
-      assignItem(target.kind, target.id, folder.id);
+    if (pendingMove) {
+      assignItem(pendingMove.kind, pendingMove.id, folder.id);
       toast(`已创建「${name}」并移动过去`, 'success');
     } else if (onCreated) {
       onCreated(folder);
@@ -681,6 +682,18 @@
     toast(`已移动到「${name}」`, 'success');
   }
 
+  function reassignDeletedFolderItems(kind, folderId, parentId) {
+    const map = folderMapForKind(kind);
+    const parent = parentId ? folderById(parentId) : null;
+    // 自定义文件夹可放任意类型，但默认分类只接收对应类型：不兼容时回到该类型的默认分类
+    const parentCompatible = Boolean(parent) && (!parent.builtin || parent.builtin === kind);
+    for (const [key, value] of Object.entries(map)) {
+      if (value !== folderId) continue;
+      if (parentCompatible) map[key] = parentId;
+      else delete map[key];
+    }
+  }
+
   function deleteFolder(folderId) {
     const folder = folderById(folderId);
     if (!folder) return;
@@ -689,27 +702,14 @@
       return;
     }
     const childIds = library.folders.filter(item => item.parentId === folderId).map(item => item.id);
-    const extra = childIds.length ? `其中的 ${childIds.length} 个子文件夹会移到上一级` : '其中的题目、电子书和视频会移到上一级';
+    const extra = childIds.length
+      ? `其中的 ${childIds.length} 个子文件夹会移到上一级`
+      : '其中的题目、电子书和视频会移到上一级（根目录则回到默认分类）';
     if (!confirm(`确定删除文件夹「${folder.name}」吗？${extra}，不会被删除。`)) return;
     const parentId = folder.parentId || null;
-    for (const [key, value] of Object.entries(library.problemFolders)) {
-      if (value === folderId) {
-        if (parentId) library.problemFolders[key] = parentId;
-        else delete library.problemFolders[key];
-      }
-    }
-    for (const [key, value] of Object.entries(library.ebookFolders)) {
-      if (value === folderId) {
-        if (parentId) library.ebookFolders[key] = parentId;
-        else delete library.ebookFolders[key];
-      }
-    }
-    for (const [key, value] of Object.entries(library.videoFolders)) {
-      if (value === folderId) {
-        if (parentId) library.videoFolders[key] = parentId;
-        else delete library.videoFolders[key];
-      }
-    }
+    reassignDeletedFolderItems('problem', folderId, parentId);
+    reassignDeletedFolderItems('ebook', folderId, parentId);
+    reassignDeletedFolderItems('video', folderId, parentId);
     for (const child of library.folders) {
       if (child.parentId === folderId) child.parentId = parentId;
     }
@@ -804,6 +804,32 @@
     }
   }
 
+  function clearQuizFor(kind, id) {
+    if (window.ATTStudyQuiz?.removeSource) {
+      window.ATTStudyQuiz.removeSource(kind, id);
+      return;
+    }
+    try {
+      const key = 'att-quiz-v1';
+      const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        delete parsed[`${kind}:${id}`];
+        localStorage.setItem(key, JSON.stringify(parsed));
+      }
+    } catch { /* ignore */ }
+  }
+
+  function clearReaderProgressFor(ebookId) {
+    try {
+      const key = 'att-reader-progress';
+      const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed[ebookId]) {
+        delete parsed[ebookId];
+        localStorage.setItem(key, JSON.stringify(parsed));
+      }
+    } catch { /* ignore */ }
+  }
+
   async function deleteEbook(ebookId) {
     const book = ebooks.find(item => item.id === ebookId);
     if (!book) return;
@@ -818,6 +844,8 @@
       if (window.ATTEbookReader?.getCurrentId?.() === ebookId) {
         window.ATTEbookReader.close?.();
       }
+      clearReaderProgressFor(ebookId);
+      clearQuizFor('ebook', ebookId);
       render();
       bridge()?.refreshWelcome?.();
       toast(`已删除《${book.title}》`, 'success');
@@ -961,6 +989,7 @@
           localStorage.setItem(VIDEO_PROGRESS_KEY, JSON.stringify(progress));
         }
       } catch { /* ignore */ }
+      clearQuizFor('video', videoId);
       render();
       bridge()?.refreshWelcome?.();
       toast(`已删除视频「${video.title}」`, 'success');

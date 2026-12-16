@@ -60,6 +60,23 @@ test('extractEbookMaterial handles text chapters, PDF text layers and legacy PDF
   assert.deepEqual(legacyPages, ['旧版文字一', '旧版文字二']);
   assert.equal(extractEbookMaterial(legacyTextPdf, { pageStart: 2, pageEnd: 2 }).text, '[第 2 页]\n旧版文字二');
 
+  // 文字模式 PDF（无 .pdf-page 分页视图）：阅读器按章节选择，服务端应回退为章节提取
+  const textModePdf = {
+    meta: { title: '文字版 PDF', format: 'pdf', pageCount: 4 },
+    chapters: [
+      { title: '第 1 页', html: '<p>文字模式第一页内容。</p>' },
+      { title: '第 2–3 页', html: '<p>文字模式第二页与第三页内容。</p>' },
+      { title: '第 4 页', html: '<p>文字模式第四页内容。</p>' },
+    ],
+  };
+  const textModeRange = extractEbookMaterial(textModePdf, { chapterStart: 2, chapterEnd: 2 });
+  assert.equal(textModeRange.label, '《文字版 PDF》第 2 章');
+  assert.match(textModeRange.text, /文字模式第二页与第三页内容/);
+  assert.doesNotMatch(textModeRange.text, /文字模式第一页内容/);
+  assert.equal(textModeRange.meta.unit, 'chapter');
+  assert.throws(() => extractEbookMaterial(textModePdf, { chapterStart: 1, chapterEnd: 4 }), /章节范围需在 1–3/);
+  assert.throws(() => extractEbookMaterial(textModePdf, {}), /页码范围/);
+
   const imageOnlyPdf = {
     meta: { title: '扫描版', format: 'pdf', pageCount: 2 },
     chapters: [{ title: '第 1 页', html: '<div class="pdf-page" data-page="1"><img src="/a.png"></div>' },
@@ -149,6 +166,7 @@ test('parseQuizResponse accepts fenced objects, arrays, dedupes and rejects inva
   assert.deepEqual(arrayResult, [{ question: 'Q1', answer: 'A1', hint: '' }]);
   assert.throws(() => parseQuizResponse('没有题目', 5), /无法解析/);
   assert.throws(() => parseQuizResponse('{"questions":[{"question":"缺答案"}]}', 5), /无法解析/);
+  assert.throws(() => parseQuizResponse(undefined, 5), /无法解析/);
 });
 
 test('study quiz service validates config, calls llmChat and wraps failures', async () => {

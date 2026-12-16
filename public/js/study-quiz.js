@@ -47,10 +47,48 @@
     return current ? `${current.kind}:${current.id}` : '';
   }
 
+  function sanitizeStore(raw) {
+    const clean = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+    for (const [key, sets] of Object.entries(raw)) {
+      if (!/^(ebook|video):[A-Za-z0-9_-]+$/.test(key) || !Array.isArray(sets)) continue;
+      const cleanSets = [];
+      for (const set of sets) {
+        if (!set || typeof set !== 'object' || typeof set.id !== 'string' || !set.id || !Array.isArray(set.questions)) continue;
+        const questions = [];
+        for (const question of set.questions) {
+          if (!question || typeof question !== 'object') continue;
+          const text = String(question.question ?? '').trim();
+          if (!text) continue;
+          questions.push({
+            id: typeof question.id === 'string' && question.id ? question.id : `q${questions.length + 1}`,
+            question: text.slice(0, 1200),
+            answer: String(question.answer ?? '').trim().slice(0, 5000),
+            hint: String(question.hint ?? '').trim().slice(0, 500),
+            mastered: Boolean(question.mastered),
+          });
+        }
+        if (!questions.length) continue;
+        const createdAt = Number(set.createdAt);
+        cleanSets.push({
+          id: set.id,
+          createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
+          kind: set.kind === 'video' ? 'video' : 'ebook',
+          label: String(set.label || 'AI 问答').slice(0, 240),
+          meta: { truncated: Boolean(set.meta?.truncated) },
+          questions,
+        });
+        if (cleanSets.length >= MAX_SETS_PER_SOURCE) break;
+      }
+      if (cleanSets.length) clean[key] = cleanSets;
+    }
+    return clean;
+  }
+
   function loadStore() {
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) store = parsed;
+      store = sanitizeStore(parsed);
     } catch {
       store = {};
     }
@@ -95,7 +133,8 @@
 
   function readSavedLLMConfig() {
     try {
-      const config = typeof window.getLLMConfig === 'function' ? window.getLLMConfig(true) : null;
+      const config = bridge()?.getLLMConfig?.(true)
+        || (typeof window.getLLMConfig === 'function' ? window.getLLMConfig(true) : null);
       if (config && (config.apiKey || config.provider === 'custom')) return config;
     } catch {
       // 忽略读取失败，交给服务端提示
@@ -284,10 +323,10 @@
       return;
     }
     const id = ctx.id;
-    if (current?.kind === 'ebook' && current.id !== id) activeAbort?.abort();
+    activeAbort?.abort();
+    activeAbort = null;
     current = { kind: 'ebook', id, title: ctx.title || '电子书', ctx };
     generateToken += 1;
-    activeAbort = null;
     setBusy(false);
     const notes = $('quizNotesInput');
     if (notes) notes.value = '';
@@ -305,10 +344,10 @@
       return;
     }
     const id = ctx.id;
-    if (current?.kind === 'video' && current.id !== id) activeAbort?.abort();
+    activeAbort?.abort();
+    activeAbort = null;
     current = { kind: 'video', id, title: ctx.title || '视频', ctx };
     generateToken += 1;
-    activeAbort = null;
     setBusy(false);
     const notes = $('quizNotesInput');
     if (notes) notes.value = '';
@@ -317,6 +356,25 @@
     setStatus('');
     openPanel();
     renderPanel();
+    if (!(Number(ctx.duration) > 0)) waitForVideoDuration(id);
+  }
+
+  // 打开抽屉时播放器可能还没读到时长，元数据就绪后刷新默认时间段
+  function waitForVideoDuration(id) {
+    let attempts = 0;
+    const tick = () => {
+      if (!current || current.kind !== 'video' || current.id !== id || !isOpen()) return;
+      const fresh = window.ATTVideoPlayer?.getContext?.();
+      if (fresh && fresh.id === id && Number(fresh.duration) > 0) {
+        if (Number(current.ctx?.duration) > 0) return;
+        current.ctx = fresh;
+        renderScopeFields();
+        return;
+      }
+      attempts += 1;
+      if (attempts < 20) setTimeout(tick, 300);
+    };
+    setTimeout(tick, 300);
   }
 
   function hide() {
@@ -363,7 +421,8 @@
     });
   }
 
-  async function sampleVideoFrames(videoId, start, end, onProgress) {
+  async function sampleVideoFrames(videoId, start, end, onProgress, shouldStop) {
+    const cancelled = () => Boolean(shouldStop?.());
     const video = document.createElement('video');
     video.preload = 'auto';
     video.muted = true;
@@ -378,6 +437,7 @@
       video.src = `/api/videos/${encodeURIComponent(videoId)}/stream`;
       video.load();
       await ready;
+      if (cancelled()) throw Object.assign(new Error('已取消'), { name: 'AbortError' });
       const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : end;
       const from = Math.max(0, Math.min(Number(start) || 0, duration));
       const to = Math.min(Number(end) || 0, duration);
@@ -390,6 +450,7 @@
       if (!context2d) throw new Error('无法创建画布来抽取视频画面');
       const frames = [];
       for (let index = 0; index < frameCount; index += 1) {
+        if (cancelled()) throw Object.assign(new Error('已取消'), { name: 'AbortError' });
         const target = frameCount === 1
           ? from + span / 2
           : from + (usableTo - from) * (index / (frameCount - 1));
@@ -397,6 +458,7 @@
           const seeked = waitForMediaEvent(video, 'seeked', 10000);
           video.currentTime = target;
           await seeked;
+          if (cancelled()) throw Object.assign(new Error('已取消'), { name: 'AbortError' });
         }
         const videoWidth = video.videoWidth || 0;
         const videoHeight = video.videoHeight || 0;
@@ -439,11 +501,36 @@
     if (!key) return;
     const list = Array.isArray(store[key]) ? store[key] : [];
     list.unshift(set);
-    store[key] = list.slice(0, MAX_SETS_PER_SOURCE);
+    const kept = list.slice(0, MAX_SETS_PER_SOURCE);
+    for (const dropped of list.slice(MAX_SETS_PER_SOURCE)) {
+      if (!dropped?.id) continue;
+      collapsedSets.delete(dropped.id);
+      for (const revealedKey of [...revealed]) {
+        if (revealedKey.startsWith(`${dropped.id}:`)) revealed.delete(revealedKey);
+      }
+    }
+    store[key] = kept;
     collapsedSets.delete(set.id);
     saveStore();
     renderSets();
     $('quizSets')?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  function removeSource(kind, id) {
+    const key = `${kind}:${id}`;
+    const sets = Array.isArray(store[key]) ? store[key] : [];
+    if (current && current.kind === kind && current.id === id) hide();
+    for (const set of sets) {
+      if (!set?.id) continue;
+      collapsedSets.delete(set.id);
+      for (const revealedKey of [...revealed]) {
+        if (revealedKey.startsWith(`${set.id}:`)) revealed.delete(revealedKey);
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(store, key)) {
+      delete store[key];
+      saveStore();
+    }
   }
 
   function findSet(setId) {
@@ -483,7 +570,8 @@
           localLabel = start === end ? `《${source.title}》第 ${start} 章` : `《${source.title}》第 ${start}–${end} 章`;
         }
       } else {
-        const ctx = source.ctx || {};
+        const liveCtx = window.ATTVideoPlayer?.getContext?.();
+        const ctx = liveCtx && liveCtx.id === source.id ? liveCtx : (source.ctx || {});
         const start = parseTimeInput($('quizTimeStart')?.value);
         const end = parseTimeInput($('quizTimeEnd')?.value);
         if (!Number.isFinite(start) || start < 0) throw new Error('开始时间格式无效：请输入秒数或 mm:ss（例如 1:30）');
@@ -500,7 +588,7 @@
           try {
             frames = await sampleVideoFrames(source.id, start, end, (done, totalFrames) => {
               if (current === source) setStatus(`正在抽取视频画面 ${done}/${totalFrames}…`, 'info');
-            });
+            }, () => current !== source);
           } catch (error) {
             frameWarning = error?.message || '未知错误';
             if (!notes) throw new Error(`画面抽取失败：${frameWarning}；也可以填写补充文字后仅用文字出题`);
@@ -525,7 +613,7 @@
       if (current !== source) return;
       if (!response.ok || !data?.ok) {
         let message = data?.error || `AI 生成失败（HTTP ${response.status}）`;
-        if (source.kind === 'video' && payload.frames?.length && /(image|vision|multimodal|图片|视觉|content)/i.test(message)) {
+        if (source.kind === 'video' && payload.frames?.length && /(image|vision|multimodal|图片|视觉)/i.test(message)) {
           message += '\n当前模型可能不支持图片输入：可取消勾选「自动抽取视频画面」，在补充文字中粘贴字幕 / 笔记后再试。';
         }
         throw new Error(message);
@@ -598,7 +686,13 @@
       const { sets, set } = findSet(setId);
       if (!set) return;
       if (!confirm(`确定删除这组问答（${set.questions?.length || 0} 题）吗？`)) return;
-      store[sourceKey()] = sets.filter(item => item.id !== setId);
+      const remaining = sets.filter(item => item.id !== setId);
+      if (remaining.length) store[sourceKey()] = remaining;
+      else delete store[sourceKey()];
+      collapsedSets.delete(setId);
+      for (const revealedKey of [...revealed]) {
+        if (revealedKey.startsWith(`${setId}:`)) revealed.delete(revealedKey);
+      }
       saveStore();
       renderSets();
       toast('已删除这组问答', 'success');
@@ -669,6 +763,7 @@
     close: hide,
     hide,
     isOpen,
+    removeSource,
     getCurrentSource: () => (current ? { kind: current.kind, id: current.id } : null),
   });
 })();
