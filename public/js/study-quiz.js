@@ -21,18 +21,8 @@
     return window.ATT || null;
   }
 
-  function toast(message, type) {
-    bridge()?.showToast?.(message, type);
-  }
-
-  function esc(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const toast = window.ATTUtil.toast;
+  const esc = window.ATTUtil.escapeHtml;
 
   function panelEl() {
     return $('quizPanel');
@@ -104,14 +94,7 @@
     }
   }
 
-  function formatTime(value) {
-    const total = Math.max(0, Math.floor(Number(value) || 0));
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const seconds = total % 60;
-    if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-  }
+  const formatTime = window.ATTUtil.formatTime;
 
   function parseTimeInput(raw) {
     const text = String(raw || '').trim();

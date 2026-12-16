@@ -37,18 +37,8 @@
     return window.ATT || null;
   }
 
-  function esc(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  function toast(message, type) {
-    bridge()?.showToast?.(message, type);
-  }
+  const esc = window.ATTUtil.escapeHtml;
+  const toast = window.ATTUtil.toast;
 
   function notifyCrawlFoldersChanged() {
     bridge()?.refreshCrawlFolderSelect?.();
@@ -56,6 +46,14 @@
 
   function notifyProblemFolderChanged() {
     bridge()?.refreshProblemFolderBadge?.();
+  }
+
+  // 文件夹结构/归属变化后，同步主界面头部标签、阅读器/播放器头部与爬取页下拉框
+  function notifyFoldersChanged(kind) {
+    if (!kind || kind === 'problem') notifyProblemFolderChanged();
+    if (!kind || kind === 'ebook') window.ATTEbookReader?.refreshHeader?.();
+    if (!kind || kind === 'video') window.ATTVideoPlayer?.refreshHeader?.();
+    notifyCrawlFoldersChanged();
   }
 
   function loadLibrary() {
@@ -249,11 +247,6 @@
     return problems.filter(problem => progress[problem.id]?.solved).length;
   }
 
-  function unfiledItems() {
-    const { problems, books, videos: videoItems } = folderItems(null);
-    return { problems: problems.sort((a, b) => a.id - b.id), books, videos: videoItems };
-  }
-
   function formatVideoDuration(seconds) {
     const total = Math.max(0, Math.round(Number(seconds) || 0));
     const hours = Math.floor(total / 3600);
@@ -361,7 +354,7 @@
         <span class="lib-folder-name">${esc(folder.name)}</span>
         ${builtinTag}
         ${progressHtml}
-        <span class="lib-count" title="共 ${total} 项">${total}</span>
+        ${progressHtml ? '' : `<span class="lib-count" title="共 ${total} 项">${total}</span>`}
         <span class="lib-actions">
           <button type="button" data-action="new-subfolder" title="新建子文件夹">＋</button>
           <button type="button" data-action="rename-folder" title="重命名">✎</button>
@@ -377,31 +370,6 @@
       html += '</div>';
     }
     html += '</div>';
-    return html;
-  }
-
-  function unfiledNodeHtml(items) {
-    const total = items.problems.length + items.books.length + items.videos.length;
-    if (!total) return '';
-    const collapsed = Boolean(library.collapsed[UNFILED_KEY]);
-    const solved = solvedCount(items.problems);
-    const progressHtml = items.problems.length
-      ? `<span class="lib-progress" title="已通过 ${solved} / ${items.problems.length} 题">${solved}/${items.problems.length}</span>`
-      : '';
-    const rowTitle = `未分类 · ${items.problems.length} 题 / ${items.books.length} 本 / ${items.videos.length} 个视频 · 已通过 ${solved} 题`;
-    let html = `<div class="lib-group" data-group-folder="">
-      <div class="lib-row ${selectedFolderId === '' ? 'selected' : ''}" data-folder-id="" data-unfiled="1" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" title="${esc(rowTitle)}">
-        <button class="lib-toggle" type="button" data-action="toggle-folder" aria-label="${collapsed ? '展开' : '收起'}未分类">${collapsed ? '▸' : '▾'}</button>
-        <span class="lib-folder-icon">${collapsed ? '📁' : '📂'}</span>
-        <span class="lib-folder-name">未分类</span>
-        ${progressHtml}
-        <span class="lib-count" title="共 ${total} 项">${total}</span>
-      </div>
-      <div class="lib-children ${collapsed ? 'collapsed' : ''}">`;
-    html += items.problems.map(problem => problemRowHtml(problem)).join('');
-    html += items.books.map(book => ebookRowHtml(book)).join('');
-    html += items.videos.map(video => videoRowHtml(video)).join('');
-    html += '</div></div>';
     return html;
   }
 
@@ -482,10 +450,9 @@
     }
 
     const rootFolders = childFolders(null);
-    const unfiled = unfiledItems();
     let html = rootFolders.map(folder => folderNodeHtml(folder)).join('');
-    html += unfiledNodeHtml(unfiled);
-    const hasContent = rootFolders.length > 0 || unfiled.problems.length + unfiled.books.length + unfiled.videos.length > 0;
+    // 未手动归类的条目已按类型自动进入默认分类，不再渲染独立的「未分类」分组
+    const hasContent = rootFolders.length > 0;
     if (!hasContent) {
       html += `<div class="lib-empty-hint">
         还没有题目、电子书或视频。<br>
@@ -557,7 +524,7 @@
       saveLibrary();
       closeFolderDialog();
       render();
-      notifyCrawlFoldersChanged();
+      notifyFoldersChanged();
       toast(`文件夹已重命名为「${name}」`, 'success');
       return;
     }
@@ -589,7 +556,7 @@
       toast(`已创建文件夹「${name}」`, 'success');
     }
     render();
-    notifyCrawlFoldersChanged();
+    notifyFoldersChanged(pendingMove?.kind);
   }
 
   // ===== 移动弹窗 =====
@@ -627,7 +594,7 @@
     if (valid) delete library.collapsed[valid];
     saveLibrary();
     render();
-    notifyProblemFolderChanged();
+    notifyFoldersChanged('problem');
     return ids.length;
   }
 
@@ -646,7 +613,6 @@
     if (!overlay || !list) return;
     const current = folderForKind(kind, id);
     title.textContent = kind === 'ebook' ? '移动电子书到文件夹' : (kind === 'video' ? '移动视频到文件夹' : '移动题目到文件夹');
-    const defaultFolder = defaultFolderFor(kind);
     const options = flattenFolders().filter(({ folder }) => !folder.builtin || folder.builtin === kind);
     let html = options.map(({ folder, path }) => {
       const isDefault = folder.builtin === kind;
@@ -659,7 +625,6 @@
     overlay.classList.add('show');
     overlay.dataset.kind = kind;
     overlay.dataset.id = String(id);
-    void defaultFolder;
   }
 
   function closeMoveDialog() {
@@ -674,9 +639,7 @@
     assignItem(kind, id, folderId);
     if (folderId) delete library.collapsed[folderId];
     render();
-    if (kind === 'problem') notifyProblemFolderChanged();
-    else if (kind === 'video') window.ATTVideoPlayer?.refreshHeader?.();
-    else window.ATTEbookReader?.refreshHeader?.();
+    notifyFoldersChanged(kind);
     const targetId = folderId && folderById(folderId) ? folderId : defaultFolderFor(kind)?.id;
     const name = targetId ? folderPath(targetId) : '默认分类';
     toast(`已移动到「${name}」`, 'success');
@@ -718,8 +681,7 @@
     if (selectedFolderId === folderId) selectedFolderId = parentId;
     saveLibrary();
     render();
-    notifyProblemFolderChanged();
-    notifyCrawlFoldersChanged();
+    notifyFoldersChanged();
     toast(`已删除文件夹「${folder.name}」`, 'success');
   }
 
@@ -1065,6 +1027,7 @@
     } else if (item.dataset.kind === 'video') {
       openVideo(item.dataset.id);
     }
+    bridge()?.closeSidebar?.();
   }
 
   function handleListKeydown(event) {
@@ -1160,9 +1123,7 @@
       delete library.collapsed[folderId];
     }
     render();
-    if (payload.kind === 'problem') notifyProblemFolderChanged();
-    else if (payload.kind === 'video') window.ATTVideoPlayer?.refreshHeader?.();
-    else window.ATTEbookReader?.refreshHeader?.();
+    notifyFoldersChanged(payload.kind);
     const targetId = folderId || defaultFolderFor(payload.kind)?.id;
     const name = targetId ? folderPath(targetId) : '默认分类';
     toast(`已移动到「${name}」`, 'success');
@@ -1356,19 +1317,6 @@
       for (const child of childFolders(folder.id)) collect(child, depth + 1);
     };
     for (const folder of childFolders(null)) collect(folder, 0);
-    const unfiled = folderItems(null, false);
-    if (unfiled.problems.length || unfiled.books.length || unfiled.videos.length) {
-      rows.push({
-        id: '',
-        depth: 0,
-        name: '未分类',
-        path: '未分类',
-        problemCount: unfiled.problems.length,
-        solvedCount: solvedCount(unfiled.problems),
-        ebookCount: unfiled.books.length,
-        videoCount: unfiled.videos.length,
-      });
-    }
     return rows;
   }
 

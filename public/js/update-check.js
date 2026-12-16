@@ -44,9 +44,7 @@
     }
   }
 
-  function toast(message, type) {
-    window.ATT?.showToast?.(message, type);
-  }
+  const toast = window.ATTUtil.toast;
 
   function formatVersion(version) {
     const text = String(version ?? '').trim();

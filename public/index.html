@@ -13,15 +13,23 @@
   <meta name="color-scheme" content="dark">
 </head>
 <body>
+<div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
 <div class="app">
   <!-- Sidebar -->
-  <div class="sidebar">
+  <div class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <div class="brand">
         <div class="logo">AT</div>
         <h1>Algorithm <span>Training</span></h1>
       </div>
-      <div class="sub">离线算法训练助手 · <b id="problemCount">0</b> 题 · <b id="ebookCount">0</b> 本 · <b id="videoCount">0</b> 视频</div>
+      <div class="sub">
+        <span class="sub-name">离线算法训练助手</span>
+        <span class="sub-stat"><b id="problemCount">0</b> 题</span>
+        <span class="sub-sep">·</span>
+        <span class="sub-stat"><b id="ebookCount">0</b> 本</span>
+        <span class="sub-sep">·</span>
+        <span class="sub-stat"><b id="videoCount">0</b> 视频</span>
+      </div>
     </div>
     <div class="sidebar-tools">
       <div class="search-box">
@@ -60,6 +68,7 @@
   <!-- Main -->
   <div class="main">
     <div class="main-header">
+      <button class="btn btn-ghost btn-sm sidebar-toggle" id="btnSidebarToggle" type="button" aria-label="打开或收起资料库" aria-controls="sidebar" title="打开或收起资料库">☰</button>
       <span class="status-pill offline" id="statusDot"><span class="sdot"></span><span id="statusText">未连接</span></span>
       <span class="title" id="mainTitle">选择题目开始训练</span>
       <span id="wsHint" style="display:none;font-size:12px;color:var(--yellow);margin-left:8px">⬅ 先运行 start.bat 启动评测服务</span>
@@ -697,9 +706,13 @@
 
   <script src="vendor/markdown-it/markdown-it.min.js" defer></script>
   <script src="vendor/katex/katex.min.js" defer></script>
+  <script src="js/core.js" defer></script>
   <script src="js/rich-text.js" defer></script>
   <script src="js/diagnostics.js" defer></script>
   <script src="js/code-errors.js" defer></script>
+  <script src="js/settings.js" defer></script>
+  <script src="js/stats.js" defer></script>
+  <script src="js/crawl.js" defer></script>
   <script src="js/app.js" defer></script>
   <script src="js/library.js" defer></script>
   <script src="js/ebook-reader.js" defer></script>

@@ -23,13 +23,7 @@
     return window.ATT || null;
   }
 
-  function escapeHtml(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  const escapeHtml = window.ATTUtil.escapeHtml;
 
   // 题面可能是 Markdown / LaTeX：交给富文本模块渲染，模块缺失时退回纯文本
   function renderRich(value) {

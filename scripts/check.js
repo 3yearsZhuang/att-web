@@ -34,7 +34,11 @@ const requiredFiles = [
   'public/css/translate.css',
   'public/css/rich-text.css',
   'public/css/library.css',
+  'public/js/core.js',
   'public/js/app.js',
+  'public/js/settings.js',
+  'public/js/stats.js',
+  'public/js/crawl.js',
   'public/js/library.js',
   'public/js/ebook-reader.js',
   'public/js/video-player.js',
@@ -100,6 +104,19 @@ if (!packageMetadata.build?.files?.includes('skills/**/*')) {
 const indexHtml = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
 if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(indexHtml)) {
   throw new Error('Inline scripts are not allowed in public/index.html');
+}
+
+// index.html 引用的脚本必须全部存在，且 core.js 必须先于其它自定义脚本加载
+const scriptSrcs = [...indexHtml.matchAll(/<script[^>]*\bsrc="([^"]+)"[^>]*>/gi)].map((m) => m[1]);
+for (const src of scriptSrcs) {
+  const filePath = path.join(root, 'public', src.replace(/^\//, ''));
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`index.html references missing script: ${src}`);
+  }
+}
+const customScripts = scriptSrcs.filter((src) => /^js\//.test(src));
+if (customScripts.length > 0 && customScripts[0] !== 'js/core.js') {
+  throw new Error('js/core.js must be the first custom script in index.html (shared utilities load first)');
 }
 
 console.log(`Static checks passed: ${javascriptFiles.length} JavaScript files, ${problems.length} problems.`);

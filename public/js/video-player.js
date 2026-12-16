@@ -21,9 +21,7 @@
     return window.ATT || null;
   }
 
-  function toast(message, type) {
-    bridge()?.showToast?.(message, type);
-  }
+  const toast = window.ATTUtil.toast;
 
   function videoEl() {
     return $('videoPlayer');
@@ -56,22 +54,8 @@
     }
   }
 
-  function formatTime(value) {
-    const total = Math.max(0, Math.floor(Number(value) || 0));
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const seconds = total % 60;
-    if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-  }
-
-  function formatSize(bytes) {
-    const value = Number(bytes) || 0;
-    if (value >= 1024 * 1024 * 1024) return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-    if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`;
-    if (value >= 1024) return `${Math.round(value / 1024)} KB`;
-    return `${value} B`;
-  }
+  const formatTime = window.ATTUtil.formatTime;
+  const formatSize = window.ATTUtil.formatSize;
 
   function isOpen() {
     const view = $('videoView');
@@ -83,14 +67,7 @@
     if (tab && !tab.classList.contains('active')) tab.click();
   }
 
-  function escapeHtml(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  const escapeHtml = window.ATTUtil.escapeHtml;
 
   function updateHeader() {
     if (!current) return;

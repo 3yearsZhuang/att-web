@@ -81,13 +81,7 @@
     state.saveTimer = setTimeout(saveCurrentDraft, 500);
   }
 
-  function escapeHtml(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  const escapeHtml = window.ATTUtil.escapeHtml;
 
   function languageName(language) {
     return ({ cpp: 'C++', c: 'C', python: 'Python', java: 'Java' })[language] || language;

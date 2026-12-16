@@ -28,6 +28,11 @@ body {
 /* Layout */
 .app { display: flex; height: 100vh; }
 .sidebar { width: 290px; background: linear-gradient(180deg, var(--bg2), #121522); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+.sidebar-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); backdrop-filter: blur(2px); z-index: 89; opacity: 0; transition: opacity .18s ease; }
+.sidebar-backdrop[hidden] { display: none; }
+.sidebar-backdrop.show { opacity: 1; }
+.sidebar-toggle { display: none; }
+.sidebar-toggle svg { display: block; }
 .sidebar-header { padding: 16px 16px 12px; border-bottom: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand .logo {
@@ -487,6 +492,18 @@ button.badge.folder-badge:hover { background: rgba(255,212,121,.2); border-color
   .results-panel { flex-basis: 29%; min-width: 240px; }
   .main-header { padding: 8px 14px; }
   .stats-tab, .settings-tab, .crawl-tab { padding-top: 24px; padding-bottom: 36px; }
+}
+@media (max-width: 1024px) {
+  .sidebar-toggle { display: inline-flex; }
+  .sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 90;
+    width: min(320px, 86vw); max-width: 86vw;
+    transform: translateX(-102%);
+    transition: transform .22s cubic-bezier(.22,.8,.26,1);
+    box-shadow: 0 0 40px rgba(0,0,0,.45);
+    border-right: 1px solid var(--border);
+  }
+  .sidebar.open { transform: translateX(0); }
 }
 @media (max-width: 1120px) {
   .sidebar { width: 230px; }
