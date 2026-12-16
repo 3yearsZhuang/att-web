@@ -16,7 +16,6 @@ const state = {
   crawlRequestId: null,
   ws: null,
   wsConnected: false,
-  filter: 'all',
   progress: {}, // {problemId: {solved: bool, attempted: bool, code: {}, time: timestamp}}
 };
 
@@ -334,14 +333,6 @@ async function init() {
   document.getElementById('crawlTargetFolder')?.addEventListener('change', handleCrawlTargetChange);
   
   // Event listeners
-  document.querySelectorAll('.filter-btn[data-diff]').forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll('.filter-btn[data-diff]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.filter = btn.dataset.diff;
-      renderProblemList();
-    };
-  });
   document.getElementById('btnRandom').onclick = pickRandomProblem;
   
   document.querySelectorAll('.tab').forEach(tab => {
@@ -535,7 +526,6 @@ function renderProblemList() {
   const list = document.getElementById('problemList');
   const kw = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
   let filtered = state.problems;
-  if (state.filter !== 'all') filtered = filtered.filter(p => p.difficulty === state.filter);
   if (kw) filtered = filtered.filter(p =>
     p.title.toLowerCase().includes(kw) ||
     (p.source || '').toLowerCase().includes(kw) ||
@@ -1280,22 +1270,24 @@ function handleWelcomeClick(event) {
 const CRAWL_TARGET_KEY = 'att-crawl-target-folder';
 const CRAWL_NEW_FOLDER_VALUE = '__new__';
 
+function crawlCompatibleFolders() {
+  return (window.ATTLibrary?.listFolders?.() || []).filter(folder => !folder.builtin || folder.builtin === 'problem');
+}
+
 function getCrawlTargetFolderId() {
-  const folders = window.ATTLibrary?.listFolders?.() || [];
+  const folders = crawlCompatibleFolders();
+  const defaultId = window.ATTLibrary?.getDefaultFolderId?.('problem') || null;
   const saved = localStorage.getItem(CRAWL_TARGET_KEY);
-  if (saved !== null) {
-    if (!saved) return null;
-    if (folders.some(folder => folder.id === saved)) return saved;
-  }
+  if (saved && folders.some(folder => folder.id === saved)) return saved;
   const selected = window.ATTLibrary?.getSelectedFolderId?.();
   if (selected && folders.some(folder => folder.id === selected)) return selected;
-  return null;
+  return defaultId;
 }
 
 function crawlTargetLabel(folderId) {
-  if (!folderId) return '未分类';
+  if (!folderId) return '题目';
   const folder = (window.ATTLibrary?.listFolders?.() || []).find(item => item.id === folderId);
-  return folder?.path || '未分类';
+  return folder?.path || '题目';
 }
 
 function currentCrawlTarget() {
@@ -1315,9 +1307,10 @@ function updateCrawlTargetHint() {
     return;
   }
   const folderId = select.value || null;
+  const isDefault = folderId && folderId === window.ATTLibrary?.getDefaultFolderId?.('problem');
   hint.textContent = folderId
-    ? `加入题库时自动放入「${crawlTargetLabel(folderId)}」`
-    : '加入题库时不归入文件夹（可在左侧拖拽分类）';
+    ? `加入题库时自动放入「${crawlTargetLabel(folderId)}」${isDefault ? '（默认分类）' : ''}`
+    : '加入题库时自动放入「题目」（默认分类）';
 }
 
 function updateCrawlTargetNotes() {
@@ -1330,14 +1323,16 @@ function updateCrawlTargetNotes() {
 function refreshCrawlFolderSelect(preferredId) {
   const select = document.getElementById('crawlTargetFolder');
   if (!select) return;
-  const folders = window.ATTLibrary?.listFolders?.() || [];
+  const folders = crawlCompatibleFolders();
+  const defaultId = window.ATTLibrary?.getDefaultFolderId?.('problem') || '';
   let target = preferredId === undefined ? getCrawlTargetFolderId() : (preferredId || null);
   if (target && !folders.some(folder => folder.id === target)) target = null;
-  const options = ['<option value="">📥 未分类</option>'];
-  for (const folder of folders) {
+  if (!target) target = defaultId || null;
+  const options = folders.map(folder => {
+    const isDefault = folder.builtin === 'problem';
     const indent = folder.depth > 0 ? `${'　'.repeat(folder.depth)}└ ` : '';
-    options.push(`<option value="${escapeAttr(folder.id)}">📁 ${escapeHtml(indent + folder.path)}</option>`);
-  }
+    return `<option value="${escapeAttr(folder.id)}">${isDefault ? '⭐ ' : ''}📁 ${escapeHtml(indent + folder.path)}${isDefault ? '（默认分类）' : ''}</option>`;
+  });
   options.push(`<option value="${CRAWL_NEW_FOLDER_VALUE}">＋ 新建文件夹…</option>`);
   select.innerHTML = options.join('');
   select.value = target || '';
@@ -1389,16 +1384,7 @@ function refreshProblemFolderBadge() {
 // 优先抽「没写过」（未AC且未尝试）；若都写过，退而抽「未AC」；全都AC则提示
 function pickRandomProblem() {
   if (!state.problems.length) { showToast('题库为空，可先在「爬取」页导入题目', 'error'); return; }
-  const activeDiff = document.querySelector('.filter-btn[data-diff].active')?.dataset.diff || 'all';
-  let base = state.problems;
-  if (activeDiff !== 'all') {
-    const filtered = base.filter(p => p.difficulty === activeDiff);
-    if (filtered.length) base = filtered;
-    else {
-      document.querySelectorAll('.filter-btn[data-diff]').forEach(b => b.classList.toggle('active', b.dataset.diff === 'all'));
-      state.filter = 'all';
-    }
-  }
+  const base = state.problems;
   const isSolved = p => !!(state.progress[p.id] || {}).solved;
   const isAttempted = p => !!(state.progress[p.id] || {}).attempted;
   const notWritten = base.filter(p => !isSolved(p) && !isAttempted(p));
@@ -1406,7 +1392,7 @@ function pickRandomProblem() {
   let pool, label;
   if (notWritten.length) { pool = notWritten; label = `还剩「没写过」${notWritten.length} 题`; }
   else if (unsolved.length) { pool = unsolved; label = `「没写过」的已抽完，退抽未AC共 ${unsolved.length} 题`; }
-  else { showToast('🎉 当前范围内所有题目都已通过，没有可抽的题了', 'success'); return; }
+  else { showToast('🎉 所有题目都已通过，没有可抽的题了', 'success'); return; }
   const p = pool[Math.floor(Math.random() * pool.length)];
   // 清空搜索，确保抽中的题在列表中可见并可点击
   document.getElementById('searchInput').value = '';

@@ -597,6 +597,16 @@ function extractPdfPageHtml(items) {
   return paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('\n');
 }
 
+function extractPdfPagePlainText(items) {
+  const html = extractPdfPageHtml(items);
+  if (!html) return '';
+  return html
+    .split(/\n+/)
+    .map(line => stripTags(line))
+    .filter(Boolean)
+    .join('\n');
+}
+
 async function resolvePdfDestination(doc, dest) {
   try {
     let explicit = dest;
@@ -712,6 +722,7 @@ async function renderPdfPages(doc, id) {
   if (!canvasModule) return null;
   const assets = new Map();
   const entries = [];
+  const textPages = [];
   let totalBytes = 0;
   let imagePages = 0;
   for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
@@ -744,13 +755,21 @@ async function renderPdfPages(doc, id) {
       }
       entry = html.trim() ? { html } : { error: true };
     }
+    // 同时保留每页的文字层，供电子书 AI 问答使用（图片模式下页面本身不可读文字）
+    try {
+      if (!page) page = await doc.getPage(pageNumber);
+      const textContent = await page.getTextContent();
+      textPages.push(extractPdfPagePlainText(textContent?.items || []));
+    } catch {
+      textPages.push('');
+    }
     try { page?.cleanup?.(); } catch { /* ignore */ }
     entries.push(entry);
   }
   if (!imagePages) return null;
   const chapters = buildPdfImageChapters(entries);
   if (!chapters.length) return null;
-  return { chapters, assets, renderMode: 'image', pageCount: doc.numPages };
+  return { chapters, assets, renderMode: 'image', pageCount: doc.numPages, textPages };
 }
 
 async function parsePdf(buffer, id) {
@@ -809,6 +828,7 @@ async function parsePdf(buffer, id) {
           assets: rendered.assets,
           renderMode: 'image',
           pageCount: rendered.pageCount || doc.numPages,
+          textPages: rendered.textPages || [],
         };
       }
     }
@@ -900,6 +920,7 @@ async function parsePdf(buffer, id) {
       assets: new Map(),
       renderMode: 'text',
       pageCount: doc.numPages,
+      textPages: pageHtmls.map(html => String(html || '').split(/\n+/).map(line => stripTags(line)).filter(Boolean).join('\n')),
     };
   } finally {
     try { await loadingTask?.destroy?.(); } catch { /* ignore */ }
@@ -1067,7 +1088,11 @@ function createEbookLibrary({ dataDir, logger = console } = {}) {
           fs.writeFileSync(path.join(bookDir, name), data);
         }
       }
-      atomicWrite(path.join(rootDir, `${id}.json`), JSON.stringify({ meta, chapters: parsed.chapters }));
+      const bookData = { meta, chapters: parsed.chapters };
+      if (Array.isArray(parsed.textPages) && parsed.textPages.length) {
+        bookData.textPages = parsed.textPages.map(text => String(text || '').slice(0, 20000));
+      }
+      atomicWrite(path.join(rootDir, `${id}.json`), JSON.stringify(bookData));
       const index = readIndex().filter(item => item.id !== id);
       index.unshift(meta);
       saveIndex(index);
@@ -1118,6 +1143,7 @@ module.exports = {
   MAX_UPLOAD_BYTES,
   createEbookLibrary,
   decodeTextBuffer,
+  extractPdfPagePlainText,
   parsePlainOrMarkdown,
   sanitizeHtml,
   splitTextChapters,

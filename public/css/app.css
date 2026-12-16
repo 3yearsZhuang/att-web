@@ -471,7 +471,11 @@ button.badge.folder-badge:hover { background: rgba(255,212,121,.2); border-color
 .toast.success { border-color: var(--green); }
 .toast.error { border-color: var(--red); }
 /* 随机一题 & 闪烁高亮 */
-#btnRandom { margin-left: auto; border-style: dashed; border-color: var(--border); color: var(--fg2); }
+#btnRandom {
+  width: 100%; margin-left: 0; padding: 5px 12px; border-radius: 9px;
+  border-style: dashed; border-color: var(--border); color: var(--fg2);
+  text-align: center;
+}
 #btnRandom:hover { border-color: var(--green); color: var(--green); }
 @keyframes itemFlash { 0% { background: rgba(109,140,255,.38); border-color: rgba(109,140,255,.6); } 100% { background: transparent; } }
 .problem-item.flash { animation: itemFlash 1.1s ease-out 2; }

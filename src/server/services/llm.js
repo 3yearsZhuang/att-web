@@ -106,6 +106,36 @@ function canTryAnotherEndpoint(failure) {
     return failure.status === 400 && /(?:use|only supports?|unsupported endpoint).{0,60}(?:\bresponses\b|chat\/completions)/i.test(failure.detail);
 }
 
+// 将统一格式的消息块（text / image）转换为各协议需要的内容结构。
+// 图片块：{ type: 'image', mime: 'image/jpeg', data: '<base64>' }
+function convertMessageContent(protocol, content) {
+    if (typeof content === 'string' || !Array.isArray(content)) return content;
+    return content.map(block => {
+        if (!block || typeof block !== 'object') return block;
+        if (block.type === 'text') {
+            return { type: protocol === 'responses' ? 'input_text' : 'text', text: String(block.text ?? '') };
+        }
+        if (block.type === 'image') {
+            const mime = /^image\/(jpeg|png|webp)$/.test(String(block.mime || '')) ? block.mime : 'image/jpeg';
+            const data = String(block.data || '');
+            if (protocol === 'messages') {
+                return { type: 'image', source: { type: 'base64', media_type: mime, data } };
+            }
+            const url = `data:${mime};base64,${data}`;
+            if (protocol === 'responses') return { type: 'input_image', image_url: url };
+            return { type: 'image_url', image_url: { url } };
+        }
+        return block;
+    });
+}
+
+function convertMessages(protocol, messages) {
+    return (messages || []).map(message => ({
+        ...message,
+        content: convertMessageContent(protocol, message?.content),
+    }));
+}
+
 function buildChatBody(cfg, protocol, messages, maxTokens) {
     const body = { model: cfg.model, temperature: cfg.temperature };
     if (protocol === 'responses') return { ...body, input: messages, max_output_tokens: maxTokens };
@@ -160,7 +190,7 @@ async function llmChat(cfg, messages, maxTokens) {
     let failure;
     for (const protocol of endpoints.protocols) {
         for (const url of endpoints.urls(protocol)) {
-            let body = buildChatBody(cfg, protocol, messages, maxTokens);
+            let body = buildChatBody(cfg, protocol, convertMessages(protocol, messages), maxTokens);
             while (body) {
                 const response = await llmRequest('POST', url, endpoints.headers, body, 90000);
                 if (response.status >= 200 && response.status < 300) {
@@ -209,6 +239,8 @@ async function llmListModels(cfg) {
 }
 
 module.exports = {
+  convertMessageContent,
+  convertMessages,
   normalizeLLMConfig,
   getLLMConfig,
   llmEndpoints,

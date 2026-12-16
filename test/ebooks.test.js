@@ -203,6 +203,9 @@ test('ebook library renders PDF pages to local images with metadata', async () =
     assert.equal(book.chapters[0].title, '第 1 页');
     assert.equal(book.chapters[1].title, '第 2 页');
     assert.match(book.chapters[0].html, /class="pdf-page" data-page="1"/);
+    assert.equal(book.textPages.length, 2, 'PDF text layer is stored per page for AI quiz');
+    assert.match(book.textPages[0], /Hello world from page one/);
+    assert.match(book.textPages[1], /Another line on page two/);
     assert.match(book.chapters[0].html, /width="\d+" height="\d+"/);
     const match = /<img src="(\/api\/ebooks\/[a-z0-9]+\/assets\/[a-f0-9]{32}\.(?:webp|jpg))"/.exec(book.chapters[0].html);
     assert.ok(match, 'PDF page should be rendered to a local image');

@@ -3,6 +3,14 @@
 (() => {
   const STORAGE_KEY = 'att-library-v1';
   const UNFILED_KEY = '__unfiled__';
+  const BUILTIN_FOLDERS = [
+    { id: 'builtin-notes', name: '文件笔记', builtin: 'ebook' },
+    { id: 'builtin-videos', name: '视频', builtin: 'video' },
+    { id: 'builtin-problems', name: '题目', builtin: 'problem' },
+  ];
+  const BUILTIN_KINDS = new Set(['ebook', 'video', 'problem']);
+  const BUILTIN_ORDER = new Map(BUILTIN_FOLDERS.map((item, index) => [item.id, index]));
+  const BUILTIN_BY_ID = new Map(BUILTIN_FOLDERS.map(item => [item.id, item]));
 
   const library = {
     folders: [],
@@ -61,10 +69,13 @@
           if (!folder || typeof folder.id !== 'string' || !folder.id || seen.has(folder.id)) continue;
           if (typeof folder.name !== 'string' || !folder.name.trim()) continue;
           seen.add(folder.id);
+          const canonical = BUILTIN_BY_ID.get(folder.id);
+          const builtin = canonical ? canonical.builtin : (BUILTIN_KINDS.has(folder.builtin) ? folder.builtin : null);
           library.folders.push({
             id: folder.id,
             name: folder.name.trim().slice(0, 40),
-            parentId: typeof folder.parentId === 'string' && folder.parentId ? folder.parentId : null,
+            parentId: builtin ? null : (typeof folder.parentId === 'string' && folder.parentId ? folder.parentId : null),
+            ...(builtin ? { builtin } : {}),
           });
         }
         // 清理无效父级，避免循环引用
@@ -108,6 +119,24 @@
       library.videoFolders = {};
       library.collapsed = {};
     }
+    // 确保三类默认文件夹始终存在：文件笔记 / 视频 / 题目
+    let builtinsChanged = false;
+    for (const builtin of BUILTIN_FOLDERS) {
+      const existing = library.folders.find(folder => folder.id === builtin.id);
+      if (!existing) {
+        library.folders.push({ id: builtin.id, name: builtin.name, parentId: null, builtin: builtin.builtin });
+        builtinsChanged = true;
+      } else {
+        if (existing.builtin !== builtin.builtin) { existing.builtin = builtin.builtin; builtinsChanged = true; }
+        if (existing.parentId !== null) { existing.parentId = null; builtinsChanged = true; }
+      }
+    }
+    // 清理父级指向不存在文件夹的子文件夹
+    for (const folder of library.folders) {
+      if (folder.builtin) continue;
+      if (folder.parentId && !library.folders.some(item => item.id === folder.parentId)) folder.parentId = null;
+    }
+    if (builtinsChanged) saveLibrary();
   }
 
   function saveLibrary() {
@@ -126,10 +155,26 @@
     return library.folders.find(folder => folder.id === id) || null;
   }
 
+  function defaultFolderFor(kind) {
+    return library.folders.find(folder => folder.builtin === kind) || null;
+  }
+
+  function isFolderCompatible(kind, folderId) {
+    const folder = folderById(folderId);
+    return Boolean(folder && (!folder.builtin || folder.builtin === kind));
+  }
+
+  function sortFolders(a, b) {
+    const aOrder = BUILTIN_ORDER.has(a.id) ? BUILTIN_ORDER.get(a.id) : Infinity;
+    const bOrder = BUILTIN_ORDER.has(b.id) ? BUILTIN_ORDER.get(b.id) : Infinity;
+    if (aOrder !== bOrder) return aOrder - bOrder;
+    return a.name.localeCompare(b.name, 'zh-CN');
+  }
+
   function childFolders(parentId) {
     return library.folders
       .filter(folder => (folder.parentId || null) === (parentId || null))
-      .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+      .sort(sortFolders);
   }
 
   function folderPath(id) {
@@ -144,40 +189,43 @@
     return names.join(' / ');
   }
 
-  function folderForProblem(problemId) {
-    const folderId = library.problemFolders[String(problemId)];
+  function explicitFolderFor(kind, id) {
+    const map = folderMapForKind(kind);
+    const folderId = map[String(id)];
     return folderId && folderById(folderId) ? folderId : null;
+  }
+
+  // 未手动归类的条目按类型自动进入默认分类文件夹
+  function folderForKindItem(kind, id) {
+    return explicitFolderFor(kind, id) || defaultFolderFor(kind)?.id || null;
+  }
+
+  function folderForProblem(problemId) {
+    return folderForKindItem('problem', problemId);
   }
 
   function folderForEbook(ebookId) {
-    const folderId = library.ebookFolders[String(ebookId)];
-    return folderId && folderById(folderId) ? folderId : null;
+    return folderForKindItem('ebook', ebookId);
   }
 
   function folderForVideo(videoId) {
-    const folderId = library.videoFolders[String(videoId)];
-    return folderId && folderById(folderId) ? folderId : null;
+    return folderForKindItem('video', videoId);
   }
 
-  function currentFilter() {
-    const active = document.querySelector('.filter-btn[data-diff].active');
-    return active?.dataset?.diff || 'all';
-  }
-
-  function filterByDifficulty(problems) {
-    const diff = currentFilter();
-    return diff === 'all' ? problems : problems.filter(problem => problem.difficulty === diff);
+  function folderPathForKind(kind, id) {
+    const folderId = folderForKindItem(kind, id);
+    return folderId ? folderPath(folderId) : '未分类';
   }
 
   function allProblems() {
     return bridge()?.getProblems?.() || [];
   }
 
-  function folderItems(folderId, includeChildren = false, applyFilter = true) {
+  function folderItems(folderId, includeChildren = false) {
     const problems = [];
     const books = [];
     const videoItems = [];
-    const source = applyFilter ? filterByDifficulty(allProblems()) : allProblems();
+    const source = allProblems();
     const visit = (id) => {
       for (const problem of source) {
         if (folderForProblem(problem.id) === id) problems.push(problem);
@@ -225,16 +273,6 @@
 
   function currentKeyword() {
     return String($('searchInput')?.value || '').trim().toLowerCase();
-  }
-
-  function filterBarHtml() {
-    const diff = currentFilter();
-    if (diff === 'all') return '';
-    const label = { easy: '简单', medium: '中等', hard: '困难' }[diff] || diff;
-    return `<div class="lib-filter-bar">
-      <span>难度筛选：<b>${esc(label)}</b>（仅作用于题目）</span>
-      <button type="button" data-action="clear-filter">清除筛选</button>
-    </div>`;
   }
 
   function problemStatus(problem) {
@@ -314,17 +352,20 @@
       ? `<span class="lib-progress" title="已通过 ${solved} / ${recursive.problems.length} 题">${solved}/${recursive.problems.length}</span>`
       : '';
     const rowTitle = `${folder.name} · 共 ${total} 项（含子文件夹）· ${recursive.problems.length} 题 / ${recursive.books.length} 本 / ${recursive.videos.length} 个视频 · 已通过 ${solved} 题`;
+    const builtinTag = folder.builtin ? '<span class="lib-builtin-tag" title="默认分类文件夹，不可删除">默认</span>' : '';
+    const rowTitleFull = folder.builtin ? `默认分类「${folder.name}」· ${rowTitle}` : rowTitle;
     let html = `<div class="lib-group" data-group-folder="${esc(folder.id)}">
-      <div class="lib-row ${selectedFolderId === folder.id ? 'selected' : ''}" data-folder-id="${esc(folder.id)}" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" title="${esc(rowTitle)}">
+      <div class="lib-row ${selectedFolderId === folder.id ? 'selected' : ''} ${folder.builtin ? 'builtin' : ''}" data-folder-id="${esc(folder.id)}" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" title="${esc(rowTitleFull)}">
         <button class="lib-toggle" type="button" data-action="toggle-folder" aria-label="${collapsed ? '展开' : '收起'}文件夹">${hasChildren ? (collapsed ? '▸' : '▾') : '·'}</button>
         <span class="lib-folder-icon">${collapsed ? '📁' : '📂'}</span>
         <span class="lib-folder-name">${esc(folder.name)}</span>
+        ${builtinTag}
         ${progressHtml}
         <span class="lib-count" title="共 ${total} 项">${total}</span>
         <span class="lib-actions">
           <button type="button" data-action="new-subfolder" title="新建子文件夹">＋</button>
           <button type="button" data-action="rename-folder" title="重命名">✎</button>
-          <button type="button" data-action="delete-folder" title="删除文件夹">🗑</button>
+          ${folder.builtin ? '' : '<button type="button" data-action="delete-folder" title="删除文件夹">🗑</button>'}
         </span>
       </div>`;
     if (hasChildren) {
@@ -366,9 +407,7 @@
 
   function renderSearchResults(keyword) {
     const problems = allProblems();
-    const diff = currentFilter();
     const matchedProblems = problems.filter(problem => {
-      if (diff !== 'all' && problem.difficulty !== diff) return false;
       const haystack = [problem.title, problem.source || '', ...(problem.tags || [])].join(' ').toLowerCase();
       return haystack.includes(keyword);
     });
@@ -381,30 +420,32 @@
       return haystack.includes(keyword);
     });
     const total = matchedProblems.length + matchedBooks.length + matchedVideos.length;
-    const bar = filterBarHtml();
     if (!total) {
-      return bar + '<p class="lib-empty-hint" style="text-align:center">无匹配的题目、电子书或视频</p>';
+      return '<p class="lib-empty-hint" style="text-align:center">无匹配的题目、电子书或视频</p>';
     }
-    let html = bar + `<div class="lib-search-label">搜索结果 · ${total} 项（题目 ${matchedProblems.length} · 电子书 ${matchedBooks.length} · 视频 ${matchedVideos.length}）</div>`;
-    html += matchedProblems.map(problem => {
-      const folderId = folderForProblem(problem.id);
-      return problemRowHtml(problem, { folderHint: folderId ? folderPath(folderId) : '未分类' });
-    }).join('');
-    html += matchedBooks.map(book => {
-      const folderId = folderForEbook(book.id);
-      return ebookRowHtml(book, { folderHint: folderId ? folderPath(folderId) : '未分类' });
-    }).join('');
-    html += matchedVideos.map(video => {
-      const folderId = folderForVideo(video.id);
-      return videoRowHtml(video, { folderHint: folderId ? folderPath(folderId) : '未分类' });
-    }).join('');
+    let html = `<div class="lib-search-label">搜索结果 · ${total} 项（题目 ${matchedProblems.length} · 电子书 ${matchedBooks.length} · 视频 ${matchedVideos.length}）</div>`;
+    html += matchedProblems.map(problem => problemRowHtml(problem, { folderHint: folderPathForKind('problem', problem.id) })).join('');
+    html += matchedBooks.map(book => ebookRowHtml(book, { folderHint: folderPathForKind('ebook', book.id) })).join('');
+    html += matchedVideos.map(video => videoRowHtml(video, { folderHint: folderPathForKind('video', video.id) })).join('');
     return html;
   }
 
+  function importFolderFor(kind) {
+    if (selectedFolderId && isFolderCompatible(kind, selectedFolderId)) return selectedFolderId;
+    return defaultFolderFor(kind)?.id || null;
+  }
+
   function targetHintText() {
-    if (selectedFolderId === null) return '未选择文件夹：导入的电子书和视频会进入「未分类」';
-    if (selectedFolderId === '') return '当前目标：📥 未分类（点击文件夹可切换）';
-    return `当前目标：📁 ${folderPath(selectedFolderId) || '文件夹'}（导入电子书/视频会保存到这里）`;
+    if (!selectedFolderId || !folderById(selectedFolderId)) {
+      return '默认分类：题目 →「题目」，电子书 →「文件笔记」，视频 →「视频」';
+    }
+    const folder = folderById(selectedFolderId);
+    if (folder.builtin) {
+      const kindName = { problem: '题目', ebook: '电子书', video: '视频' }[folder.builtin];
+      const other = { problem: '电子书和视频', ebook: '视频和题目', video: '题目和电子书' }[folder.builtin];
+      return `当前目标：📁 ${folder.name}（${kindName}会导入到这里；${other}仍按默认分类）`;
+    }
+    return `当前目标：📁 ${folderPath(selectedFolderId) || '文件夹'}（题目、电子书和视频导入都会保存到这里）`;
   }
 
   function render() {
@@ -418,15 +459,13 @@
     if (selectedFolderId && selectedFolderId !== '' && !folderById(selectedFolderId)) selectedFolderId = null;
     const importButton = $('btnImportEbook');
     if (importButton) {
-      importButton.title = selectedFolderId === null
-        ? '导入 EPUB / PDF / TXT / Markdown / HTML 电子书；先点击文件夹可导入到该文件夹'
-        : `导入 EPUB / PDF / TXT / Markdown / HTML 电子书到「${selectedFolderId ? (folderPath(selectedFolderId) || '文件夹') : '未分类'}」`;
+      const target = importFolderFor('ebook');
+      importButton.title = `导入 EPUB / PDF / TXT / Markdown / HTML 电子书到「${target ? folderPath(target) : '文件笔记'}」`;
     }
     const importVideoButton = $('btnImportVideo');
     if (importVideoButton) {
-      importVideoButton.title = selectedFolderId === null
-        ? '导入 MP4 / WebM / OGV / MOV 视频；先点击文件夹可导入到该文件夹'
-        : `导入 MP4 / WebM / OGV / MOV 视频到「${selectedFolderId ? (folderPath(selectedFolderId) || '文件夹') : '未分类'}」`;
+      const target = importFolderFor('video');
+      importVideoButton.title = `导入 MP4 / WebM / OGV / MOV 视频到「${target ? folderPath(target) : '视频'}」`;
     }
     const targetHint = $('libraryTargetHint');
     if (targetHint) {
@@ -444,18 +483,14 @@
 
     const rootFolders = childFolders(null);
     const unfiled = unfiledItems();
-    let html = filterBarHtml();
-    html += rootFolders.map(folder => folderNodeHtml(folder)).join('');
+    let html = rootFolders.map(folder => folderNodeHtml(folder)).join('');
     html += unfiledNodeHtml(unfiled);
     const hasContent = rootFolders.length > 0 || unfiled.problems.length + unfiled.books.length + unfiled.videos.length > 0;
     if (!hasContent) {
-      const filterEmpty = currentFilter() !== 'all';
       html += `<div class="lib-empty-hint">
-        ${filterEmpty
-          ? '当前难度筛选下没有题目，点击上方「清除筛选」查看全部。'
-          : `还没有题目、电子书或视频。<br>
-        点击上方 <b>＋ 新建文件夹</b> 创建分类，再导入 <b>EPUB / PDF / TXT / Markdown / HTML</b> 电子书或 <b>MP4 / WebM / OGV / MOV</b> 视频；
-        新爬取的题目会出现在「未分类」中，可拖到任意文件夹，也可在「爬取」页直接指定保存文件夹。`}
+        还没有题目、电子书或视频。<br>
+        点击上方 <b>＋ 新建文件夹</b> 创建自定义分类，再导入 <b>EPUB / PDF / TXT / Markdown / HTML</b> 电子书或 <b>MP4 / WebM / OGV / MOV</b> 视频；
+        新爬取的题目会自动进入「题目」，你也可以把条目拖到自定义文件夹，或在「爬取」页直接指定保存文件夹。
       </div>`;
     }
     list.innerHTML = html;
@@ -581,7 +616,8 @@
   function assignProblems(problemIds, folderId) {
     const ids = Array.from(problemIds || []).filter(id => id !== null && id !== undefined);
     if (!ids.length) return 0;
-    const valid = folderId && folderById(folderId) ? folderId : null;
+    let valid = folderId && folderById(folderId) ? folderId : null;
+    if (valid && !isFolderCompatible('problem', valid)) valid = defaultFolderFor('problem')?.id || null;
     for (const id of ids) {
       const key = String(id);
       if (valid) library.problemFolders[key] = valid;
@@ -609,18 +645,20 @@
     if (!overlay || !list) return;
     const current = folderForKind(kind, id);
     title.textContent = kind === 'ebook' ? '移动电子书到文件夹' : (kind === 'video' ? '移动视频到文件夹' : '移动题目到文件夹');
-    const options = flattenFolders();
-    let html = `<button type="button" class="move-option ${current ? '' : 'current'}" data-move-folder="">
-      <span>📥</span><span class="move-path">未分类</span>${current ? '' : '<span class="move-check">当前位置</span>'}
+    const defaultFolder = defaultFolderFor(kind);
+    const options = flattenFolders().filter(({ folder }) => !folder.builtin || folder.builtin === kind);
+    let html = options.map(({ folder, path }) => {
+      const isDefault = folder.builtin === kind;
+      return `<button type="button" class="move-option ${current === folder.id ? 'current' : ''}" data-move-folder="${esc(folder.id)}">
+      <span>${isDefault ? '⭐' : '📁'}</span><span class="move-path">${esc(path)}${isDefault ? '（默认分类）' : ''}</span>${current === folder.id ? '<span class="move-check">当前位置</span>' : ''}
     </button>`;
-    html += options.map(({ folder, path }) => `<button type="button" class="move-option ${current === folder.id ? 'current' : ''}" data-move-folder="${esc(folder.id)}">
-      <span>📁</span><span class="move-path">${esc(path)}</span>${current === folder.id ? '<span class="move-check">当前位置</span>' : ''}
-    </button>`).join('');
+    }).join('');
     html += `<button type="button" class="move-option" data-move-new="1"><span>＋</span><span class="move-path">新建文件夹并移动过去…</span></button>`;
     list.innerHTML = html;
     overlay.classList.add('show');
     overlay.dataset.kind = kind;
     overlay.dataset.id = String(id);
+    void defaultFolder;
   }
 
   function closeMoveDialog() {
@@ -628,19 +666,28 @@
   }
 
   function moveItem(kind, id, folderId) {
+    if (folderId && folderById(folderId) && !isFolderCompatible(kind, folderId)) {
+      toast('默认分类文件夹只接收对应类型的条目，请选择自定义文件夹', 'error');
+      return;
+    }
     assignItem(kind, id, folderId);
     if (folderId) delete library.collapsed[folderId];
     render();
     if (kind === 'problem') notifyProblemFolderChanged();
     else if (kind === 'video') window.ATTVideoPlayer?.refreshHeader?.();
     else window.ATTEbookReader?.refreshHeader?.();
-    const name = folderId ? folderPath(folderId) : '未分类';
+    const targetId = folderId && folderById(folderId) ? folderId : defaultFolderFor(kind)?.id;
+    const name = targetId ? folderPath(targetId) : '默认分类';
     toast(`已移动到「${name}」`, 'success');
   }
 
   function deleteFolder(folderId) {
     const folder = folderById(folderId);
     if (!folder) return;
+    if (folder.builtin) {
+      toast('默认分类文件夹不能删除，可以重命名或在其下新建子文件夹', 'error');
+      return;
+    }
     const childIds = library.folders.filter(item => item.parentId === folderId).map(item => item.id);
     const extra = childIds.length ? `其中的 ${childIds.length} 个子文件夹会移到上一级` : '其中的题目、电子书和视频会移到上一级';
     if (!confirm(`确定删除文件夹「${folder.name}」吗？${extra}，不会被删除。`)) return;
@@ -714,7 +761,8 @@
     const originalText = button?.textContent || '导入电子书';
     if (button) { button.disabled = true; button.textContent = '导入中…'; }
     const requestedFolder = targetFolderId === undefined ? selectedFolderId : targetFolderId;
-    const folderId = requestedFolder && folderById(requestedFolder) ? requestedFolder : null;
+    const folderId = requestedFolder && isFolderCompatible('ebook', requestedFolder)
+      ? requestedFolder : (defaultFolderFor('ebook')?.id || null);
     let importedCount = 0;
     try {
       for (const file of files) {
@@ -841,7 +889,8 @@
     const originalText = button?.textContent || '导入视频';
     if (button) { button.disabled = true; button.textContent = '上传中…'; }
     const requestedFolder = targetFolderId === undefined ? selectedFolderId : targetFolderId;
-    const folderId = requestedFolder && folderById(requestedFolder) ? requestedFolder : null;
+    const folderId = requestedFolder && isFolderCompatible('video', requestedFolder)
+      ? requestedFolder : (defaultFolderFor('video')?.id || null);
     let importedCount = 0;
     try {
       for (const file of files) {
@@ -940,10 +989,6 @@
     if (actionButton) {
       event.stopPropagation();
       const action = actionButton.dataset.action;
-      if (action === 'clear-filter') {
-        document.querySelector('.filter-btn[data-diff="all"]')?.click();
-        return;
-      }
       const group = actionButton.closest('[data-group-folder]');
       const folderId = group?.querySelector('.lib-row')?.dataset.folderId ?? null;
       const item = actionButton.closest('.lib-item');
@@ -1072,6 +1117,10 @@
       } catch { /* ignore */ }
     }
     if (!payload || !payload.kind || payload.id == null) return;
+    if (folderId && folderById(folderId) && !isFolderCompatible(payload.kind, folderId)) {
+      toast('默认分类文件夹只接收对应类型的条目，请拖到自定义文件夹', 'error');
+      return;
+    }
     const current = folderForKind(payload.kind, payload.id);
     if ((current || '') === (folderId || '')) return;
     if (folderId === '') {
@@ -1085,7 +1134,8 @@
     if (payload.kind === 'problem') notifyProblemFolderChanged();
     else if (payload.kind === 'video') window.ATTVideoPlayer?.refreshHeader?.();
     else window.ATTEbookReader?.refreshHeader?.();
-    const name = folderId ? folderPath(folderId) : '未分类';
+    const targetId = folderId || defaultFolderFor(payload.kind)?.id;
+    const name = targetId ? folderPath(targetId) : '默认分类';
     toast(`已移动到「${name}」`, 'success');
   }
 
@@ -1186,8 +1236,6 @@
     if (input && input.value) {
       input.value = '';
     }
-    const allButton = document.querySelector('.filter-btn[data-diff="all"]');
-    if (allButton && !allButton.classList.contains('active')) allButton.click();
   }
 
   function revealEbook(ebookId) {
@@ -1263,7 +1311,7 @@
   function getFolderStats() {
     const rows = [];
     const collect = (folder, depth) => {
-      const recursive = folderItems(folder.id, true, false);
+      const recursive = folderItems(folder.id, true);
       if (recursive.problems.length || recursive.books.length || recursive.videos.length) {
         rows.push({
           id: folder.id,
@@ -1279,7 +1327,7 @@
       for (const child of childFolders(folder.id)) collect(child, depth + 1);
     };
     for (const folder of childFolders(null)) collect(folder, 0);
-    const unfiled = folderItems(null, false, false);
+    const unfiled = folderItems(null, false);
     if (unfiled.problems.length || unfiled.books.length || unfiled.videos.length) {
       rows.push({
         id: '',
@@ -1349,7 +1397,13 @@
   }
 
   function listFolders() {
-    return flattenFolders().map(({ folder, path, depth }) => ({ id: folder.id, name: folder.name, path, depth }));
+    return flattenFolders().map(({ folder, path, depth }) => ({
+      id: folder.id,
+      name: folder.name,
+      path,
+      depth,
+      builtin: folder.builtin || null,
+    }));
   }
 
   function openEbookById(ebookId) {
@@ -1388,6 +1442,7 @@
     getContinueReading,
     getContinueWatching,
     getSelectedFolderId: () => selectedFolderId,
+    getDefaultFolderId: (kind) => defaultFolderFor(kind)?.id || null,
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

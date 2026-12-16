@@ -300,7 +300,10 @@
   }
 
   function hide() {
-    if (current) saveProgress(true);
+    if (current) {
+      saveProgress(true);
+      window.ATTStudyQuiz?.hide?.();
+    }
     const video = videoEl();
     if (video) {
       try { video.pause(); } catch { /* ignore */ }
@@ -363,6 +366,7 @@
 
     document.addEventListener('keydown', (event) => {
       if (!isOpen()) return;
+      if (window.ATTStudyQuiz?.isOpen?.()) return;
       const target = event.target;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       if (document.querySelector('.modal-overlay.show')) return;
@@ -398,6 +402,19 @@
     refreshHeader: () => { if (current) updateHeader(); },
     forgetProgress,
     getCurrentId: () => current?.meta?.id || null,
+    getContext: () => {
+      if (!current) return null;
+      const el = videoEl();
+      const duration = el && Number.isFinite(el.duration) && el.duration > 0
+        ? el.duration : (Number(current.meta.duration) || 0);
+      const currentTime = el && Number.isFinite(el.currentTime) ? el.currentTime : 0;
+      return {
+        id: current.meta.id,
+        title: current.meta.title || '视频',
+        currentTime,
+        duration,
+      };
+    },
     isOpen,
   });
 

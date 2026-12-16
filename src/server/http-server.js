@@ -5,6 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 const { IMAGE_FILE_PATTERN, ROUTE_PREFIX } = require('./services/problem-images');
+const { StudyQuizError, extractEbookMaterial, extractVideoMaterial } = require('./services/study-quiz');
 const { VideoError, parseRangeHeader } = require('./services/videos');
 
 const MIME_TYPES = {
@@ -294,6 +295,79 @@ async function handleVideoRequest(request, response, requestUrl, library) {
   }
 }
 
+async function handleStudyQuizRequest(request, response, requestUrl, options) {
+  const sendJson = (statusCode, payload, extraHeaders) => writeJson(response, statusCode, payload, extraHeaders, request.method === 'HEAD');
+  if (requestUrl.pathname !== '/api/study-quiz') {
+    sendJson(404, { ok: false, error: 'Not Found' });
+    return;
+  }
+  if (request.method !== 'POST') {
+    sendJson(405, { ok: false, error: 'Method Not Allowed' }, { Allow: 'POST' });
+    return;
+  }
+  if (!options.studyQuiz) {
+    sendJson(503, { ok: false, error: 'AI 问答服务不可用' });
+    return;
+  }
+  let body;
+  try {
+    const raw = await readRequestBody(request, 16 * 1024 * 1024);
+    body = JSON.parse(raw.toString('utf8') || '{}');
+  } catch (error) {
+    const tooLarge = error?.statusCode === 413;
+    sendJson(tooLarge ? 413 : 400, {
+      ok: false,
+      error: tooLarge ? '请求内容过大：请减少抽取的画面数量后重试' : '请求内容不是有效的 JSON',
+    });
+    return;
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    sendJson(400, { ok: false, error: '请求参数无效' });
+    return;
+  }
+  const kind = body.kind;
+  if (kind !== 'ebook' && kind !== 'video') {
+    sendJson(400, { ok: false, error: '请求参数无效：kind 必须为 ebook 或 video' });
+    return;
+  }
+  try {
+    let prepared;
+    if (kind === 'ebook') {
+      const id = String(body.ebookId || '');
+      if (!/^[a-z0-9]{8,32}$/.test(id)) {
+        sendJson(400, { ok: false, error: '电子书 ID 无效' });
+        return;
+      }
+      if (!options.ebookLibrary) {
+        sendJson(503, { ok: false, error: '电子书服务不可用' });
+        return;
+      }
+      const book = options.ebookLibrary.get(id);
+      const material = extractEbookMaterial(book, body);
+      prepared = { kind, title: book.meta?.title || '电子书', ...material };
+    } else {
+      const material = extractVideoMaterial(body);
+      prepared = { kind, ...material };
+    }
+    const result = await options.studyQuiz.generate({
+      ...prepared,
+      count: body.count,
+      llmConfig: body.llmConfig && typeof body.llmConfig === 'object' ? body.llmConfig : null,
+    });
+    sendJson(200, {
+      ok: true,
+      questions: result.questions,
+      label: prepared.label,
+      meta: prepared.meta || {},
+    });
+  } catch (error) {
+    const status = Number.isInteger(error?.statusCode) ? error.statusCode : 500;
+    let message = 'AI 问答生成失败，请稍后重试';
+    if (error instanceof StudyQuizError || error?.name === 'EbookError') message = error.message;
+    sendJson(status, { ok: false, error: message });
+  }
+}
+
 function startHttpServer(options) {
   const publicDirectory = path.resolve(options.publicDir);
   const problemFile = path.resolve(options.dataDir, 'problems.json');
@@ -305,6 +379,14 @@ function startHttpServer(options) {
     } catch {
       response.writeHead(400);
       response.end('Bad Request');
+      return;
+    }
+
+    if (requestUrl.pathname === '/api/study-quiz') {
+      handleStudyQuizRequest(request, response, requestUrl, options).catch(() => {
+        if (!response.headersSent) writeJson(response, 500, { ok: false, error: 'AI 问答生成失败，请稍后重试' }, {}, request.method === 'HEAD');
+        else response.destroy();
+      });
       return;
     }
 

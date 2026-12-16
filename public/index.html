@@ -44,20 +44,16 @@
       <button type="button" class="sidebar-countdown" id="sidebarCountdown" hidden></button>
     </div>
       <div class="sidebar-filters" id="filters">
-        <button class="filter-btn active" data-diff="all">全部</button>
-        <button class="filter-btn" data-diff="easy">简单</button>
-        <button class="filter-btn" data-diff="medium">中等</button>
-        <button class="filter-btn" data-diff="hard">困难</button>
-        <button class="filter-btn" id="btnRandom" title="从「没写过」（未AC且未尝试）的题里随机抽一题，本地抽取，无需评测服务">🎲 随机一题</button>
+        <button class="filter-btn" id="btnRandom" type="button" title="从「没写过」（未AC且未尝试）的题里随机抽一题，本地抽取，无需评测服务">🎲 随机一题</button>
       </div>
       <div class="library-toolbar">
-        <button class="btn btn-ghost btn-sm" id="btnNewFolder" type="button" title="新建文件夹，用于整理题目和电子书">＋ 新建文件夹</button>
-        <button class="btn btn-ghost btn-sm" id="btnImportEbook" type="button" title="导入 EPUB / PDF / TXT / Markdown / HTML 电子书，保存到所选文件夹">导入电子书</button>
+        <button class="btn btn-ghost btn-sm" id="btnNewFolder" type="button" title="新建自定义文件夹，用于进一步整理题目、电子书和视频">＋ 新建文件夹</button>
+        <button class="btn btn-ghost btn-sm" id="btnImportEbook" type="button" title="导入 EPUB / PDF / TXT / Markdown / HTML 电子书，默认保存到「文件笔记」">导入电子书</button>
         <input type="file" id="ebookFileInput" accept=".epub,.pdf,.html,.htm,.txt,.md,.markdown" multiple hidden>
-        <button class="btn btn-ghost btn-sm" id="btnImportVideo" type="button" title="导入 MP4 / WebM / OGV / MOV 视频，保存到所选文件夹">导入视频</button>
+        <button class="btn btn-ghost btn-sm" id="btnImportVideo" type="button" title="导入 MP4 / WebM / OGV / MOV 视频，默认保存到「视频」">导入视频</button>
         <input type="file" id="videoFileInput" accept=".mp4,.m4v,.webm,.ogv,.ogg,.mov,video/*" multiple hidden>
       </div>
-      <div class="lib-target-hint" id="libraryTargetHint">未选择文件夹：导入的电子书和视频会进入「未分类」</div>
+      <div class="lib-target-hint" id="libraryTargetHint">默认分类：题目 →「题目」，电子书 →「文件笔记」，视频 →「视频」</div>
     <div class="problem-list library-tree" id="problemList" aria-label="资料库"></div>
   </div>
 
@@ -198,6 +194,7 @@
                 </select>
                 <button class="btn btn-ghost btn-sm" id="btnReaderPrev" type="button">上一章</button>
                 <button class="btn btn-primary btn-sm" id="btnReaderNext" type="button">下一章</button>
+                <button class="btn btn-quiz btn-sm" id="btnReaderQuiz" type="button" title="用 AI 根据所选页码/章节生成记忆问答">🧠 AI 出题</button>
                 <button class="btn btn-ghost btn-sm" id="btnReaderLocate" type="button" title="关闭阅读器并在左侧资料库中定位这本书">📁 定位</button>
                 <button class="btn btn-ghost btn-sm" id="btnReaderClose" type="button" title="关闭阅读器，返回欢迎页">✕ 关闭</button>
               </div>
@@ -223,6 +220,7 @@
             <div class="reader-toolbar-actions">
               <button class="btn btn-ghost btn-sm" id="btnVideoBack10" type="button" title="后退 10 秒">−10s</button>
               <button class="btn btn-ghost btn-sm" id="btnVideoForward10" type="button" title="前进 10 秒">+10s</button>
+              <button class="btn btn-quiz btn-sm" id="btnVideoQuiz" type="button" title="用 AI 根据所选视频片段生成记忆问答">🧠 AI 出题</button>
               <button class="btn btn-ghost btn-sm" id="btnVideoLocate" type="button" title="关闭播放器并在左侧资料库中定位这个视频">📁 定位</button>
               <button class="btn btn-ghost btn-sm" id="btnVideoClose" type="button" title="关闭播放器，返回欢迎页">✕ 关闭</button>
             </div>
@@ -361,7 +359,7 @@
             </div>
           </div>
           <div class="settings-section">
-            <h3>LLM 接口（AI 造数据 / 口胡挑战 / 外部模型）</h3>
+            <h3>LLM 接口（AI 造数据 / 记忆问答 / 口胡挑战 / 翻译 / 外部模型）</h3>
             <div class="settings-row">
               <label>服务商预设</label>
               <select class="inputbox" id="llmProvider" style="width:250px">
@@ -449,8 +447,9 @@
               支持 C++、C、Python、Java 四种语言的编译运行和自动评测。<br>
               支持题面翻译、通用语言翻译器和整页界面语言切换（免费引擎或 AI）。<br>
               口胡挑战会把明确口述严格转换为代码，并由独立审查阻止擅自补全思路。<br>
-              内置 130+ 道精选算法题，支持用户导入自定义题目；侧栏资料库可按文件夹整理题目、电子书与视频，爬取题目时可直接指定保存到某个文件夹。<br>
+              内置 130+ 道精选算法题，支持用户导入自定义题目；侧栏资料库默认分为「文件笔记」「视频」「题目」三类文件夹，也可继续新建自定义文件夹，爬取题目时可直接指定保存到某个文件夹。<br>
               支持导入 EPUB / PDF / TXT / Markdown / HTML 电子书，内置阅读器可记住阅读进度与字号；支持导入 MP4 / WebM / OGV / MOV 视频并记住播放进度。<br>
+              阅读电子书或观看视频时，可点击「🧠 AI 出题」选择页码 / 章节或视频片段，调用已配置的模型生成记忆问答并保存复习进度。<br>
               统计页提供学习热力图（按天统计提交与新通过题数）与考试/比赛倒计时，可查看各文件夹的完成进度。<br>
               做题数据默认保存在本机。联网拉题和调用模型时，只会向对应服务发送所需信息。
             </p>
@@ -514,6 +513,49 @@
     </div>
   </div>
 </div>
+
+<!-- AI 记忆问答侧边抽屉 -->
+<aside class="quiz-drawer" id="quizPanel" hidden aria-hidden="true" aria-label="AI 记忆问答">
+  <div class="quiz-head">
+    <div class="quiz-head-title">
+      <span class="quiz-head-icon">🧠</span>
+      <div class="quiz-head-text">
+        <b>AI 记忆问答</b>
+        <span class="quiz-head-sub" id="quizSourceLabel"></span>
+      </div>
+    </div>
+    <button class="quiz-close" id="btnQuizClose" type="button" title="关闭 AI 问答" aria-label="关闭 AI 问答">×</button>
+  </div>
+  <div class="quiz-body">
+    <section class="quiz-section quiz-setup">
+      <div id="quizScopeFields"></div>
+      <div class="quiz-row">
+        <label class="quiz-label" for="quizCountSelect">题目数量</label>
+        <select id="quizCountSelect" class="quiz-select">
+          <option value="3">3 题</option>
+          <option value="5" selected>5 题</option>
+          <option value="8">8 题</option>
+          <option value="10">10 题</option>
+        </select>
+      </div>
+      <div class="quiz-video-options" id="quizVideoOptions" hidden>
+        <label class="quiz-check"><input type="checkbox" id="quizUseFrames" checked> 自动抽取视频画面交给 AI（需模型支持图片输入）</label>
+        <label class="quiz-label" for="quizNotesInput">补充文字 / 字幕 / 笔记（可选）</label>
+        <textarea id="quizNotesInput" class="quiz-textarea" maxlength="4000" placeholder="如果模型不支持图片，或视频主要是讲解，可粘贴字幕、讲义或自己的笔记，AI 会据此出题；勾选画面抽帧时会一起参考。"></textarea>
+      </div>
+      <div class="quiz-hint" id="quizRangeHint"></div>
+      <button type="button" class="btn btn-primary quiz-generate" id="btnQuizGenerate">✨ 生成问答</button>
+      <div class="quiz-status" id="quizStatus" role="status" aria-live="polite"></div>
+    </section>
+    <section class="quiz-section quiz-sets" id="quizSetsSection">
+      <div class="quiz-sets-head">
+        <span>已生成的问答</span>
+        <span class="quiz-mastery-summary" id="quizMasterySummary"></span>
+      </div>
+      <div id="quizSets"></div>
+    </section>
+  </div>
+</aside>
 
 <!-- 新建 / 编辑倒计时弹窗 -->
 <div class="modal-overlay" id="countdownDialogOverlay">
@@ -662,6 +704,7 @@
   <script src="js/library.js" defer></script>
   <script src="js/ebook-reader.js" defer></script>
   <script src="js/video-player.js" defer></script>
+  <script src="js/study-quiz.js" defer></script>
   <script src="js/kouhu.js" defer></script>
   <script src="js/translate.js" defer></script>
   <script src="js/ui-language.js" defer></script>

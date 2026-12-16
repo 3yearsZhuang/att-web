@@ -413,6 +413,7 @@
       return;
     }
     saveProgress();
+    window.ATTStudyQuiz?.hide?.();
     current = { meta: data.meta || meta, chapters };
     pdfMode = current.meta.format === 'pdf' && chapters.some(chapter => /class="pdf-page"/.test(String(chapter.html || '')));
     pdfPageEls = [];
@@ -484,6 +485,7 @@
 
   function hide() {
     if (!isOpen()) return;
+    window.ATTStudyQuiz?.hide?.();
     saveProgress();
     const readerView = $('readerView');
     if (readerView) readerView.hidden = true;
@@ -601,6 +603,7 @@
     });
     document.addEventListener('keydown', (event) => {
       if (!isOpen()) return;
+      if (window.ATTStudyQuiz?.isOpen?.()) return;
       const target = event.target;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       if (document.querySelector('.modal-overlay.show')) return;
@@ -619,6 +622,25 @@
     refreshHeader: () => { if (current) updateHeader(); },
     getCurrentId: () => current?.meta?.id || null,
     getMode: () => (pdfMode ? 'pdf' : 'text'),
+    getContext: () => {
+      if (!current) return null;
+      const meta = current.meta || {};
+      const chapters = current.chapters || [];
+      return {
+        id: meta.id,
+        title: meta.title || '电子书',
+        format: meta.format || 'txt',
+        pdfMode,
+        page: currentPage,
+        pageCount: Math.max(pdfPageCount || Number(meta.pageCount) || 0, chapters.length),
+        chapter: Math.min(chapters.length, Math.max(1, chapterIndex + 1)),
+        chapterCount: chapters.length,
+        chapters: chapters.map((chapter, index) => ({
+          index: index + 1,
+          title: chapter.title || `第 ${index + 1} 章`,
+        })),
+      };
+    },
     isOpen,
   });
 

@@ -12,6 +12,7 @@ const { createKouhuService } = require('./services/kouhu');
 const llm = require('./services/llm');
 const luogu = require('./services/luogu');
 const { createProblemImageCache } = require('./services/problem-images');
+const { createStudyQuizService } = require('./services/study-quiz');
 const { createTestGenerator } = require('./services/test-generator');
 const { createTestStore } = require('./services/test-store');
 const { createTranslator } = require('./services/translator');
@@ -32,6 +33,7 @@ async function startApplication(overrides = {}) {
   const imageCache = overrides.imageCache || createProblemImageCache({ dataDir: config.dataDir, logger });
   const ebookLibrary = overrides.ebookLibrary || createEbookLibrary({ dataDir: config.dataDir, logger });
   const videoLibrary = overrides.videoLibrary || createVideoLibrary({ dataDir: config.dataDir, logger });
+  const studyQuiz = overrides.studyQuiz || createStudyQuizService({ llmChat: overrides.llmChat || llm.llmChat });
   evaluator.setTmpDirectory(config.tmpDir);
 
   const websocket = await startWebSocketServer({
@@ -59,6 +61,7 @@ async function startApplication(overrides = {}) {
       imageDirectory: imageCache.directory,
       port: config.httpPort,
       publicDir: config.publicDir,
+      studyQuiz,
       version: config.version,
       videoLibrary,
     });
