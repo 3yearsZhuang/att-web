@@ -145,8 +145,18 @@
 .move-empty { font-size: 12px; color: var(--fg3); padding: 10px 4px; }
 
 /* ===== 电子书阅读器 ===== */
-.reader-view { flex: 1; display: flex; overflow: hidden; min-width: 0; }
+.reader-view { flex: 1; display: flex; overflow: hidden; min-width: 0; background: var(--bg); }
 .reader-view[hidden] { display: none; }
+.reader-view.reader-theme-sepia {
+  --bg: #f6efe0; --bg2: #efe6d2; --bg3: #e7dcc4;
+  --fg: #2f2a22; --fg2: #5b5244; --fg3: #8a7f6c;
+  --border: #d8ccb4; --border2: #c9bca0;
+}
+.reader-view.reader-theme-light {
+  --bg: #ffffff; --bg2: #f5f6f8; --bg3: #eceef2;
+  --fg: #1d2330; --fg2: #4a5266; --fg3: #8a92a6;
+  --border: #e1e5ee; --border2: #cfd5e2;
+}
 .reader-toc {
   width: 240px; flex-shrink: 0; display: flex; flex-direction: column;
   border-right: 1px solid var(--border); background: var(--bg2); min-height: 0;
@@ -182,11 +192,29 @@
 .reader-toolbar-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .reader-toolbar-actions .btn { white-space: nowrap; }
 .reader-toolbar-actions .btn:disabled { opacity: .35; cursor: not-allowed; }
-.reader-scroll { flex: 1; overflow-y: auto; padding: 30px 28px 90px; min-height: 0; scroll-behavior: smooth; }
+.reader-toolbar-actions select { max-width: 112px; min-width: 0; }
+.reader-control-group { display: inline-flex; align-items: center; gap: 6px; }
+.reader-control-group[hidden] { display: none; }
+.reader-control-label { font-size: 12px; color: var(--fg3); }
+.reader-page-jump { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--fg2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reader-page-jump input {
+  width: 50px; background: var(--bg3); color: var(--fg); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px 4px; font-size: 12px; text-align: center; font-family: inherit; outline: none;
+}
+.reader-page-jump input:focus { border-color: var(--accent); }
+.reader-scroll { flex: 1; overflow-y: auto; padding: 30px 28px 90px; min-height: 0; scroll-behavior: smooth; background: var(--bg); }
+.reader-scroll.pdf-mode { overflow-x: auto; }
 .reader-content {
-  max-width: 840px; margin: 0 auto; color: var(--fg);
+  max-width: var(--reader-width, 840px); margin: 0 auto; color: var(--fg);
   font-size: var(--reader-font-size, 17px); line-height: 1.9;
   word-wrap: break-word; overflow-wrap: anywhere;
+}
+.reader-content[data-width="narrow"] { --reader-width: 680px; }
+.reader-content[data-width="normal"] { --reader-width: 840px; }
+.reader-content[data-width="wide"] { --reader-width: 1060px; }
+.reader-notice {
+  margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; font-size: 12.5px; line-height: 1.6;
+  color: var(--yellow); background: rgba(255,212,121,.1); border: 1px solid rgba(255,212,121,.3);
 }
 .reader-content h1, .reader-content h2, .reader-content h3, .reader-content h4 {
   line-height: 1.4; margin: 1.3em 0 .7em; color: var(--fg); font-weight: 700;
@@ -196,11 +224,31 @@
 .reader-content h3 { font-size: 1.15em; }
 .reader-content p { margin: 0 0 .9em; }
 .reader-content img { max-width: 100%; height: auto; display: block; margin: 1.1em auto; border-radius: 6px; }
-.reader-content .pdf-page { margin: 0 0 16px; }
+.reader-content.pdf-mode { max-width: none; line-height: 1.9; }
+.reader-content .pdf-page { position: relative; margin: 0 auto 16px; }
 .reader-content .pdf-page img {
-  width: 100%; max-width: 900px; margin: 0 auto; border-radius: 4px;
-  background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.35);
+  width: 100%; max-width: 900px; height: auto; margin: 0 auto; border-radius: 4px;
+  background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.35); display: block;
 }
+.reader-content.pdf-mode[data-zoom="75"] .pdf-page img { width: 615px; max-width: none; }
+.reader-content.pdf-mode[data-zoom="100"] .pdf-page img { width: 820px; max-width: none; }
+.reader-content.pdf-mode[data-zoom="125"] .pdf-page img { width: 1025px; max-width: none; }
+.reader-content.pdf-mode[data-zoom="150"] .pdf-page img { width: 1230px; max-width: none; }
+.reader-content.pdf-mode[data-zoom="200"] .pdf-page img { width: 1640px; max-width: none; }
+.reader-content .pdf-page-failed {
+  min-height: 340px; display: flex; align-items: center; justify-content: center;
+  background: var(--bg3); border: 1px dashed var(--border2); border-radius: 8px; cursor: pointer;
+}
+.reader-content .pdf-page-failed img { display: none; }
+.reader-content .pdf-page-failed::after { content: '页面加载失败，点击重试'; color: var(--fg2); font-size: 13px; }
+.reader-content .pdf-page-text {
+  max-width: 900px; margin: 0 auto 16px; padding: 22px 26px; background: #fff; color: #1d2330;
+  border-radius: 4px; box-shadow: 0 2px 14px rgba(0,0,0,.35); font-size: 15px; line-height: 1.8;
+}
+.reader-content .pdf-page-note {
+  font-size: 11.5px; color: #7a8296; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #e6e9f0;
+}
+.reader-content .pdf-page-error .pdf-page-note { margin: 0; border: none; }
 .reader-content a { color: var(--accent2); text-decoration: underline; text-underline-offset: 2px; }
 .reader-content blockquote {
   margin: 1em 0; padding: 8px 16px; border-left: 3px solid var(--accent);

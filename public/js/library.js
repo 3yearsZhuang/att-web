@@ -1028,9 +1028,15 @@
         if (!best || entry.updatedAt > best.entry.updatedAt) best = { book, entry };
       }
       if (!best) return null;
+      const isPdf = best.book.format === 'pdf';
+      const chapter = Number.isInteger(best.entry.chapter) ? best.entry.chapter : 0;
+      const page = Number.isInteger(best.entry.pdfPage) ? best.entry.pdfPage : chapter;
       return {
         ebook: best.book,
-        chapter: Number.isInteger(best.entry.chapter) ? best.entry.chapter : 0,
+        chapter,
+        index: isPdf ? page : chapter,
+        total: isPdf ? (best.book.pageCount || best.book.chapterCount || 0) : (best.book.chapterCount || 0),
+        unit: isPdf ? '页' : '章',
         percent: Number.isFinite(best.entry.scroll) ? Math.round(best.entry.scroll * 100) : 0,
       };
     } catch {

@@ -572,8 +572,9 @@ function renderWelcome() {
     </button>`);
   }
   if (continueReading?.ebook) {
-    const totalChapters = continueReading.ebook.chapterCount || '?';
-    const chapterLabel = `第 ${continueReading.chapter + 1} / ${totalChapters} 章`;
+    const totalUnits = continueReading.total || continueReading.ebook.chapterCount || '?';
+    const unit = continueReading.unit || '章';
+    const chapterLabel = `第 ${(continueReading.index ?? continueReading.chapter) + 1} / ${totalUnits} ${unit}`;
     recent.push(`<button type="button" class="welcome-recent-item" data-welcome-action="continue-ebook" data-id="${escapeHtml(continueReading.ebook.id)}">
       <span class="welcome-recent-tag green">继续阅读</span>
       <span class="welcome-recent-title">《${escapeHtml(continueReading.ebook.title)}》 · ${chapterLabel}${continueReading.percent ? ` · ${continueReading.percent}%` : ''}</span>

@@ -197,10 +197,13 @@ test('ebook library renders PDF pages to local images with metadata', async () =
     assert.equal(meta.title, 'Algorithm Notes PDF');
     assert.equal(meta.author, 'Tester');
     assert.equal(meta.chapterCount, 2);
+    assert.equal(meta.renderMode, 'image');
+    assert.equal(meta.pageCount, 2);
     const book = library.get(meta.id);
     assert.equal(book.chapters[0].title, '第 1 页');
     assert.equal(book.chapters[1].title, '第 2 页');
     assert.match(book.chapters[0].html, /class="pdf-page" data-page="1"/);
+    assert.match(book.chapters[0].html, /width="\d+" height="\d+"/);
     const match = /<img src="(\/api\/ebooks\/[a-z0-9]+\/assets\/[a-f0-9]{32}\.(?:webp|jpg))"/.exec(book.chapters[0].html);
     assert.ok(match, 'PDF page should be rendered to a local image');
     const fileName = match[1].split('/').pop();

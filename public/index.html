@@ -165,8 +165,34 @@
               <select id="readerChapterSelect" aria-label="选择章节"></select>
               <span class="reader-progress" id="readerProgress"></span>
               <div class="reader-toolbar-actions">
-                <button class="btn btn-ghost btn-sm" id="btnReaderFontDown" type="button" title="减小正文字号">A−</button>
-                <button class="btn btn-ghost btn-sm" id="btnReaderFontUp" type="button" title="增大正文字号">A+</button>
+                <span class="reader-control-group" id="readerPdfControls" hidden>
+                  <label class="reader-control-label" for="readerZoomSelect">缩放</label>
+                  <select id="readerZoomSelect" title="页面缩放" aria-label="页面缩放">
+                    <option value="fit">适应宽度</option>
+                    <option value="75">75%</option>
+                    <option value="100">100%</option>
+                    <option value="125">125%</option>
+                    <option value="150">150%</option>
+                    <option value="200">200%</option>
+                  </select>
+                  <span class="reader-page-jump">
+                    第 <input id="readerPageInput" type="number" min="1" value="1" inputmode="numeric" aria-label="跳转到页码"> / <span id="readerPageTotal">1</span> 页
+                  </span>
+                </span>
+                <span class="reader-control-group" id="readerTextControls">
+                  <button class="btn btn-ghost btn-sm" id="btnReaderFontDown" type="button" title="减小正文字号">A−</button>
+                  <button class="btn btn-ghost btn-sm" id="btnReaderFontUp" type="button" title="增大正文字号">A+</button>
+                  <select id="readerWidthSelect" title="阅读宽度" aria-label="阅读宽度">
+                    <option value="narrow">窄栏</option>
+                    <option value="normal">标准</option>
+                    <option value="wide">宽栏</option>
+                  </select>
+                </span>
+                <select id="readerThemeSelect" title="阅读主题" aria-label="阅读主题">
+                  <option value="dark">深色</option>
+                  <option value="sepia">护眼米黄</option>
+                  <option value="light">浅色</option>
+                </select>
                 <button class="btn btn-ghost btn-sm" id="btnReaderPrev" type="button">上一章</button>
                 <button class="btn btn-primary btn-sm" id="btnReaderNext" type="button">下一章</button>
                 <button class="btn btn-ghost btn-sm" id="btnReaderLocate" type="button" title="关闭阅读器并在左侧资料库中定位这本书">📁 定位</button>
