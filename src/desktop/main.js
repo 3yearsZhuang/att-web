@@ -11,6 +11,7 @@ let mainWindow = null;
 let autoUpdater = null;
 let updaterCheckInFlight = false;
 let shutdownStarted = false;
+let updaterInstalling = false;
 let updateState = { status: 'idle', currentVersion: '' };
 
 function sendUpdateState() {
@@ -116,10 +117,13 @@ function registerUpdaterIpc() {
       return { ok: false, error: '更新尚未下载完成，请稍候' };
     }
     setUpdateState({ status: 'installing' });
+    // 标记安装已触发：后续 before-quit 不应再拦截退出，让已 detached 的安装器顺利接管
+    updaterInstalling = true;
     setImmediate(() => {
       try {
         autoUpdater.quitAndInstall(true, true);
       } catch (error) {
+        updaterInstalling = false;
         setUpdateState({ status: 'error', message: errorMessage(error) });
       }
     });
@@ -250,6 +254,8 @@ app.on('activate', () => {
 app.on('window-all-closed', () => app.quit());
 
 app.on('before-quit', (event) => {
+  // 更新安装已触发时，安装器已 detached 启动，应用应立即干净退出，不再拦截
+  if (updaterInstalling) return;
   if (!application || shutdownStarted) return;
   event.preventDefault();
   shutdownStarted = true;
