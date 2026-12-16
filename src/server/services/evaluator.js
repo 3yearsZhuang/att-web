@@ -50,27 +50,67 @@ const LANGUAGES = {
     },
 };
 
+// 输出上限：单条 stdout / stderr 超过此字节数即截断，避免恶意/异常代码疯狂输出撑爆内存。
+const MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
+
+function appendCapped(target, chunk, truncated) {
+    const room = MAX_OUTPUT_BYTES - target.length;
+    if (room <= 0) {
+        truncated.flag = true;
+        return target;
+    }
+    const keep = chunk.slice(0, room);
+    if (keep.length < chunk.length) truncated.flag = true;
+    return target + keep;
+}
+
 function runCommand(cmd, args, opts = {}) {
     return new Promise((resolve) => {
-        const proc = spawn(cmd, args, { cwd: opts.cwd, windowsHide: true });
+        // detached + 独立进程组：超时时能连同用户代码 fork 的子进程一起清理，避免残留僵尸进程。
+        const proc = spawn(cmd, args, {
+            cwd: opts.cwd,
+            windowsHide: true,
+            detached: process.platform !== 'win32',
+        });
         let stdout = '', stderr = '', timedOut = false;
+        const truncated = { flag: false };
         const startTime = Date.now();
         const timer = setTimeout(() => {
             timedOut = true;
-            proc.kill();
+            killProcessTree(proc);
         }, opts.timeout);
-        proc.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
-        proc.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+        proc.stdout.setEncoding('utf8').on('data', chunk => { stdout = appendCapped(stdout, chunk, truncated); });
+        proc.stderr.setEncoding('utf8').on('data', chunk => { stderr = appendCapped(stderr, chunk, truncated); });
         proc.stdin.on('error', (err) => {
             if (err.code !== 'EPIPE' && err.code !== 'ERR_STREAM_DESTROYED') stderr += err.message;
         });
         proc.on('error', err => { stderr += err.message; });
         proc.on('close', (code, signal) => {
             clearTimeout(timer);
-            resolve({ code: code ?? -1, signal, stdout, stderr, time: Date.now() - startTime, timeOut: timedOut });
+            resolve({ code: code ?? -1, signal, stdout, stderr, time: Date.now() - startTime, timeOut: timedOut, truncated: truncated.flag });
         });
         proc.stdin.end(opts.input);
     });
+}
+
+// 结束进程及其整个子进程树：Windows 用 taskkill /T，POSIX 用负 PID 杀进程组。
+function killProcessTree(proc) {
+    if (!proc.pid) return;
+    try {
+        if (process.platform === 'win32') {
+            spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true }).on('error', () => {
+                proc.kill();
+            });
+        } else {
+            try {
+                process.kill(-proc.pid, 'SIGKILL');
+            } catch {
+                proc.kill('SIGKILL');
+            }
+        }
+    } catch {
+        proc.kill();
+    }
 }
 
 async function withCompiledProgram(language, sourceCode, execute) {
