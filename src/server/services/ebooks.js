@@ -13,11 +13,17 @@ const MAX_ASSET_COUNT = 800;
 const MAX_ASSET_TOTAL_BYTES = 120 * 1024 * 1024;
 const MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024;
 const MAX_ZIP_TOTAL_BYTES = 300 * 1024 * 1024;
+const MAX_PDF_PAGES = 4000;
+const PDF_CHAPTER_TARGET = 80;
+const MAX_PDF_CHAPTER_HTML = 1536 * 1024;
 
 const ID_PATTERN = /^[a-z0-9]{8,32}$/;
 const ASSET_FILE_PATTERN = /^[a-f0-9]{32}\.(?:png|jpg|jpeg|gif|webp|bmp)$/i;
 const SUPPORTED_FORMATS = new Map([
   ['.epub', 'epub'],
+  ['.pdf', 'pdf'],
+  ['.html', 'html'],
+  ['.htm', 'html'],
   ['.txt', 'txt'],
   ['.md', 'md'],
   ['.markdown', 'md'],
@@ -485,6 +491,301 @@ function parseEpub(buffer, id) {
   return { title: bookTitle, author: bookAuthor, chapters, assets };
 }
 
+let pdfModulePromise = null;
+
+function loadPdfModule() {
+  if (!pdfModulePromise) {
+    pdfModulePromise = import('pdfjs-dist/legacy/build/pdf.mjs').catch((error) => {
+      pdfModulePromise = null;
+      throw new EbookError('PDF 解析组件加载失败', 500);
+    });
+  }
+  return pdfModulePromise;
+}
+
+function pdfResourcePath(name) {
+  const packageFile = require.resolve('pdfjs-dist/package.json');
+  return `${path.join(path.dirname(packageFile), name).replace(/\\/g, '/')}/`;
+}
+
+function extractPdfPageHtml(items) {
+  const lines = [];
+  let line = null;
+  const flush = () => {
+    if (line && line.text.trim()) lines.push(line);
+    line = null;
+  };
+  for (const item of items || []) {
+    if (!item || typeof item.str !== 'string') continue;
+    const transform = Array.isArray(item.transform) ? item.transform : [];
+    const x = Number(transform[4]) || 0;
+    const y = Number(transform[5]) || 0;
+    const height = Math.abs(Number(item.height) || Number(transform[3]) || 10) || 10;
+    const width = Number(item.width) || 0;
+    if (item.str) {
+      if (!line) {
+        line = { x, y, height, right: x + width, text: item.str };
+      } else if (Math.abs(line.y - y) > Math.max(2, Math.min(line.height, height) * 0.45)) {
+        flush();
+        line = { x, y, height, right: x + width, text: item.str };
+      } else {
+        const gap = x - line.right;
+        const needsSpace = gap > Math.max(1, height * 0.25)
+          && !/\s$/.test(line.text)
+          && !/^\s/.test(item.str);
+        line.text += (needsSpace ? ' ' : '') + item.str;
+        line.right = Math.max(line.right, x + width);
+        line.height = Math.max(line.height, height);
+      }
+    }
+    if (item.hasEOL) flush();
+  }
+  flush();
+  if (!lines.length) return '';
+
+  const cleaned = [];
+  for (const entry of lines) {
+    // 部分 PDF 的 ToUnicode 映射会把汉字写成康熙部首/兼容字形（如 ⼀ 而非 一），统一还原
+    const text = entry.text
+      .replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uFB00-\uFB06]/g, char => {
+        const normalized = char.normalize('NFKC');
+        return normalized && normalized !== char ? normalized : char;
+      })
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (text) cleaned.push({ ...entry, text });
+  }
+  if (!cleaned.length) return '';
+
+  const heights = cleaned.map(entry => entry.height).sort((a, b) => a - b);
+  const medianHeight = heights[Math.floor(heights.length / 2)] || 10;
+  const maxWidth = Math.max(...cleaned.map(entry => entry.right - entry.x), 1);
+  const paragraphs = [];
+  let currentLines = [];
+  let previous = null;
+  const flushParagraph = () => {
+    if (!currentLines.length) return;
+    paragraphs.push(currentLines.join(''));
+    currentLines = [];
+  };
+  for (const entry of cleaned) {
+    if (previous) {
+      const verticalGap = previous.y - entry.y;
+      const previousWidth = previous.right - previous.x;
+      const previousShort = previousWidth < maxWidth * 0.72;
+      const endsSentence = /[。！？.!?…：:;；"”』」）)]$/.test(previous.text);
+      const indented = entry.x > previous.x + medianHeight * 1.2;
+      if (verticalGap > medianHeight * 1.9
+        || (previousShort && endsSentence && (indented || verticalGap > medianHeight * 1.2))) {
+        flushParagraph();
+      }
+    }
+    const last = currentLines.length ? currentLines[currentLines.length - 1] : '';
+    const needsSpace = last && /[A-Za-z0-9]$/.test(last) && /^[A-Za-z0-9]/.test(entry.text);
+    currentLines.push((needsSpace ? ' ' : '') + entry.text);
+    previous = entry;
+  }
+  flushParagraph();
+  return paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('\n');
+}
+
+async function resolvePdfDestination(doc, dest) {
+  try {
+    let explicit = dest;
+    if (typeof dest === 'string') explicit = await doc.getDestination(dest);
+    if (!Array.isArray(explicit) || !explicit.length) return -1;
+    const target = explicit[0];
+    if (Number.isInteger(target)) return target;
+    if (target && typeof target === 'object') return await doc.getPageIndex(target);
+  } catch {
+    // 目录目标无法解析时跳过
+  }
+  return -1;
+}
+
+async function collectPdfOutline(doc, outline, depth = 0, results = []) {
+  if (!Array.isArray(outline) || depth > 2) return results;
+  for (const item of outline) {
+    if (results.length >= MAX_CHAPTERS) break;
+    const pageIndex = await resolvePdfDestination(doc, item?.dest);
+    const title = String(item?.title || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (pageIndex >= 0 && pageIndex < doc.numPages && title) {
+      results.push({ pageIndex, title });
+    }
+    if (Array.isArray(item?.items) && item.items.length) {
+      await collectPdfOutline(doc, item.items, depth + 1, results);
+    }
+  }
+  return results;
+}
+
+async function parsePdf(buffer) {
+  let pdfjs;
+  try {
+    pdfjs = await loadPdfModule();
+  } catch (error) {
+    if (error instanceof EbookError) throw error;
+    throw new EbookError('PDF 解析组件加载失败', 500);
+  }
+  let doc;
+  let loadingTask = null;
+  try {
+    loadingTask = pdfjs.getDocument({
+      data: new Uint8Array(buffer),
+      cMapUrl: pdfResourcePath('cmaps'),
+      cMapPacked: true,
+      standardFontDataUrl: pdfResourcePath('standard_fonts'),
+      useWorkerFetch: false,
+      isEvalSupported: false,
+      disableFontFace: true,
+      verbosity: 0,
+    });
+    doc = await loadingTask.promise;
+  } catch (error) {
+    if (error?.name === 'PasswordException') throw new EbookError('该 PDF 已加密，无法导入', 400);
+    throw new EbookError('PDF 文件损坏或无法解析', 400);
+  }
+
+  try {
+    if (doc.numPages > MAX_PDF_PAGES) {
+      throw new EbookError(`PDF 页数过多（超过 ${MAX_PDF_PAGES} 页），无法导入`, 413);
+    }
+    let bookTitle = '';
+    let bookAuthor = '';
+    try {
+      const metadata = await doc.getMetadata();
+      bookTitle = String(metadata?.info?.Title || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+      bookAuthor = String(metadata?.info?.Author || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    } catch {
+      // 忽略元数据读取失败
+    }
+
+    const pageHtmls = [];
+    for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
+      let html = '';
+      try {
+        const page = await doc.getPage(pageNumber);
+        const content = await page.getTextContent();
+        html = extractPdfPageHtml(content?.items || []);
+        page.cleanup?.();
+      } catch {
+        html = '';
+      }
+      pageHtmls.push(html);
+    }
+    if (!pageHtmls.some(html => html.trim())) {
+      throw new EbookError('未能从 PDF 中提取出文字，可能是扫描版或纯图片 PDF', 400);
+    }
+
+    const chapters = [];
+    const pushPages = (startPage, endPage, chapterTitle) => {
+      let htmlBuffer = '';
+      let part = 1;
+      const flushPart = () => {
+        if (!htmlBuffer.trim()) return;
+        const suffix = part === 1 ? '' : `（续${part - 1 === 1 ? '' : ` ${part - 1}`}）`;
+        chapters.push({
+          id: `c${chapters.length + 1}`,
+          title: `${chapterTitle}${suffix}`.slice(0, 80),
+          html: limitHtml(htmlBuffer, MAX_CHAPTER_HTML),
+        });
+        htmlBuffer = '';
+        part += 1;
+      };
+      for (let page = startPage; page <= endPage; page += 1) {
+        const html = pageHtmls[page - 1];
+        if (!html) continue;
+        if (htmlBuffer.trim() && htmlBuffer.length + html.length > MAX_PDF_CHAPTER_HTML) flushPart();
+        htmlBuffer += html;
+      }
+      flushPart();
+    };
+
+    let outline = [];
+    try {
+      outline = await collectPdfOutline(doc, await doc.getOutline());
+    } catch {
+      outline = [];
+    }
+    if (outline.length) {
+      outline.sort((a, b) => a.pageIndex - b.pageIndex);
+      const starts = [];
+      for (const item of outline) {
+        if (!starts.length || starts[starts.length - 1].pageIndex !== item.pageIndex) starts.push(item);
+      }
+      const segments = [];
+      if (starts[0].pageIndex > 0 && pageHtmls.slice(0, starts[0].pageIndex).some(html => html.trim())) {
+        segments.push({ startPage: 1, endPage: starts[0].pageIndex, title: '开篇' });
+      }
+      for (let index = 0; index < starts.length; index += 1) {
+        const startPage = starts[index].pageIndex + 1;
+        const endPage = index + 1 < starts.length ? starts[index + 1].pageIndex : doc.numPages;
+        if (endPage >= startPage) segments.push({ startPage, endPage, title: starts[index].title });
+      }
+      for (const segment of segments) {
+        if (chapters.length >= MAX_CHAPTERS) break;
+        if (!pageHtmls.slice(segment.startPage - 1, segment.endPage).some(html => html.trim())) continue;
+        pushPages(segment.startPage, segment.endPage, segment.title);
+      }
+    }
+    if (!chapters.length) {
+      const groupSize = doc.numPages <= PDF_CHAPTER_TARGET ? 1 : Math.ceil(doc.numPages / PDF_CHAPTER_TARGET);
+      for (let start = 1; start <= doc.numPages; start += groupSize) {
+        if (chapters.length >= MAX_CHAPTERS) break;
+        const end = Math.min(doc.numPages, start + groupSize - 1);
+        if (!pageHtmls.slice(start - 1, end).some(html => html.trim())) continue;
+        const title = start === end ? `第 ${start} 页` : `第 ${start}–${end} 页`;
+        pushPages(start, end, title);
+      }
+    }
+    const usable = chapters.slice(0, MAX_CHAPTERS);
+    if (!usable.length) throw new EbookError('未能从 PDF 中解析出正文');
+    return { title: bookTitle, author: bookAuthor, chapters: usable, assets: new Map() };
+  } finally {
+    try { await loadingTask?.destroy?.(); } catch { /* ignore */ }
+    try { await doc?.destroy?.(); } catch { /* ignore */ }
+  }
+}
+
+function parseHtmlBook(buffer) {
+  const text = decodeTextBuffer(buffer);
+  if (!text.trim()) throw new EbookError('文件内容为空');
+  const titleMatch = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(text);
+  const bookTitle = stripTags(titleMatch?.[1] || '').slice(0, 160);
+  const body = extractBody(text);
+  const headingPattern = /<h[12]\b[^>]*>[\s\S]*?<\/h[12]\s*>/gi;
+  const marks = [];
+  let match;
+  while ((match = headingPattern.exec(body)) !== null) {
+    marks.push({ index: match.index, title: stripTags(match[0]).slice(0, 80) });
+  }
+  const sections = [];
+  if (marks.length) {
+    if (marks[0].index > 0) sections.push({ title: '', html: body.slice(0, marks[0].index) });
+    for (let index = 0; index < marks.length; index += 1) {
+      const start = marks[index].index;
+      const end = index + 1 < marks.length ? marks[index + 1].index : body.length;
+      sections.push({ title: marks[index].title, html: body.slice(start, end) });
+    }
+  } else {
+    sections.push({ title: '', html: body });
+  }
+  const chapters = [];
+  for (const section of sections) {
+    if (chapters.length >= MAX_CHAPTERS) break;
+    const html = limitHtml(sanitizeHtml(section.html, { allowRemoteImages: true }), MAX_CHAPTER_HTML);
+    if (!html.replace(/<[^>]*>/g, '').trim() && !/<img\b/i.test(html)) continue;
+    chapters.push({
+      id: `c${chapters.length + 1}`,
+      title: section.title || (sections.length === 1 ? '正文' : `第 ${chapters.length + 1} 节`),
+      html,
+    });
+  }
+  if (!chapters.length) throw new EbookError('未能从 HTML 中解析出正文');
+  return { title: bookTitle, author: '', chapters, assets: new Map() };
+}
+
 function createEbookLibrary({ dataDir, logger = console } = {}) {
   if (!dataDir) throw new Error('createEbookLibrary requires dataDir');
   const rootDir = path.join(path.resolve(dataDir), 'ebooks');
@@ -550,11 +851,11 @@ function createEbookLibrary({ dataDir, logger = console } = {}) {
     }
   }
 
-  function importFile({ fileName, buffer }) {
+  async function importFile({ fileName, buffer }) {
     const baseName = path.basename(String(fileName || '未命名').replace(/[\\/]+/g, '/'));
     const extension = path.extname(baseName).toLowerCase();
     const format = SUPPORTED_FORMATS.get(extension);
-    if (!format) throw new EbookError('仅支持导入 EPUB、TXT、Markdown（.md）电子书', 415);
+    if (!format) throw new EbookError('仅支持导入 EPUB、PDF、TXT、Markdown、HTML 电子书', 415);
     if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw new EbookError('文件内容为空');
     if (buffer.length > MAX_UPLOAD_BYTES) throw new EbookError('文件超过 80MB 上限', 413);
 
@@ -565,6 +866,12 @@ function createEbookLibrary({ dataDir, logger = console } = {}) {
     try {
       if (format === 'epub') {
         parsed = parseEpub(buffer, id);
+        if (!parsed.title) parsed.title = fallbackTitle;
+      } else if (format === 'pdf') {
+        parsed = await parsePdf(buffer);
+        if (!parsed.title) parsed.title = fallbackTitle;
+      } else if (format === 'html') {
+        parsed = parseHtmlBook(buffer);
         if (!parsed.title) parsed.title = fallbackTitle;
       } else {
         const parsedText = parsePlainOrMarkdown(format, buffer);

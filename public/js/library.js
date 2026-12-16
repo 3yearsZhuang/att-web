@@ -229,7 +229,7 @@
 
   function ebookRowHtml(book, options = {}) {
     const active = window.ATTEbookReader?.getCurrentId?.() === book.id;
-    const icon = book.format === 'epub' ? '📖' : '📄';
+    const icon = book.format === 'epub' ? '📖' : (book.format === 'pdf' ? '📕' : '📄');
     const hint = options.folderHint ? `<span class="lib-item-hint">${esc(options.folderHint)}</span>` : '';
     return `<div class="ebook-item lib-item ${active ? 'active' : ''}" data-kind="ebook" data-id="${esc(book.id)}" draggable="true" tabindex="0" role="treeitem" title="${esc(book.title)}${book.author ? ' · ' + esc(book.author) : ''}">
       <span class="ebook-icon">${icon}</span>
@@ -354,8 +354,8 @@
     const importButton = $('btnImportEbook');
     if (importButton) {
       importButton.title = selectedFolderId === null
-        ? '导入 EPUB / TXT / Markdown 电子书；先点击文件夹可导入到该文件夹'
-        : `导入 EPUB / TXT / Markdown 电子书到「${selectedFolderId ? (folderPath(selectedFolderId) || '文件夹') : '未分类'}」`;
+        ? '导入 EPUB / PDF / TXT / Markdown / HTML 电子书；先点击文件夹可导入到该文件夹'
+        : `导入 EPUB / PDF / TXT / Markdown / HTML 电子书到「${selectedFolderId ? (folderPath(selectedFolderId) || '文件夹') : '未分类'}」`;
     }
     const targetHint = $('libraryTargetHint');
     if (targetHint) {
@@ -383,7 +383,7 @@
         ${filterEmpty
           ? '当前难度筛选下没有题目，点击上方「清除筛选」查看全部。'
           : `还没有题目或电子书。<br>
-        点击上方 <b>＋ 新建文件夹</b> 创建分类，再导入 <b>EPUB / TXT / Markdown</b> 电子书；
+        点击上方 <b>＋ 新建文件夹</b> 创建分类，再导入 <b>EPUB / PDF / TXT / Markdown / HTML</b> 电子书；
         新爬取的题目会出现在「未分类」中，可拖到任意文件夹，也可在「爬取」页直接指定保存文件夹。`}
       </div>`;
     }
@@ -628,8 +628,8 @@
     let importedCount = 0;
     try {
       for (const file of files) {
-        if (!/\.(epub|txt|md|markdown)$/i.test(file.name)) {
-          toast(`「${file.name}」不是支持的格式（仅支持 EPUB / TXT / MD）`, 'error');
+        if (!/\.(epub|pdf|html?|txt|md|markdown)$/i.test(file.name)) {
+          toast(`「${file.name}」不是支持的格式（仅支持 EPUB / PDF / TXT / MD / HTML）`, 'error');
           continue;
         }
         if (button) button.textContent = `导入中 ${files.indexOf(file) + 1}/${files.length}`;
@@ -650,7 +650,7 @@
             delete library.collapsed[folderId];
           }
           importedCount += 1;
-          toast(`已导入《${meta.title}》（${meta.chapterCount} 章）`, 'success');
+          toast(`已导入《${meta.title}》（${meta.chapterCount} ${meta.format === 'pdf' ? '节' : '章'}）`, 'success');
         } catch (error) {
           toast(`导入「${file.name}」失败：${error.message || '未知错误'}`, 'error');
         }

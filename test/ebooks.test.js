@@ -51,6 +51,39 @@ function buildEpubBuffer() {
   return zip.toBuffer();
 }
 
+function buildPdfBuffer(pages, info = {}) {
+  const objects = [];
+  const add = (content) => {
+    objects.push(content);
+    return objects.length;
+  };
+  const catalogId = add(null);
+  const pagesId = add(null);
+  const fontId = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const pageIds = [];
+  for (const lines of pages) {
+    const stream = lines.map((line, index) => `BT /F1 12 Tf 72 ${720 - index * 20} Td (${line}) Tj ET`).join('\n');
+    const contentId = add(`<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`);
+    pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`));
+  }
+  const infoId = add(`<< /Title (${info.title || ''}) /Author (${info.author || ''}) >>`);
+  objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
+  objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+  let output = '%PDF-1.4\n';
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(Buffer.byteLength(output, 'latin1'));
+    output += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(output, 'latin1');
+  output += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let index = 1; index <= objects.length; index += 1) {
+    output += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+  }
+  output += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R /Info ${infoId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(output, 'latin1');
+}
+
 test('splitTextChapters splits Chinese chapter headings', () => {
   const chapters = splitTextChapters('前言内容\n\n第一章 开始\n正文一\n\n第二章 继续\n正文二');
   assert.equal(chapters.length, 3);
@@ -81,12 +114,12 @@ test('parsePlainOrMarkdown renders markdown and escapes raw HTML', () => {
   assert.match(parsed.chapters[0].html, /&lt;script&gt;/);
 });
 
-test('ebook library imports TXT, lists, reads and removes books', () => {
+test('ebook library imports TXT, lists, reads and removes books', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-ebooks-'));
   try {
     const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
     assert.deepEqual(library.list(), []);
-    const meta = library.importFile({
+    const meta = await library.importFile({
       fileName: '我的笔记.txt',
       buffer: Buffer.from('第一章 开始\n第一段内容\n\n第二章 继续\n第二段内容', 'utf8'),
     });
@@ -107,11 +140,11 @@ test('ebook library imports TXT, lists, reads and removes books', () => {
   }
 });
 
-test('ebook library parses EPUB chapters, metadata and local images safely', () => {
+test('ebook library parses EPUB chapters, metadata and local images safely', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-epub-'));
   try {
     const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
-    const meta = library.importFile({ fileName: 'sample.epub', buffer: buildEpubBuffer() });
+    const meta = await library.importFile({ fileName: 'sample.epub', buffer: buildEpubBuffer() });
     assert.equal(meta.format, 'epub');
     assert.equal(meta.title, '算法笔记 EPUB');
     assert.equal(meta.author, '测试作者');
@@ -132,17 +165,95 @@ test('ebook library parses EPUB chapters, metadata and local images safely', () 
   }
 });
 
-test('ebook library rejects EPUB entries that would expand beyond the size limit', () => {
+test('ebook library rejects EPUB entries that would expand beyond the size limit', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-epub-bomb-'));
   try {
     const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
     const zip = new AdmZip();
     zip.addFile('huge.txt', Buffer.alloc(65 * 1024 * 1024, 0x61));
-    assert.throws(
-      () => library.importFile({ fileName: 'bomb.epub', buffer: zip.toBuffer() }),
+    await assert.rejects(
+      library.importFile({ fileName: 'bomb.epub', buffer: zip.toBuffer() }),
       /过大/,
     );
     assert.deepEqual(library.list(), []);
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('ebook library extracts text from PDF pages and metadata', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-pdf-'));
+  try {
+    const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
+    const meta = await library.importFile({
+      fileName: 'notes.pdf',
+      buffer: buildPdfBuffer([
+        ['Chapter One', 'Hello world from page one.', 'Second line here.'],
+        ['Page two content', 'Another line on page two.'],
+      ], { title: 'Algorithm Notes PDF', author: 'Tester' }),
+    });
+    assert.equal(meta.format, 'pdf');
+    assert.equal(meta.title, 'Algorithm Notes PDF');
+    assert.equal(meta.author, 'Tester');
+    assert.equal(meta.chapterCount, 2);
+    const book = library.get(meta.id);
+    assert.equal(book.chapters[0].title, '第 1 页');
+    assert.match(book.chapters[0].html, /Hello world from page one\./);
+    assert.match(book.chapters[0].html, /Second line here\./);
+    assert.match(book.chapters[1].html, /Another line on page two\./);
+
+    await assert.rejects(
+      library.importFile({ fileName: 'broken.pdf', buffer: Buffer.from('not a pdf') }),
+      /损坏|无法解析/,
+    );
+    await assert.rejects(
+      library.importFile({ fileName: 'empty.pdf', buffer: buildPdfBuffer([[]]) }),
+      /未能从 PDF 中提取出文字/,
+    );
+    assert.equal(library.list().length, 1);
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('ebook library groups pages into chapters for long PDFs', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-pdf-long-'));
+  try {
+    const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
+    const pages = Array.from({ length: 90 }, (_, index) => [`Line ${index + 1}`]);
+    const meta = await library.importFile({ fileName: 'long.pdf', buffer: buildPdfBuffer(pages) });
+    assert.equal(meta.chapterCount, 45);
+    const book = library.get(meta.id);
+    assert.equal(book.chapters[0].title, '第 1–2 页');
+    assert.match(book.chapters[0].html, /Line 1/);
+    assert.match(book.chapters[0].html, /Line 2/);
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('ebook library imports HTML files and strips unsafe markup', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-html-'));
+  try {
+    const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
+    const html = `<!DOCTYPE html><html><head><title>网页笔记</title><script>alert(1)</script></head>
+<body>
+  <h1>第一章 基础</h1>
+  <p onclick="alert(2)">正文 <strong>重点</strong></p>
+  <script>alert(3)</script>
+  <h2>第二章 进阶</h2>
+  <p>更多内容</p>
+</body></html>`;
+    const meta = await library.importFile({ fileName: 'notes.html', buffer: Buffer.from(html, 'utf8') });
+    assert.equal(meta.format, 'html');
+    assert.equal(meta.title, '网页笔记');
+    assert.equal(meta.chapterCount, 2);
+    const book = library.get(meta.id);
+    assert.equal(book.chapters[0].title, '第一章 基础');
+    assert.equal(book.chapters[1].title, '第二章 进阶');
+    assert.doesNotMatch(book.chapters[0].html, /script|onclick/i);
+    assert.match(book.chapters[0].html, /<strong>重点<\/strong>/);
+    assert.match(book.chapters[1].html, /更多内容/);
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
@@ -209,7 +320,19 @@ test('HTTP ebooks API supports upload, list, read, assets and delete', { timeout
     assert.equal(imageResponse.headers.get('content-type'), 'image/png');
     assert.equal((await fetch(`${base}/api/ebooks/${epubMeta.id}/assets/..%2F..%2Fproblems.json`)).status, 404);
 
-    const unsupported = await fetch(`${base}/api/ebooks?name=doc.pdf`, { method: 'POST', body: 'x' });
+    const pdfUpload = await fetch(`${base}/api/ebooks?name=${encodeURIComponent('notes.pdf')}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: buildPdfBuffer([['Hello PDF page']], { title: 'HTTP PDF' }),
+    });
+    assert.equal(pdfUpload.status, 201);
+    const pdfMeta = (await pdfUpload.json()).ebook;
+    assert.equal(pdfMeta.format, 'pdf');
+    assert.equal(pdfMeta.title, 'HTTP PDF');
+    const pdfContent = await (await fetch(`${base}/api/ebooks/${pdfMeta.id}`)).json();
+    assert.match(pdfContent.chapters[0].html, /Hello PDF page/);
+
+    const unsupported = await fetch(`${base}/api/ebooks?name=doc.mobi`, { method: 'POST', body: 'x' });
     assert.equal(unsupported.status, 415);
 
     const deleted = await fetch(`${base}/api/ebooks/${id}`, { method: 'DELETE' });

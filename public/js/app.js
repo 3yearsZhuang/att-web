@@ -598,7 +598,7 @@ function renderWelcome() {
       <button type="button" class="welcome-action" data-welcome-action="import-ebook">
         <span class="welcome-action-icon">📚</span>
         <span class="welcome-action-title">导入电子书</span>
-        <span class="welcome-action-desc">EPUB / TXT / Markdown</span>
+        <span class="welcome-action-desc">EPUB / PDF / TXT / Markdown</span>
       </button>
       <button type="button" class="welcome-action" data-welcome-action="new-folder">
         <span class="welcome-action-icon">📁</span>

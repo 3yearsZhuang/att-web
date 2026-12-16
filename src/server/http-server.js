@@ -98,7 +98,7 @@ async function handleEbookRequest(request, response, requestUrl, library) {
         if (!fileName) fileName = '未命名电子书';
         const limit = (library.limits?.maxUploadBytes || 80 * 1024 * 1024) + 1024 * 1024;
         const buffer = await readRequestBody(request, limit);
-        const ebook = library.importFile({ fileName, buffer });
+        const ebook = await library.importFile({ fileName, buffer });
         sendJson(201, { ok: true, ebook });
         return;
       }

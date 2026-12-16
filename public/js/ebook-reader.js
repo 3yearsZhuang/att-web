@@ -89,7 +89,7 @@
     if (badges) {
       const parts = [`<span class="badge src">${String(meta.format || 'ebook').toUpperCase()}</span>`];
       if (meta.author) parts.push(`<span class="badge tag">${escapeHtml(meta.author)}</span>`);
-      parts.push(`<span class="badge tag">${current.chapters.length} 章</span>`);
+      parts.push(`<span class="badge tag">${current.chapters.length} ${meta.format === 'pdf' ? '节' : '章'}</span>`);
       const folderInfo = window.ATTLibrary?.getEbookFolder?.(meta.id);
       parts.push(`<span class="badge folder-badge" title="所属文件夹">📁 ${escapeHtml(folderInfo?.path || '未分类')}</span>`);
       badges.innerHTML = parts.join('');
