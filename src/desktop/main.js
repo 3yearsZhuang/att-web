@@ -8,6 +8,7 @@ const { startApplication } = require('../server/app');
 
 let application = null;
 let mainWindow = null;
+let panelWindow = null;
 let autoUpdater = null;
 let updaterCheckInFlight = false;
 let shutdownStarted = false;
@@ -122,9 +123,88 @@ function createMainWindow(url) {
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => {
     mainWindow = null;
+    // 主窗口关闭时，一并关闭面板窗口，避免残留孤立窗口
+    if (panelWindow && !panelWindow.isDestroyed()) panelWindow.close();
   });
 
   mainWindow.loadURL(`${url}/?ws=${encodeURIComponent(application.urls.ws)}`);
+}
+
+// ===== 独立面板窗口（样例 / 结果 / 提交）=====
+// 面板窗口可自由拖动、缩放、跨屏、叠加在其他应用之上，数据由主窗口通过 IPC 推送。
+function createPanelWindow() {
+  if (panelWindow && !panelWindow.isDestroyed()) {
+    panelWindow.focus();
+    return;
+  }
+  const windowOrigin = new URL(application.urls.http).origin;
+  panelWindow = new BrowserWindow({
+    width: 460,
+    height: 560,
+    minWidth: 320,
+    minHeight: 280,
+    show: false,
+    title: '样例 / 结果 / 提交',
+    backgroundColor: '#00000000',
+    autoHideMenuBar: true,
+    frame: false,
+    transparent: true,
+    hasShadow: true,
+    resizable: true,
+    alwaysOnTop: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.js'),
+      sandbox: true,
+    },
+  });
+  if (process.platform === 'win32') {
+    try {
+      panelWindow.setBackgroundMaterial('acrylic');
+    } catch {
+      // 亚克力不可用时保持半透明背景
+    }
+  }
+  panelWindow.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
+    openExternalUrl(targetUrl);
+    return { action: 'deny' };
+  });
+  panelWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    if (new URL(targetUrl).origin !== windowOrigin) {
+      event.preventDefault();
+      openExternalUrl(targetUrl);
+    }
+  });
+  panelWindow.once('ready-to-show', () => panelWindow.show());
+  panelWindow.on('closed', () => {
+    panelWindow = null;
+    // 通知主窗口面板已关闭，回到嵌入态
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send('att:panel-window-closed');
+    }
+  });
+  panelWindow.loadURL(`${application.urls.http}/panel.html`);
+}
+
+function registerPanelIpc() {
+  ipcMain.handle('att:panel-open', () => {
+    createPanelWindow();
+    return { ok: true };
+  });
+  ipcMain.handle('att:panel-close', () => {
+    if (panelWindow && !panelWindow.isDestroyed()) panelWindow.close();
+    return { ok: true };
+  });
+  ipcMain.handle('att:panel-is-open', () => {
+    return Boolean(panelWindow && !panelWindow.isDestroyed());
+  });
+  // 主窗口 → 面板窗口：推送渲染好的面板内容
+  ipcMain.on('att:panel-sync', (_event, payload) => {
+    if (!panelWindow || panelWindow.isDestroyed()) return;
+    if (panelWindow.webContents.isDestroyed()) return;
+    panelWindow.webContents.send('att:panel-render', payload);
+  });
 }
 
 function registerWindowIpc() {
@@ -254,6 +334,7 @@ async function bootstrap() {
     tmpDir: path.join(app.getPath('temp'), 'att-eval'),
   });
   registerWindowIpc();
+  registerPanelIpc();
   registerUpdaterIpc();
   createMainWindow(application.urls.http);
   setupAutoUpdater();

@@ -9,5 +9,8 @@ coverage/
 .DS_Store
 Thumbs.db
 
+# 打包临时输出目录（含 win-unpacked，不入库）
+att-release-build-*/
+
 # 源码已并入主干，不再提交打包压缩包
 *.zip

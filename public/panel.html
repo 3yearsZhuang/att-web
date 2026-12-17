@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>样例 / 结果 / 提交</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/panel.css">
+  <meta name="color-scheme" content="dark">
+</head>
+<body class="panel-window">
+  <div class="panel-win-titlebar" id="panelWinTitlebar">
+    <span class="panel-win-title" id="panelWinTitle">样例 / 结果 / 提交</span>
+    <button class="panel-win-btn" id="btnPanelWinClose" type="button" title="关闭（面板回到主窗口右侧栏）" aria-label="关闭面板窗口">×</button>
+  </div>
+  <div class="panel-tabs">
+    <div class="panel-tab active" data-ptab="samples">样例</div>
+    <div class="panel-tab" data-ptab="results">结果</div>
+    <div class="panel-tab" data-ptab="submissions">提交</div>
+  </div>
+  <div class="panel-body">
+    <div class="panel-content active" id="ptab-samples">
+      <div class="panel-mini-header">
+        <span id="sampleCount">共 0 组用例</span>
+      </div>
+      <div id="samplesBody"><p class="panel-empty">暂无用例</p></div>
+    </div>
+    <div class="panel-content" id="ptab-results">
+      <div class="panel-mini-header">
+        <span class="pass-rate" id="passRate">- / -</span>
+      </div>
+      <div id="resultsBody"><p class="panel-empty">提交后此处显示各用例结果</p></div>
+    </div>
+    <div class="panel-content" id="ptab-submissions">
+      <div class="panel-mini-header">
+        <span id="subStats">暂无提交</span>
+      </div>
+      <div id="subsBody"><p class="panel-empty">点击「提交」后此处显示评测记录</p></div>
+    </div>
+  </div>
+
+  <script src="js/panel.js"></script>
+</body>
+</html>

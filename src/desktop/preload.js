@@ -44,4 +44,25 @@ contextBridge.exposeInMainWorld('attDesktop', {
     check: () => ipcRenderer.invoke('att:update-check'),
     install: () => ipcRenderer.invoke('att:update-install'),
   },
+  panel: {
+    open: () => ipcRenderer.invoke('att:panel-open'),
+    close: () => ipcRenderer.invoke('att:panel-close'),
+    isOpen: () => ipcRenderer.invoke('att:panel-is-open'),
+    // 主窗口侧：把渲染好的面板内容推送给面板窗口
+    sync: (payload) => ipcRenderer.send('att:panel-sync', payload),
+    // 主窗口侧：监听面板窗口关闭事件，回到嵌入态
+    onWindowClosed(callback) {
+      if (typeof callback !== 'function') return () => {};
+      const handler = () => callback();
+      ipcRenderer.on('att:panel-window-closed', handler);
+      return () => ipcRenderer.removeListener('att:panel-window-closed', handler);
+    },
+    // 面板窗口侧：接收主窗口推送的渲染内容
+    onRender(callback) {
+      if (typeof callback !== 'function') return () => {};
+      const handler = (_event, payload) => callback(payload);
+      ipcRenderer.on('att:panel-render', handler);
+      return () => ipcRenderer.removeListener('att:panel-render', handler);
+    },
+  },
 });

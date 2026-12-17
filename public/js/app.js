@@ -1049,6 +1049,7 @@ function renderResults() {
       </div>
     </div>`;
   }).join('');
+  if (typeof syncPanelToWindow === 'function') syncPanelToWindow();
 }
 
 // ===== 隐藏测试集（提交判定专用，与样例解耦） =====
@@ -1099,6 +1100,7 @@ function setJudgeTests(p, arr) {
 function switchPanel(name) {
   document.querySelectorAll('.panel-tab').forEach(t => t.classList.toggle('active', t.dataset.ptab === name));
   document.querySelectorAll('.panel-content').forEach(c => c.classList.toggle('active', c.id === 'ptab-' + name));
+  if (typeof syncPanelToWindow === 'function') syncPanelToWindow();
 }
 
 // -- 测试样例编辑器 (CPH 风格) --
@@ -1122,6 +1124,7 @@ function renderSamples() {
   const body = document.getElementById('samplesBody');
   if (!tests.length) {
     body.innerHTML = '<p style="color:var(--fg3);text-align:center;padding:20px">暂无用例，点击「+ 新增用例」</p>';
+    if (typeof syncPanelToWindow === 'function') syncPanelToWindow();
     return;
   }
   body.innerHTML = tests.map((t, i) => `
@@ -1138,6 +1141,7 @@ function renderSamples() {
         <textarea class="tc-textarea" id="tc-out-${i}" rows="2">${escapeHtml(t.output || '')}</textarea>
       </div>
     </div>`).join('');
+  if (typeof syncPanelToWindow === 'function') syncPanelToWindow();
 }
 
 function addTC() {
@@ -1218,6 +1222,7 @@ function renderSubmissions() {
   if (!subs.length) {
     stats.textContent = '暂无提交';
     body.innerHTML = '<p style="color:var(--fg3);text-align:center;padding:20px">点击「提交」后此处显示评测记录<br>（AC / WA / TLE / CE / RE）</p>';
+    if (typeof syncPanelToWindow === 'function') syncPanelToWindow();
     return;
   }
   const acs = subs.filter(s => s.verdict === 'AC').length;
@@ -1237,6 +1242,7 @@ function renderSubmissions() {
         <div class="code-view">${escapeHtml(s.code || '')}</div>
       </div>
     </div>`).join('');
+  if (typeof syncPanelToWindow === 'function') syncPanelToWindow();
 }
 
 // ===== Import/Export =====
@@ -1414,6 +1420,38 @@ setTimeout(initSplitters, 100);
 // ===== 右侧面板：弹出为独立浮窗 / 还原嵌入 =====
 const PANEL_FLOAT_KEY = 'att-panel-floated';
 
+// 桌面端：面板是否已弹出为独立系统窗口（区别于网页端的 DOM 浮窗）
+let panelWindowOpen = false;
+
+// 把当前面板内容推送给独立窗口（桌面端）
+function syncPanelToWindow() {
+  const panel = window.attDesktop?.panel;
+  if (!panel || !panelWindowOpen) return;
+  const passRate = document.getElementById('passRate');
+  const activeTab = document.querySelector('.panel-tab.active')?.dataset?.ptab || 'samples';
+  panel.sync({
+    title: '样例 / 结果 / 提交',
+    samplesHtml: document.getElementById('samplesBody')?.innerHTML || '',
+    resultsHtml: document.getElementById('resultsBody')?.innerHTML || '',
+    subsHtml: document.getElementById('subsBody')?.innerHTML || '',
+    sampleCount: document.getElementById('sampleCount')?.textContent || '',
+    passRate: passRate ? { text: passRate.textContent || '- / -', cls: passRate.className.replace('pass-rate', '').trim() } : { text: '- / -', cls: '' },
+    subStats: document.getElementById('subStats')?.textContent || '',
+    activeTab,
+  });
+}
+
+// 桌面端打开独立窗口，网页端走 DOM 浮窗
+function openPanelWindow() {
+  const panel = window.attDesktop?.panel;
+  if (panel) {
+    panelWindowOpen = true;
+    panel.open().then(() => {
+      syncPanelToWindow();
+    });
+  }
+}
+
 function initPanelFloat() {
   const panel = document.querySelector('.results-panel');
   const floatBtn = document.getElementById('btnPanelFloat');
@@ -1421,13 +1459,14 @@ function initPanelFloat() {
   const closeBtn = document.getElementById('btnPanelClose');
   const handle = document.getElementById('panelFloatHandle');
   if (!panel || !floatBtn) return;
+  const isDesktop = Boolean(window.attDesktop?.panel);
 
-  // 恢复上次的浮窗状态与位置
+  // 恢复上次的浮窗状态与位置（仅网页端 DOM 浮窗）
   function restoreState() {
+    if (isDesktop) return;
     try {
       const saved = JSON.parse(localStorage.getItem(PANEL_FLOAT_KEY) || 'null');
       if (!saved || !saved.floated) return;
-      // 仅当题目页可见时恢复浮窗（浮窗只在做题时才有意义）
       const problemTab = document.getElementById('problemTab');
       if (problemTab && problemTab.style.display === 'none') return;
       floatPanel();
@@ -1441,6 +1480,7 @@ function initPanelFloat() {
   }
 
   function saveState() {
+    if (isDesktop) return;
     const floated = panel.classList.contains('floated');
     if (!floated) {
       try { localStorage.setItem(PANEL_FLOAT_KEY, JSON.stringify({ floated: false })); } catch (e) {}
@@ -1458,7 +1498,6 @@ function initPanelFloat() {
     if (panel.classList.contains('floated')) return;
     const rect = panel.getBoundingClientRect();
     panel.classList.add('floated');
-    // 初始位置：屏幕右下角，留出边距
     const w = 460, h = 420;
     const vw = window.innerWidth, vh = window.innerHeight;
     const left = Math.max(12, Math.min(vw - w - 24, vw - rect.width - 24));
@@ -1486,15 +1525,60 @@ function initPanelFloat() {
     saveState();
   }
 
-  floatBtn.addEventListener('click', () => {
+  // 桌面端：点击弹出 → 打开独立窗口；再点 → 关闭独立窗口回嵌入
+  function handleFloatClick() {
+    if (isDesktop) {
+      if (panelWindowOpen) {
+        panelWindowOpen = false;
+        window.attDesktop.panel.close();
+        setFloatBtnEmbedded(false);
+      } else {
+        openPanelWindow();
+        setFloatBtnEmbedded(true);
+      }
+      return;
+    }
+    // 网页端：DOM 浮窗
     if (panel.classList.contains('floated')) embedPanel();
     else floatPanel();
-  });
-  embedBtn?.addEventListener('click', embedPanel);
-  closeBtn?.addEventListener('click', embedPanel);
+  }
 
-  // 拖拽：通过浮窗标题栏把手
-  if (handle) {
+  function setFloatBtnEmbedded(embedded) {
+    floatBtn.classList.toggle('embedded', embedded);
+    floatBtn.title = embedded ? '还原嵌入到右侧栏' : '将面板弹出为独立可拖动的浮窗';
+    floatBtn.setAttribute('aria-label', embedded ? '还原嵌入到右侧栏' : '弹出面板为独立浮窗');
+  }
+
+  floatBtn.addEventListener('click', handleFloatClick);
+  embedBtn?.addEventListener('click', () => {
+    if (isDesktop) {
+      panelWindowOpen = false;
+      window.attDesktop.panel.close();
+      setFloatBtnEmbedded(false);
+    } else {
+      embedPanel();
+    }
+  });
+  closeBtn?.addEventListener('click', () => {
+    if (isDesktop) {
+      panelWindowOpen = false;
+      window.attDesktop.panel.close();
+      setFloatBtnEmbedded(false);
+    } else {
+      embedPanel();
+    }
+  });
+
+  // 桌面端：监听独立窗口关闭事件（用户点了窗口上的 ×），回到嵌入态
+  if (isDesktop && window.attDesktop.panel.onWindowClosed) {
+    window.attDesktop.panel.onWindowClosed(() => {
+      panelWindowOpen = false;
+      setFloatBtnEmbedded(false);
+    });
+  }
+
+  // 拖拽：通过浮窗标题栏把手（仅网页端 DOM 浮窗）
+  if (handle && !isDesktop) {
     let dragging = false;
     let startX = 0, startY = 0, origX = 0, origY = 0;
     handle.addEventListener('mousedown', (e) => {
@@ -1511,7 +1595,6 @@ function initPanelFloat() {
       if (!dragging) return;
       const dx = e.clientX - startX, dy = e.clientY - startY;
       const vw = window.innerWidth, vh = window.innerHeight;
-      const w = panel.offsetWidth, h = panel.offsetHeight;
       const nx = Math.max(0, Math.min(origX + dx, vw - 40));
       const ny = Math.max(40, Math.min(origY + dy, vh - 40));
       panel.style.left = `${nx}px`;
@@ -1525,9 +1608,9 @@ function initPanelFloat() {
     });
   }
 
-  // 拖拽/缩放结束时保存状态
+  // 拖拽/缩放结束时保存状态（仅网页端）
   panel.addEventListener('mouseup', () => {
-    if (panel.classList.contains('floated')) saveState();
+    if (!isDesktop && panel.classList.contains('floated')) saveState();
   });
 
   restoreState();
