@@ -250,8 +250,10 @@ async function init() {
   codeInput.oninput = () => {
     window.ATTCodeErrors?.handleInput?.();
     updateLineNumbers();
+    window.ATTAutoComplete?.handleInput?.();
   };
   codeInput.onkeydown = (e) => {
+    if (window.ATTAutoComplete?.handleKeyDown?.(e)) return;
     if (e.key === 'Tab') {
       e.preventDefault();
       const start = codeInput.selectionStart;
@@ -261,6 +263,7 @@ async function init() {
       window.ATTCodeErrors?.handleInput?.();
       updateLineNumbers();
       queueCodeSave();
+      window.ATTAutoComplete?.close?.();
     }
   };
   
@@ -1297,6 +1300,7 @@ function mergeImportedProblems(problems, save = true) {
 
 // ===== Utils =====
 function updateLineNumbers() {
+  window.ATTSyntax?.refresh?.();
   if (window.ATTCodeErrors?.refreshGutter) {
     window.ATTCodeErrors.refreshGutter();
     return;

@@ -27,6 +27,9 @@ body[data-theme="deep-black"] {
   --heat-future-border: rgba(255, 255, 255, .08);
   --chip-bg: rgba(255, 255, 255, .06);
   --panel-header-bg: rgba(21, 24, 35, .9);
+  --syn-keyword: #c792ea; --syn-type: #82aaff; --syn-string: #a5d6a7; --syn-number: #f78c6c;
+  --syn-comment: #6b7280; --syn-preproc: #ffcb6b; --syn-literal: #f78c6c; --syn-builtin: #82aaff;
+  --syn-function: #7fd1ff;
 }
 
 /* 深夜蓝 */
@@ -53,6 +56,9 @@ body[data-theme="midnight"] {
   --heat-future-border: rgba(255, 255, 255, .08);
   --chip-bg: rgba(255, 255, 255, .06);
   --panel-header-bg: rgba(14, 20, 38, .9);
+  --syn-keyword: #c39bff; --syn-type: #8fb1ff; --syn-string: #9fe3b0; --syn-number: #ffab70;
+  --syn-comment: #5f6f95; --syn-preproc: #ffd479; --syn-literal: #ffab70; --syn-builtin: #7fd1ff;
+  --syn-function: #5bd6c9;
 }
 
 /* 深灰 */
@@ -79,6 +85,9 @@ body[data-theme="graphite"] {
   --heat-future-border: rgba(255, 255, 255, .08);
   --chip-bg: rgba(255, 255, 255, .06);
   --panel-header-bg: rgba(28, 30, 35, .9);
+  --syn-keyword: #b8a6e0; --syn-type: #9fb8e8; --syn-string: #a8cfa0; --syn-number: #e0b080;
+  --syn-comment: #71747c; --syn-preproc: #d9c27a; --syn-literal: #e0b080; --syn-builtin: #9fb8e8;
+  --syn-function: #8ecfd0;
 }
 
 /* 浅色 */
@@ -108,6 +117,10 @@ body[data-theme="light"] {
   --heat-future-border: rgba(25, 28, 36, .14);
   --chip-bg: rgba(0, 0, 0, .05);
   --panel-header-bg: rgba(255, 255, 255, .94);
+  --custom-bg-mask-rgb: 255, 255, 255;
+  --syn-keyword: #7c3aed; --syn-type: #1d4ed8; --syn-string: #15803d; --syn-number: #c2410c;
+  --syn-comment: #8a92a0; --syn-preproc: #a16207; --syn-literal: #c2410c; --syn-builtin: #1d4ed8;
+  --syn-function: #0369a1;
 }
 
 /* 浅色主题的页面底色光晕：改用低饱和的柔和渐变，避免深色阴影叠加在浅底上 */
@@ -116,5 +129,13 @@ body[data-theme="light"] {
     radial-gradient(1200px 500px at 85% -10%, rgba(61, 107, 255, .07), transparent 60%),
     radial-gradient(900px 420px at -10% 110%, rgba(14, 143, 134, .05), transparent 60%),
     radial-gradient(700px 500px at 50% 120%, rgba(122, 79, 208, .05), transparent 60%),
+    var(--app-bg);
+}
+
+/* 自定义背景：优先级需覆盖浅色主题默认渐变底色（themes.css 在 app.css 之后加载） */
+body.has-custom-bg[data-theme] {
+  background:
+    linear-gradient(rgba(var(--custom-bg-mask-rgb, 0, 0, 0), var(--custom-bg-mask-alpha, .45)), rgba(var(--custom-bg-mask-rgb, 0, 0, 0), var(--custom-bg-mask-alpha, .45))),
+    var(--custom-bg-image) center / cover no-repeat fixed,
     var(--app-bg);
 }

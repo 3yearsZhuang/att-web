@@ -9,6 +9,7 @@ const { startApplication } = require('../server/app');
 let application = null;
 let mainWindow = null;
 let panelWindow = null;
+let normalWindowBounds = null; // 最大化前的窗口位置与尺寸，供还原时兜底恢复
 let autoUpdater = null;
 let updaterCheckInFlight = false;
 let shutdownStarted = false;
@@ -161,7 +162,11 @@ function createMainWindow(url) {
     mainWindow.webContents.send('att:window-state', { maximized: true });
   });
   mainWindow.on('unmaximize', () => {
+    normalWindowBounds = null;
     mainWindow.webContents.send('att:window-state', { maximized: false });
+  });
+  mainWindow.on('closed', () => {
+    normalWindowBounds = null;
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url: targetUrl }) => {
@@ -272,6 +277,36 @@ function registerPanelIpc() {
 }
 
 function registerWindowIpc() {
+  // 切换最大化 / 还原：记录最大化前的边界，还原时若系统未恢复到原尺寸则显式补一次
+  // （Windows 上透明/无边框窗口偶发 unmaximize 后仍保持最大化尺寸的问题）。
+  function toggleMainWindowMaximize() {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (mainWindow.isMaximized()) {
+      const restoreBounds = normalWindowBounds
+        || (typeof mainWindow.getNormalBounds === 'function' ? mainWindow.getNormalBounds() : null);
+      normalWindowBounds = null;
+      mainWindow.unmaximize();
+      if (restoreBounds && restoreBounds.width > 0 && restoreBounds.height > 0) {
+        const applyBounds = () => {
+          if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMaximized()) return;
+          const current = mainWindow.getBounds();
+          if (current.x !== restoreBounds.x || current.y !== restoreBounds.y
+            || current.width !== restoreBounds.width || current.height !== restoreBounds.height) {
+            mainWindow.setBounds(restoreBounds, false);
+          }
+        };
+        setImmediate(applyBounds);
+        setTimeout(applyBounds, 80);
+      }
+      return false;
+    }
+    const bounds = mainWindow.getBounds();
+    if (bounds.width > 0 && bounds.height > 0) normalWindowBounds = bounds;
+    mainWindow.maximize();
+    return true;
+  }
+
   ipcMain.handle('att:window-minimize', (event) => {
     if (!isTrustedSender(event, { mainOnly: true })) return false;
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
@@ -279,10 +314,7 @@ function registerWindowIpc() {
   });
   ipcMain.handle('att:window-toggle-maximize', (event) => {
     if (!isTrustedSender(event, { mainOnly: true })) return false;
-    if (!mainWindow || mainWindow.isDestroyed()) return false;
-    if (mainWindow.isMaximized()) mainWindow.unmaximize();
-    else mainWindow.maximize();
-    return mainWindow.isMaximized();
+    return toggleMainWindowMaximize();
   });
   ipcMain.handle('att:window-close', (event) => {
     if (!isTrustedSender(event, { mainOnly: true })) return false;

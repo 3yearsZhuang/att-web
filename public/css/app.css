@@ -28,6 +28,12 @@
   --heat-future-border: rgba(255, 255, 255, .08);
   --chip-bg: rgba(255, 255, 255, .06);
   --panel-header-bg: rgba(21, 24, 35, .9);
+  /* 自定义背景遮罩基色（浅色主题覆盖为白色） */
+  --custom-bg-mask-rgb: 0, 0, 0;
+  /* 语法高亮 */
+  --syn-keyword: #c792ea; --syn-type: #82aaff; --syn-string: #a5d6a7; --syn-number: #f78c6c;
+  --syn-comment: #6b7280; --syn-preproc: #ffcb6b; --syn-literal: #f78c6c; --syn-builtin: #82aaff;
+  --syn-function: #7fd1ff;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { background: transparent; }
@@ -224,8 +230,44 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .line-numbers .ln.error { color: var(--red); font-weight: 700; background: rgba(255,107,129,.12); box-shadow: inset -2px 0 0 var(--red); }
 .line-numbers .ln.runtime { color: var(--orange); font-weight: 700; background: rgba(255,171,112,.12); box-shadow: inset -2px 0 0 var(--orange); }
 .editor-input-wrap { position: relative; flex: 1; min-width: 0; display: flex; background: var(--bg); }
-.editor-annotations { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.code-input { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: none; outline: none; padding: 8px 12px; font-family: 'Consolas', monospace; font-size: 13px; line-height: 1.5; resize: none; overflow: auto; tab-size: 4; white-space: pre; position: relative; z-index: 1; }
+.code-highlight {
+  position: absolute; inset: 0; margin: 0; padding: 8px 12px; overflow: hidden;
+  white-space: pre; tab-size: 4; font-family: 'Consolas', monospace; font-size: 13px; line-height: 1.5;
+  color: var(--fg); pointer-events: none; z-index: 0;
+}
+.editor-annotations { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.code-input { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: none; outline: none; padding: 8px 12px; font-family: 'Consolas', monospace; font-size: 13px; line-height: 1.5; resize: none; overflow: auto; tab-size: 4; white-space: pre; position: relative; z-index: 2; caret-color: var(--fg); }
+body.syntax-ready .code-input { color: transparent; caret-color: var(--fg); }
+body.syntax-ready .code-input::selection { background: rgba(109,140,255,.32); }
+body.syntax-ready.syntax-composing .code-input { color: var(--fg); }
+body.syntax-ready.syntax-composing .code-highlight { visibility: hidden; }
+.tok-keyword { color: var(--syn-keyword); font-weight: 600; }
+.tok-type { color: var(--syn-type); }
+.tok-string { color: var(--syn-string); }
+.tok-number, .tok-literal { color: var(--syn-number); }
+.tok-comment { color: var(--syn-comment); font-style: italic; }
+.tok-preproc { color: var(--syn-preproc); }
+.tok-builtin { color: var(--syn-builtin); }
+.tok-function { color: var(--syn-function); }
+/* 代码补全候选浮层 */
+.code-autocomplete {
+  position: absolute; z-index: 7; min-width: 150px; max-width: 300px; max-height: 210px; overflow-y: auto;
+  padding: 4px; border-radius: 8px; border: 1px solid var(--border2);
+  background: var(--modal-bg); box-shadow: var(--shadow);
+  font-family: 'Consolas', monospace; font-size: 12.5px; line-height: 1.5;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.code-autocomplete[hidden] { display: none; }
+.code-ac-item { padding: 3px 8px; border-radius: 5px; color: var(--fg2); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.code-ac-item b { color: var(--accent2); font-weight: 700; }
+.code-ac-item.active { background: rgba(109,140,255,.18); color: var(--fg); }
+/* 自定义背景图（遮罩强度由 --custom-bg-mask-alpha 控制，覆盖在主题底色之上） */
+body.has-custom-bg {
+  background:
+    linear-gradient(rgba(var(--custom-bg-mask-rgb, 0, 0, 0), var(--custom-bg-mask-alpha, .45)), rgba(var(--custom-bg-mask-rgb, 0, 0, 0), var(--custom-bg-mask-alpha, .45))),
+    var(--custom-bg-image) center / cover no-repeat fixed,
+    var(--app-bg);
+}
 .ea-line { position: absolute; left: 0; right: 0; }
 .ea-band { position: absolute; inset: 0; background: rgba(255,107,129,.10); border-left: 2px solid rgba(255,107,129,.6); }
 .ea-line.runtime .ea-band { background: rgba(255,171,112,.10); border-left-color: rgba(255,171,112,.65); }

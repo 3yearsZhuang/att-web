@@ -370,7 +370,7 @@
       return;
     }
 
-    const warning = '\n\nAI 不会补齐口述中未说明的内容。提交隐藏测试后，可在口胡挑战中查看遗漏复盘。';
+    const warning = '\n\nAI 会自动补全读入、初始化、循环、输出等常规框架代码，但不会补齐口述中未说明的关键算法步骤。提交隐藏测试后，可在口胡挑战中查看遗漏复盘。';
     if (!confirm('应用后会把当前语言的代码替换为口胡生成结果。' + warning + '\n\n继续应用？')) return;
 
     bridge.setCode(state.result.code);
