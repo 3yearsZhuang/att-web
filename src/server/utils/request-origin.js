@@ -8,7 +8,9 @@
 const net = require('node:net');
 
 function stripBrackets(hostname) {
-  return String(hostname || '').trim().replace(/^\[|\]$/g, '');
+  return String(hostname || '')
+    .trim()
+    .replace(/^\[|\]$/g, '');
 }
 
 function isLoopbackHostname(hostname) {

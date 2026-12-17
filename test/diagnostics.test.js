@@ -61,18 +61,27 @@ test('parses javac localized errors and derives column from caret lines', () => 
 
   const diagnostics = parseError(raw, { language: 'java', stage: 'compile' });
   assert.deepEqual(pick(diagnostics), [
-    { line: 3, column: line3Source.length + 1, endColumn: line3Source.length + 1, message: "需要';'", stage: 'compile' },
-    { line: 4, column: line4Source.length + 1, endColumn: line4Source.length + 1, message: "';' expected", stage: 'compile' },
+    {
+      line: 3,
+      column: line3Source.length + 1,
+      endColumn: line3Source.length + 1,
+      message: "需要';'",
+      stage: 'compile',
+    },
+    {
+      line: 4,
+      column: line4Source.length + 1,
+      endColumn: line4Source.length + 1,
+      message: "';' expected",
+      stage: 'compile',
+    },
   ]);
 });
 
 test('parses Python SyntaxError blocks with caret columns', () => {
-  const syntax = [
-    '  File "solution.py", line 3',
-    '    if x',
-    `${' '.repeat(8)}^`,
-    "SyntaxError: expected ':'",
-  ].join('\n');
+  const syntax = ['  File "solution.py", line 3', '    if x', `${' '.repeat(8)}^`, "SyntaxError: expected ':'"].join(
+    '\n',
+  );
   assert.deepEqual(pick(parseError(syntax, { language: 'python', stage: 'compile' })), [
     { line: 3, column: 5, endColumn: 5, message: "SyntaxError: expected ':'", stage: 'compile' },
   ]);
@@ -99,7 +108,8 @@ test('parses Python SyntaxError blocks with caret columns', () => {
 });
 
 test('parses single-line Python Sorry errors', () => {
-  const raw = "Sorry: IndentationError: expected an indented block after 'if' statement on line 1 (solution.py, line 2)";
+  const raw =
+    "Sorry: IndentationError: expected an indented block after 'if' statement on line 1 (solution.py, line 2)";
   assert.deepEqual(pick(parseError(raw, { language: 'python', stage: 'compile' })), [
     {
       line: 2,
@@ -157,6 +167,6 @@ test('parses Java runtime stack traces', () => {
 test('returns no diagnostics for unstructured errors', () => {
   assert.deepEqual(parseError('编译超时', { language: 'cpp', stage: 'compile' }), []);
   assert.deepEqual(parseError('', { language: 'python', stage: 'compile' }), []);
-  assert.deepEqual(parseCompilerOutput('ld: undefined reference to `foo()\'', { language: 'cpp' }), []);
+  assert.deepEqual(parseCompilerOutput("ld: undefined reference to `foo()'", { language: 'cpp' }), []);
   assert.deepEqual(parseRuntimeError('Segmentation fault', { language: 'cpp' }), []);
 });

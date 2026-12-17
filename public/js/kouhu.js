@@ -84,11 +84,11 @@
   const escapeHtml = window.ATTUtil.escapeHtml;
 
   function languageName(language) {
-    return ({ cpp: 'C++', c: 'C', python: 'Python', java: 'Java' })[language] || language;
+    return { cpp: 'C++', c: 'C', python: 'Python', java: 'Java' }[language] || language;
   }
 
   function verdictName(verdict) {
-    return ({ AC: '通过', WA: '答案错误', CE: '编译错误', TLE: '超时', RE: '运行时错误' })[verdict] || verdict;
+    return { AC: '通过', WA: '答案错误', CE: '编译错误', TLE: '超时', RE: '运行时错误' }[verdict] || verdict;
   }
 
   function setStatus(message, tone = '') {
@@ -137,9 +137,17 @@
     auditBox.hidden = false;
     auditBox.innerHTML = `
       <b>代码包含口述未支持的决定，已禁止应用。</b>
-      ${violations.length ? `<ul>${violations.map(item => `
+      ${
+        violations.length
+          ? `<ul>${violations
+              .map(
+                (item) => `
         <li>${escapeHtml(item.reason || item.kind || '未通过约束审查')}${item.evidence ? ` <code>${escapeHtml(item.evidence)}</code>` : ''}</li>
-      `).join('')}</ul>` : ''}
+      `,
+              )
+              .join('')}</ul>`
+          : ''
+      }
     `;
   }
 
@@ -150,9 +158,10 @@
       return;
     }
     const samples = Array.isArray(problem.tests) ? problem.tests.slice(0, 2) : [];
-    const rich = (value, fallback) => (window.ATTRichText?.render
-      ? window.ATTRichText.render(value || fallback)
-      : escapeHtml(value || fallback).replace(/\n/g, '<br>'));
+    const rich = (value, fallback) =>
+      window.ATTRichText?.render
+        ? window.ATTRichText.render(value || fallback)
+        : escapeHtml(value || fallback).replace(/\n/g, '<br>');
     brief.innerHTML = `
       <h3>题目描述</h3>
       <div class="rich-text">${rich(problem.description, '无')}</div>
@@ -164,10 +173,18 @@
       <div class="rich-text">${rich(problem.constraints, '无')}</div>
       <h3>限制</h3>
       <p>${escapeHtml(problem.time_limit ?? 1000)} ms / ${escapeHtml(problem.memory_limit ?? 256)} MB</p>
-      ${samples.length ? `<h3>可见样例</h3>${samples.map((sample, index) => `
+      ${
+        samples.length
+          ? `<h3>可见样例</h3>${samples
+              .map(
+                (sample, index) => `
         <p><b>输入 ${index + 1}</b></p><pre>${escapeHtml(sample.input ?? '(空)')}</pre>
         <p><b>输出 ${index + 1}</b></p><pre>${escapeHtml(sample.output ?? '(空)')}</pre>
-      `).join('')}` : ''}
+      `,
+              )
+              .join('')}`
+          : ''
+      }
     `;
   }
 
@@ -184,23 +201,48 @@
     const omissions = Array.isArray(applied.omissions) ? applied.omissions : [];
     const ambiguities = Array.isArray(applied.ambiguities) ? applied.ambiguities : [];
     const pending = Array.isArray(applied.pendingDecisions) ? applied.pendingDecisions : [];
-    const outcome = attempt.verdict === 'AC'
-      ? '本次口述足以完成隐藏测试。'
-      : '本次代码没有完全通过，下面只揭示题面涉及、但口述没有明确的部分。';
+    const outcome =
+      attempt.verdict === 'AC'
+        ? '本次口述足以完成隐藏测试。'
+        : '本次代码没有完全通过，下面只揭示题面涉及、但口述没有明确的部分。';
 
     report.hidden = false;
     report.innerHTML = `
       <h3>提交后复盘 · ${escapeHtml(verdictName(attempt.verdict))} · ${Number(attempt.passed) || 0}/${Number(attempt.total) || 0}</h3>
       <p>${escapeHtml(outcome)}</p>
-      ${omissions.length ? `<b>口述中未说明的题面要求</b><ul>${omissions.map(item => `
+      ${
+        omissions.length
+          ? `<b>口述中未说明的题面要求</b><ul>${omissions
+              .map(
+                (item) => `
         <li>${escapeHtml(item.topic || '未命名事项')}${item.problemReference ? `。题面依据：${escapeHtml(item.problemReference)}` : ''}</li>
-      `).join('')}</ul>` : '<p>没有发现明确的题面遗漏项。</p>'}
-      ${ambiguities.length ? `<b>仍存在歧义</b><ul>${ambiguities.map(item => `
+      `,
+              )
+              .join('')}</ul>`
+          : '<p>没有发现明确的题面遗漏项。</p>'
+      }
+      ${
+        ambiguities.length
+          ? `<b>仍存在歧义</b><ul>${ambiguities
+              .map(
+                (item) => `
         <li>${escapeHtml(item.topic || '未命名事项')}${item.reason ? `。${escapeHtml(item.reason)}` : ''}</li>
-      `).join('')}</ul>` : ''}
-      ${pending.length ? `<b>生成时未替你决定</b><ul>${pending.map(item => `
+      `,
+              )
+              .join('')}</ul>`
+          : ''
+      }
+      ${
+        pending.length
+          ? `<b>生成时未替你决定</b><ul>${pending
+              .map(
+                (item) => `
         <li>${escapeHtml(item.topic || '未命名事项')}${item.reason ? `。${escapeHtml(item.reason)}` : ''}</li>
-      `).join('')}</ul>` : ''}
+      `,
+              )
+              .join('')}</ul>`
+          : ''
+      }
       <div class="kouhu-report-meta">本题口胡尝试 ${entry.attempts?.length || 1} 次 · ${attempt.maxTime || 0} ms${attempt.error ? ` · ${escapeHtml(attempt.error)}` : ''}</div>
     `;
   }
@@ -438,7 +480,10 @@
 
     if (state.context && contextKey(state.context.problemId, state.context.language) === key) {
       renderReport(entry);
-      setStatus(result.verdict === 'AC' ? '口胡挑战通过，复盘已更新' : '口胡挑战结束，复盘已更新', result.verdict === 'AC' ? 'ok' : 'bad');
+      setStatus(
+        result.verdict === 'AC' ? '口胡挑战通过，复盘已更新' : '口胡挑战结束，复盘已更新',
+        result.verdict === 'AC' ? 'ok' : 'bad',
+      );
     }
   }
 
@@ -479,28 +524,32 @@
     $('btnKouhuGenerate').onclick = generateCode;
     $('btnKouhuCopy').onclick = copyPreview;
     $('btnKouhuApply').onclick = applyPreview;
-    $('kouhuLanguageSelect').onchange = event => changeLanguage(event.target.value);
+    $('kouhuLanguageSelect').onchange = (event) => changeLanguage(event.target.value);
     $('kouhuNarration').addEventListener('input', () => {
       updateCharCount();
       scheduleSave();
     });
-    document.addEventListener('keydown', event => {
-      if (!state.visible) return;
-      if (event.key === 'Escape' && !event.isComposing) {
-        closeMode();
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.isComposing) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        generateCode();
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !event.isComposing) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    }, true);
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (!state.visible) return;
+        if (event.key === 'Escape' && !event.isComposing) {
+          closeMode();
+          return;
+        }
+        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.isComposing) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          generateCode();
+          return;
+        }
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b' && !event.isComposing) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
     window.addEventListener('pagehide', saveCurrentDraft);
   }
 

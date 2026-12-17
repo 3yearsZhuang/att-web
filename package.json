@@ -9,6 +9,9 @@
     "start:web": "node src/server/index.js",
     "desktop": "electron .",
     "check": "node scripts/check.js",
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
     "test": "node --test test/*.test.js",
     "verify": "npm run check && npm test",
     "pack": "electron-builder --dir",
@@ -24,8 +27,12 @@
     "ws": "^8.23.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "electron": "^45.7.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.3"
   },
   "engines": {
     "node": ">=22.12"

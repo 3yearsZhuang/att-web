@@ -27,7 +27,7 @@ function parseDateKey(key) {
 function normalizeActivityDay(raw) {
   const submissions = Math.max(0, Math.floor(Number(raw?.submissions) || 0));
   const rawIds = Array.isArray(raw?.solvedIds) ? raw.solvedIds : [];
-  const solvedIds = Array.from(new Set(rawIds.map(Number).filter(id => Number.isSafeInteger(id) && id > 0)));
+  const solvedIds = Array.from(new Set(rawIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0)));
   const solved = solvedIds.length ? solvedIds.length : Math.max(0, Math.floor(Number(raw?.solved) || 0));
   return { submissions, solved, solvedIds };
 }
@@ -78,7 +78,13 @@ function backfillActivity() {
 function loadActivity() {
   const parsed = safeJsonParse(localStorage.getItem(ACTIVITY_KEY), null);
   const days = {};
-  if (parsed && typeof parsed === 'object' && parsed.days && typeof parsed.days === 'object' && !Array.isArray(parsed.days)) {
+  if (
+    parsed &&
+    typeof parsed === 'object' &&
+    parsed.days &&
+    typeof parsed.days === 'object' &&
+    !Array.isArray(parsed.days)
+  ) {
     for (const [key, value] of Object.entries(parsed.days)) {
       if (!parseDateKey(key)) continue;
       days[key] = normalizeActivityDay(value);
@@ -96,13 +102,19 @@ function loadHeatmapMetric() {
   try {
     const saved = localStorage.getItem(HEATMAP_METRIC_KEY);
     if (saved === 'solved' || saved === 'submissions') heatmapMetric = saved;
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 function setHeatmapMetric(metric) {
   if (metric !== 'solved' && metric !== 'submissions') return;
   heatmapMetric = metric;
-  try { localStorage.setItem(HEATMAP_METRIC_KEY, metric); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(HEATMAP_METRIC_KEY, metric);
+  } catch {
+    /* ignore */
+  }
   renderStats();
 }
 
@@ -152,7 +164,7 @@ function computeActivityStats() {
     cursor.setDate(cursor.getDate() - 1);
   }
   const activeKeys = Object.keys(activityState.days)
-    .filter(key => (activityState.days[key]?.submissions || 0) > 0)
+    .filter((key) => (activityState.days[key]?.submissions || 0) > 0)
     .sort();
   let longestStreak = 0;
   let run = 0;
@@ -197,8 +209,8 @@ function activitySummaryText() {
 
 function heatLevel(count, metric) {
   if (!(count > 0)) return 0;
-  if (metric === 'solved') return count >= 5 ? 4 : (count >= 3 ? 3 : (count >= 2 ? 2 : 1));
-  return count >= 10 ? 4 : (count >= 6 ? 3 : (count >= 3 ? 2 : 1));
+  if (metric === 'solved') return count >= 5 ? 4 : count >= 3 ? 3 : count >= 2 ? 2 : 1;
+  return count >= 10 ? 4 : count >= 6 ? 3 : count >= 3 ? 2 : 1;
 }
 
 function heatmapDetailHtml(dateKey) {
@@ -206,8 +218,8 @@ function heatmapDetailHtml(dateKey) {
   if (!date) return '点击任意一天查看当天详情';
   const day = activityState.days[dateKey] || { submissions: 0, solved: 0, solvedIds: [] };
   const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-  const names = (Array.isArray(day.solvedIds) ? day.solvedIds : []).map(id => {
-    const problem = state.problems.find(item => item.id === id);
+  const names = (Array.isArray(day.solvedIds) ? day.solvedIds : []).map((id) => {
+    const problem = state.problems.find((item) => item.id === id);
     return problem ? `${String(id).padStart(3, '0')} ${problem.title}` : `#${id}`;
   });
   const solvedText = day.solved
@@ -219,8 +231,10 @@ function heatmapDetailHtml(dateKey) {
 function selectHeatCell(dateKey) {
   if (!parseDateKey(dateKey)) return;
   selectedHeatDate = dateKey;
-  document.querySelectorAll('#statsContent .heat-cell.selected').forEach(el => el.classList.remove('selected'));
-  document.querySelectorAll(`#statsContent .heat-cell[data-heat-date="${dateKey}"]`).forEach(el => el.classList.add('selected'));
+  document.querySelectorAll('#statsContent .heat-cell.selected').forEach((el) => el.classList.remove('selected'));
+  document
+    .querySelectorAll(`#statsContent .heat-cell[data-heat-date="${dateKey}"]`)
+    .forEach((el) => el.classList.add('selected'));
   const detail = document.getElementById('heatmapDetail');
   if (detail) detail.innerHTML = heatmapDetailHtml(dateKey);
 }
@@ -263,9 +277,10 @@ function renderHeatmapSection() {
     }
     columns.push(`<div class="heat-col">${cells}</div>`);
   }
-  const metricHint = metric === 'solved'
-    ? '当前按「新通过题数」着色：同一天首次 AC 的题目才计入。'
-    : '当前按「提交次数」着色：每次提交（含未通过）都会计入。';
+  const metricHint =
+    metric === 'solved'
+      ? '当前按「新通过题数」着色：同一天首次 AC 的题目才计入。'
+      : '当前按「提交次数」着色：每次提交（含未通过）都会计入。';
   return `<div class="stats-section heatmap-section">
     <div class="stats-section-head">
       <h3>学习热力图</h3>
@@ -310,13 +325,16 @@ function loadCountdowns() {
   const parsed = safeJsonParse(localStorage.getItem(COUNTDOWN_KEY), []);
   countdowns = Array.isArray(parsed)
     ? parsed
-      .filter(item => item && typeof item.id === 'string' && typeof item.title === 'string' && Number.isFinite(item.targetAt))
-      .map(item => ({
-        id: item.id,
-        title: item.title.trim().slice(0, 40) || '倒计时',
-        targetAt: item.targetAt,
-        createdAt: Number(item.createdAt) || Date.now(),
-      }))
+        .filter(
+          (item) =>
+            item && typeof item.id === 'string' && typeof item.title === 'string' && Number.isFinite(item.targetAt),
+        )
+        .map((item) => ({
+          id: item.id,
+          title: item.title.trim().slice(0, 40) || '倒计时',
+          targetAt: item.targetAt,
+          createdAt: Number(item.createdAt) || Date.now(),
+        }))
     : [];
 }
 
@@ -333,7 +351,7 @@ function sortedCountdowns() {
 }
 
 function nearestCountdown(now = Date.now()) {
-  return sortedCountdowns().find(item => item.targetAt > now) || null;
+  return sortedCountdowns().find((item) => item.targetAt > now) || null;
 }
 
 function countdownParts(ms) {
@@ -349,14 +367,14 @@ function countdownParts(ms) {
 function formatDateTimeLocal(ts) {
   const date = new Date(ts);
   if (Number.isNaN(date.getTime())) return '';
-  const pad = value => String(value).padStart(2, '0');
+  const pad = (value) => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function formatDateTimeText(ts) {
   const date = new Date(ts);
   if (Number.isNaN(date.getTime())) return '-';
-  const pad = value => String(value).padStart(2, '0');
+  const pad = (value) => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
@@ -393,10 +411,11 @@ function renderCountdownSection() {
   const items = sortedCountdowns();
   const nearest = nearestCountdown(now);
   const list = items.length
-    ? items.map(item => {
-      const ended = item.targetAt <= now;
-      const isNearest = Boolean(nearest && nearest.id === item.id);
-      return `<div class="countdown-item ${ended ? 'ended' : ''} ${isNearest ? 'nearest' : ''}">
+    ? items
+        .map((item) => {
+          const ended = item.targetAt <= now;
+          const isNearest = Boolean(nearest && nearest.id === item.id);
+          return `<div class="countdown-item ${ended ? 'ended' : ''} ${isNearest ? 'nearest' : ''}">
         <div class="countdown-item-main">
           <div class="countdown-item-title">${escapeHtml(item.title)}${isNearest ? '<span class="countdown-nearest-tag">最近</span>' : ''}${ended ? '<span class="countdown-ended-tag">已到达</span>' : ''}</div>
           <div class="countdown-item-date">目标时间：${escapeHtml(formatDateTimeText(item.targetAt))}</div>
@@ -407,7 +426,8 @@ function renderCountdownSection() {
           <button type="button" class="btn btn-ghost btn-sm" data-countdown-action="delete" data-countdown-id="${escapeAttr(item.id)}">删除</button>
         </div>
       </div>`;
-    }).join('')
+        })
+        .join('')
     : '<div class="countdown-empty">还没有倒计时。可以添加考试、比赛或截止日期，欢迎页与侧栏会实时显示最近一项。</div>';
   return `<div class="stats-section" id="countdownSection">
     <div class="stats-section-head">
@@ -420,8 +440,8 @@ function renderCountdownSection() {
 
 function tickCountdowns() {
   const now = Date.now();
-  document.querySelectorAll('[data-countdown-clock]').forEach(clock => {
-    const item = countdowns.find(entry => entry.id === clock.dataset.countdownClock);
+  document.querySelectorAll('[data-countdown-clock]').forEach((clock) => {
+    const item = countdowns.find((entry) => entry.id === clock.dataset.countdownClock);
     if (!item) return;
     const remaining = item.targetAt - now;
     if (remaining <= 0) {
@@ -477,7 +497,7 @@ function openCountdownDialog(options = {}) {
   const targetInput = document.getElementById('countdownTargetInput');
   const status = document.getElementById('countdownDialogStatus');
   if (!overlay || !titleInput || !targetInput) return;
-  const item = options.id ? countdowns.find(entry => entry.id === options.id) : null;
+  const item = options.id ? countdowns.find((entry) => entry.id === options.id) : null;
   countdownDialog = { id: item ? item.id : null };
   if (title) title.textContent = item ? '编辑倒计时' : '新建倒计时';
   if (status) status.textContent = '';
@@ -521,7 +541,7 @@ function saveCountdownDialog() {
     return;
   }
   if (countdownDialog.id) {
-    const item = countdowns.find(entry => entry.id === countdownDialog.id);
+    const item = countdowns.find((entry) => entry.id === countdownDialog.id);
     if (!item) {
       closeCountdownDialog();
       return;
@@ -540,10 +560,10 @@ function saveCountdownDialog() {
 }
 
 function deleteCountdown(id) {
-  const item = countdowns.find(entry => entry.id === id);
+  const item = countdowns.find((entry) => entry.id === id);
   if (!item) return;
   if (!confirm(`确定删除倒计时「${item.title}」吗？`)) return;
-  countdowns = countdowns.filter(entry => entry.id !== id);
+  countdowns = countdowns.filter((entry) => entry.id !== id);
   saveCountdowns();
   renderCountdownUi();
   showToast(`已删除倒计时「${item.title}」`, 'success');
@@ -588,11 +608,14 @@ function latestSubmissionProblem() {
     if (!Array.isArray(subs) || !subs.length) continue;
     for (const sub of subs) {
       const at = Number(sub?.at) || 0;
-      if (at > bestAt) { bestAt = at; bestId = Number(id); }
+      if (at > bestAt) {
+        bestAt = at;
+        bestId = Number(id);
+      }
     }
   }
   if (bestId === null) return null;
-  return state.problems.find(p => p.id === bestId) || null;
+  return state.problems.find((p) => p.id === bestId) || null;
 }
 
 function renderWelcome() {
@@ -690,7 +713,7 @@ function handleWelcomeClick(event) {
   else if (action === 'countdown-new') openCountdownDialog();
   else if (action === 'countdown-manage') jumpToCountdownSection();
   else if (action === 'continue-problem') {
-    const problem = state.problems.find(p => p.id === Number(button.dataset.id));
+    const problem = state.problems.find((p) => p.id === Number(button.dataset.id));
     if (problem) {
       window.ATTLibrary?.revealProblem?.(problem.id);
       selectProblem(problem);
@@ -706,16 +729,18 @@ function handleWelcomeClick(event) {
 function renderFolderStatsHtml() {
   const rows = window.ATTLibrary?.getFolderStats?.() || [];
   if (!rows.length) return '';
-  const items = rows.map(row => {
-    const pct = row.problemCount ? Math.round(row.solvedCount / row.problemCount * 100) : 0;
-    const indent = row.depth > 0 ? `<span class="folder-stat-indent">${'　'.repeat(row.depth)}└ </span>` : '';
-    return `<button type="button" class="folder-stat-row" data-stat-folder="${escapeAttr(row.id)}" title="点击在左侧资料库中查看「${escapeAttr(row.path)}」">
+  const items = rows
+    .map((row) => {
+      const pct = row.problemCount ? Math.round((row.solvedCount / row.problemCount) * 100) : 0;
+      const indent = row.depth > 0 ? `<span class="folder-stat-indent">${'　'.repeat(row.depth)}└ </span>` : '';
+      return `<button type="button" class="folder-stat-row" data-stat-folder="${escapeAttr(row.id)}" title="点击在左侧资料库中查看「${escapeAttr(row.path)}」">
       <span class="folder-stat-name">${indent}📁 ${escapeHtml(row.name)}</span>
       <span class="folder-stat-meta">${row.problemCount} 题${row.ebookCount ? ` · ${row.ebookCount} 本` : ''}${row.videoCount ? ` · ${row.videoCount} 个视频` : ''}</span>
       <span class="folder-stat-track"><span class="folder-stat-fill" style="width:${pct}%"></span></span>
       <span class="folder-stat-count">${row.problemCount ? `${row.solvedCount}/${row.problemCount}` : '—'}</span>
     </button>`;
-  }).join('');
+    })
+    .join('');
   return `<div class="stats-section">
     <h3>资料库文件夹进度</h3>
     <p class="stats-section-hint">包含子文件夹；点击任意文件夹可跳转到左侧资料库查看。</p>
@@ -726,31 +751,31 @@ function renderFolderStatsHtml() {
 function renderStats() {
   const content = document.getElementById('statsContent');
   const total = state.problems.length;
-  const solved = state.problems.filter(p => state.progress[p.id]?.solved).length;
-  const attempted = state.problems.filter(p => state.progress[p.id]?.attempted).length;
-  
-  const easyTotal = state.problems.filter(p => p.difficulty === 'easy').length;
-  const easySolved = state.problems.filter(p => p.difficulty === 'easy' && state.progress[p.id]?.solved).length;
-  const medTotal = state.problems.filter(p => p.difficulty === 'medium').length;
-  const medSolved = state.problems.filter(p => p.difficulty === 'medium' && state.progress[p.id]?.solved).length;
-  const hardTotal = state.problems.filter(p => p.difficulty === 'hard').length;
-  const hardSolved = state.problems.filter(p => p.difficulty === 'hard' && state.progress[p.id]?.solved).length;
-  
+  const solved = state.problems.filter((p) => state.progress[p.id]?.solved).length;
+  const attempted = state.problems.filter((p) => state.progress[p.id]?.attempted).length;
+
+  const easyTotal = state.problems.filter((p) => p.difficulty === 'easy').length;
+  const easySolved = state.problems.filter((p) => p.difficulty === 'easy' && state.progress[p.id]?.solved).length;
+  const medTotal = state.problems.filter((p) => p.difficulty === 'medium').length;
+  const medSolved = state.problems.filter((p) => p.difficulty === 'medium' && state.progress[p.id]?.solved).length;
+  const hardTotal = state.problems.filter((p) => p.difficulty === 'hard').length;
+  const hardSolved = state.problems.filter((p) => p.difficulty === 'hard' && state.progress[p.id]?.solved).length;
+
   // Tag stats
   const tagMap = Object.create(null);
-  state.problems.forEach(p => {
-    (Array.isArray(p.tags) ? p.tags : []).forEach(t => {
+  state.problems.forEach((p) => {
+    (Array.isArray(p.tags) ? p.tags : []).forEach((t) => {
       if (!tagMap[t]) tagMap[t] = { total: 0, solved: 0 };
       tagMap[t].total++;
       if (state.progress[p.id]?.solved) tagMap[t].solved++;
     });
   });
-  const tags = Object.entries(tagMap).sort((a,b) => b[1].solved - a[1].solved);
-  
-  const easyPct = easyTotal ? Math.round(easySolved / easyTotal * 100) : 0;
-  const medPct = medTotal ? Math.round(medSolved / medTotal * 100) : 0;
-  const hardPct = hardTotal ? Math.round(hardSolved / hardTotal * 100) : 0;
-  
+  const tags = Object.entries(tagMap).sort((a, b) => b[1].solved - a[1].solved);
+
+  const easyPct = easyTotal ? Math.round((easySolved / easyTotal) * 100) : 0;
+  const medPct = medTotal ? Math.round((medSolved / medTotal) * 100) : 0;
+  const hardPct = hardTotal ? Math.round((hardSolved / hardTotal) * 100) : 0;
+
   content.innerHTML = `
     <div class="stats-grid">
       <div class="stat-card green">
@@ -766,7 +791,7 @@ function renderStats() {
         <div class="stat-label">总题数</div>
       </div>
       <div class="stat-card green">
-        <div class="stat-value">${total ? Math.round(solved / total * 100) : 0}%</div>
+        <div class="stat-value">${total ? Math.round((solved / total) * 100) : 0}%</div>
         <div class="stat-label">总通过率</div>
       </div>
     </div>
@@ -800,9 +825,12 @@ function renderStats() {
     <div class="stats-section">
       <h3>标签统计</h3>
       <div class="tag-cloud">
-        ${tags.map(([tag, s]) => 
-          `<div class="tag-item">${escapeHtml(tag)} <span class="count">${s.solved}/${s.total}</span></div>`
-        ).join('')}
+        ${tags
+          .map(
+            ([tag, s]) =>
+              `<div class="tag-item">${escapeHtml(tag)} <span class="count">${s.solved}/${s.total}</span></div>`,
+          )
+          .join('')}
       </div>
     </div>
   `;

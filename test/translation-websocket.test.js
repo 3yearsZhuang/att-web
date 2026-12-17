@@ -16,7 +16,9 @@ function makeSocket() {
     sent,
     socket: {
       readyState: 1,
-      send(raw) { sent.push(JSON.parse(raw)); },
+      send(raw) {
+        sent.push(JSON.parse(raw));
+      },
     },
   };
 }
@@ -37,19 +39,53 @@ test('routes free problem, text and page translation messages', async () => {
     },
     async translatePageStringsFree(strings, targetLang) {
       calls.push(['page', strings.length, targetLang]);
-      return { translations: strings.map(s => `EN:${s}`), model: 'bing-free' };
+      return { translations: strings.map((s) => `EN:${s}`), model: 'bing-free' };
     },
   };
   const services = { translator, logger };
 
-  await handleMessage({ type: 'translate-problem-free', id: 1, targetLang: 'zh-CN', problem: { title: 'A+B' } }, socket, services, null);
-  await handleMessage({ type: 'translate-free', id: 2, text: '你好', sourceLang: 'zh-CN', targetLang: 'en' }, socket, services, null);
-  await handleMessage({ type: 'translate-page-free', id: 3, strings: ['设置', '提交'], targetLang: 'en' }, socket, services, null);
+  await handleMessage(
+    { type: 'translate-problem-free', id: 1, targetLang: 'zh-CN', problem: { title: 'A+B' } },
+    socket,
+    services,
+    null,
+  );
+  await handleMessage(
+    { type: 'translate-free', id: 2, text: '你好', sourceLang: 'zh-CN', targetLang: 'en' },
+    socket,
+    services,
+    null,
+  );
+  await handleMessage(
+    { type: 'translate-page-free', id: 3, strings: ['设置', '提交'], targetLang: 'en' },
+    socket,
+    services,
+    null,
+  );
 
   assert.deepEqual(sent, [
-    { type: 'translate-result', id: 1, targetLang: 'zh-CN', translation: { title: '两数之和', description: '描述' }, model: 'bing-free' },
-    { type: 'translate-free-result', id: 2, sourceLang: 'zh-CN', targetLang: 'en', translation: 'Hello', model: 'google-free' },
-    { type: 'translate-page-result', id: 3, targetLang: 'en', translations: ['EN:设置', 'EN:提交'], model: 'bing-free' },
+    {
+      type: 'translate-result',
+      id: 1,
+      targetLang: 'zh-CN',
+      translation: { title: '两数之和', description: '描述' },
+      model: 'bing-free',
+    },
+    {
+      type: 'translate-free-result',
+      id: 2,
+      sourceLang: 'zh-CN',
+      targetLang: 'en',
+      translation: 'Hello',
+      model: 'google-free',
+    },
+    {
+      type: 'translate-page-result',
+      id: 3,
+      targetLang: 'en',
+      translations: ['EN:设置', 'EN:提交'],
+      model: 'bing-free',
+    },
   ]);
   assert.deepEqual(calls, [
     ['problem', 'A+B', 'zh-CN'],
@@ -82,11 +118,24 @@ test('routes AI translation messages with resolved LLM config', async () => {
     logger,
   };
 
-  await handleMessage({ type: 'translate-problem', id: 4, targetLang: 'en', problem: { title: '两数之和' } }, socket, services, null);
-  await handleMessage({ type: 'translate-text', id: 5, text: '你好', sourceLang: 'auto', targetLang: 'en' }, socket, services, null);
+  await handleMessage(
+    { type: 'translate-problem', id: 4, targetLang: 'en', problem: { title: '两数之和' } },
+    socket,
+    services,
+    null,
+  );
+  await handleMessage(
+    { type: 'translate-text', id: 5, text: '你好', sourceLang: 'auto', targetLang: 'en' },
+    socket,
+    services,
+    null,
+  );
   await handleMessage({ type: 'translate-page', id: 6, strings: ['设置'], targetLang: 'en' }, socket, services, null);
 
-  assert.deepEqual(sent.map(m => m.type), ['translate-result', 'translate-text-result', 'translate-page-result']);
+  assert.deepEqual(
+    sent.map((m) => m.type),
+    ['translate-result', 'translate-text-result', 'translate-page-result'],
+  );
   assert.equal(sent[1].sourceLang, 'auto');
   assert.equal(seen.length, 3);
   assert.deepEqual(seen[0][0], config);
@@ -95,21 +144,40 @@ test('routes AI translation messages with resolved LLM config', async () => {
 test('translation errors are returned with the matching result type', async () => {
   const { sent, socket } = makeSocket();
   const translator = {
-    async translateProblemFree() { throw new Error('免费翻译不可用（需要网络）'); },
-    async translateTextFree() { throw new Error('请输入要翻译的文本'); },
-    async translatePageStringsFree() { throw new Error('免费翻译暂不可用'); },
+    async translateProblemFree() {
+      throw new Error('免费翻译不可用（需要网络）');
+    },
+    async translateTextFree() {
+      throw new Error('请输入要翻译的文本');
+    },
+    async translatePageStringsFree() {
+      throw new Error('免费翻译暂不可用');
+    },
   };
   const services = { translator, logger };
 
-  await handleMessage({ type: 'translate-problem-free', id: 7, targetLang: 'zh-CN', problem: { title: 'A' } }, socket, services, null);
-  await handleMessage({ type: 'translate-free', id: 8, text: '', sourceLang: 'auto', targetLang: 'en' }, socket, services, null);
+  await handleMessage(
+    { type: 'translate-problem-free', id: 7, targetLang: 'zh-CN', problem: { title: 'A' } },
+    socket,
+    services,
+    null,
+  );
+  await handleMessage(
+    { type: 'translate-free', id: 8, text: '', sourceLang: 'auto', targetLang: 'en' },
+    socket,
+    services,
+    null,
+  );
   await handleMessage({ type: 'translate-page-free', id: 9, strings: ['a'], targetLang: 'en' }, socket, services, null);
 
-  assert.deepEqual(sent.map(m => [m.type, m.id, m.error]), [
-    ['translate-result', 7, '免费翻译不可用（需要网络）'],
-    ['translate-free-result', 8, '请输入要翻译的文本'],
-    ['translate-page-result', 9, '免费翻译暂不可用'],
-  ]);
+  assert.deepEqual(
+    sent.map((m) => [m.type, m.id, m.error]),
+    [
+      ['translate-result', 7, '免费翻译不可用（需要网络）'],
+      ['translate-free-result', 8, '请输入要翻译的文本'],
+      ['translate-page-result', 9, '免费翻译暂不可用'],
+    ],
+  );
 });
 
 test('crawled problems are translated to Chinese before crawl-result is sent', async () => {
@@ -130,19 +198,21 @@ test('crawled problems are translated to Chinese before crawl-result is sent', a
     logger,
   };
 
-  await handleMessage({
-    type: 'crawl-cf',
-    id: 10,
-    url: 'https://codeforces.com/problemset/problem/1/A',
-  }, socket, services, null);
+  await handleMessage(
+    {
+      type: 'crawl-cf',
+      id: 10,
+      url: 'https://codeforces.com/problemset/problem/1/A',
+    },
+    socket,
+    services,
+    null,
+  );
 
-  assert.deepEqual(sent.map(m => m.type), [
-    'crawl-progress',
-    'crawl-progress',
-    'crawl-progress',
-    'crawl-progress',
-    'crawl-result',
-  ]);
+  assert.deepEqual(
+    sent.map((m) => m.type),
+    ['crawl-progress', 'crawl-progress', 'crawl-progress', 'crawl-progress', 'crawl-result'],
+  );
   assert.equal(sent[2].stage, 'translating');
   assert.match(sent[3].message, /1\/1/);
   assert.equal(sent[4].title, '两数之和');
@@ -178,12 +248,14 @@ test('serves translation assets and handles translate-problem-free over WebSocke
     const response = await new Promise((resolve, reject) => {
       const socket = new WebSocket(application.urls.ws);
       socket.once('open', () => {
-        socket.send(JSON.stringify({
-          type: 'translate-problem-free',
-          id: 77,
-          targetLang: 'zh-CN',
-          problem: { title: 'A+B', description: 'Add two numbers.' },
-        }));
+        socket.send(
+          JSON.stringify({
+            type: 'translate-problem-free',
+            id: 77,
+            targetLang: 'zh-CN',
+            problem: { title: 'A+B', description: 'Add two numbers.' },
+          }),
+        );
       });
       socket.once('message', (data) => {
         socket.close();

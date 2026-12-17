@@ -24,15 +24,27 @@
   }
 
   function storageGet(key) {
-    try { return localStorage.getItem(key); } catch (error) { return null; }
+    try {
+      return localStorage.getItem(key);
+    } catch (error) {
+      return null;
+    }
   }
 
   function storageSet(key, value) {
-    try { localStorage.setItem(key, value); } catch (error) { /* 忽略存储不可用 */ }
+    try {
+      localStorage.setItem(key, value);
+    } catch (error) {
+      /* 忽略存储不可用 */
+    }
   }
 
   function storageRemove(key) {
-    try { localStorage.removeItem(key); } catch (error) { /* 忽略存储不可用 */ }
+    try {
+      localStorage.removeItem(key);
+    } catch (error) {
+      /* 忽略存储不可用 */
+    }
   }
 
   function parseJson(value, fallback) {
@@ -85,11 +97,7 @@
 
   function hasVisibleUpdate(result) {
     return Boolean(
-      result &&
-      result.ok &&
-      result.hasUpdate &&
-      result.latestVersion &&
-      result.latestVersion !== getIgnoredVersion()
+      result && result.ok && result.hasUpdate && result.latestVersion && result.latestVersion !== getIgnoredVersion(),
     );
   }
 
@@ -182,10 +190,7 @@
   }
 
   function desktopAutoHandled() {
-    return Boolean(
-      desktopUpdater &&
-      ['downloading', 'ready', 'installing'].includes(desktopState.status)
-    );
+    return Boolean(desktopUpdater && ['downloading', 'ready', 'installing'].includes(desktopState.status));
   }
 
   function desktopUpdateVersion() {
@@ -253,7 +258,8 @@
     if ($('updateOverlay')?.classList.contains('show')) renderDesktopControls();
     if (state.status === 'ready' && previous.status !== 'ready') {
       const version = String(state.version || '');
-      const shouldPrompt = version &&
+      const shouldPrompt =
+        version &&
         version !== getIgnoredVersion() &&
         !isSnoozed(version) &&
         !$('updateOverlay')?.classList.contains('show');
@@ -342,13 +348,15 @@
     } else {
       notesEl.classList.add('plain');
       if (result.source === 'desktop') {
-        notesEl.textContent = desktopState.status === 'ready'
-          ? '新版本已下载完成，点击下方「立即重启更新」即可完成升级；直接退出软件也会自动安装。'
-          : '新版本正在后台下载，完成后会提醒你确认重启更新。';
+        notesEl.textContent =
+          desktopState.status === 'ready'
+            ? '新版本已下载完成，点击下方「立即重启更新」即可完成升级；直接退出软件也会自动安装。'
+            : '新版本正在后台下载，完成后会提醒你确认重启更新。';
       } else {
-        notesEl.textContent = result.source === 'main'
-          ? `main 分支的版本号已更新到 ${formatVersion(result.latestVersion)}，但对应的 GitHub Release 安装包可能尚未发布。可以查看最新提交或拉取最新源码，也可以等待安装包发布后再更新。`
-          : '该版本没有填写更新说明，可以前往 GitHub 查看详情。';
+        notesEl.textContent =
+          result.source === 'main'
+            ? `main 分支的版本号已更新到 ${formatVersion(result.latestVersion)}，但对应的 GitHub Release 安装包可能尚未发布。可以查看最新提交或拉取最新源码，也可以等待安装包发布后再更新。`
+            : '该版本没有填写更新说明，可以前往 GitHub 查看详情。';
       }
     }
 
@@ -489,7 +497,10 @@
 
   function ignoreCurrentVersion() {
     const version = lastResult?.latestVersion;
-    if (!version) { closeUpdateModal(); return; }
+    if (!version) {
+      closeUpdateModal();
+      return;
+    }
     storageSet(STORAGE_IGNORED, version);
     storageRemove(STORAGE_SNOOZE);
     closeUpdateModal();
@@ -542,7 +553,9 @@
       else if (hasVisibleUpdate(lastResult)) openUpdateModal(lastResult);
       else runCheck(true);
     });
-    $('btnUpdateInstall')?.addEventListener('click', () => { installDesktopUpdate(); });
+    $('btnUpdateInstall')?.addEventListener('click', () => {
+      installDesktopUpdate();
+    });
     $('btnAboutUpdateCheck')?.addEventListener('click', () => {
       if (!checking) runCheck(true);
     });

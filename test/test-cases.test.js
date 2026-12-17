@@ -15,13 +15,9 @@ test('normalizes string, array, and empty test values', () => {
 });
 
 test('parses direct wrapper and fenced test arrays', () => {
-  assert.deepEqual(parseTestCases('{"tests":[{"input":"1 2","output":"3"}]}'), [
-    { input: '1 2', output: '3' },
-  ]);
+  assert.deepEqual(parseTestCases('{"tests":[{"input":"1 2","output":"3"}]}'), [{ input: '1 2', output: '3' }]);
   assert.deepEqual(extractTestCaseArray('说明\n```json\n[{"input":"","output":"OK"}]\n```'), [
     { input: '', output: 'OK' },
   ]);
-  assert.deepEqual(extractTestCaseArray('结果：[{"stdin":"4","stdout":"16"}]'), [
-    { input: '4', output: '16' },
-  ]);
+  assert.deepEqual(extractTestCaseArray('结果：[{"stdin":"4","stdout":"16"}]'), [{ input: '4', output: '16' }]);
 });

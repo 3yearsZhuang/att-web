@@ -37,7 +37,9 @@
     try {
       const savedProgress = JSON.parse(localStorage.getItem(STORAGE_PROGRESS) || '{}');
       if (savedProgress && typeof savedProgress === 'object') progressMap = savedProgress;
-    } catch { progressMap = {}; }
+    } catch {
+      progressMap = {};
+    }
     try {
       const savedSettings = JSON.parse(localStorage.getItem(STORAGE_SETTINGS) || '{}');
       if (savedSettings && typeof savedSettings === 'object') {
@@ -47,7 +49,9 @@
         if (WIDTH_VALUES.includes(savedSettings.width)) settings.width = savedSettings.width;
         if (ZOOM_VALUES.includes(String(savedSettings.pdfZoom))) settings.pdfZoom = String(savedSettings.pdfZoom);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     settings.fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, settings.fontSize));
   }
 
@@ -69,13 +73,17 @@
     progressMap[current.meta.id] = entry;
     try {
       localStorage.setItem(STORAGE_PROGRESS, JSON.stringify(progressMap));
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   function saveSettings() {
     try {
       localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(settings));
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   function isOpen() {
@@ -98,7 +106,7 @@
       content.classList.toggle('pdf-mode', pdfMode);
     }
     if (view) {
-      THEME_VALUES.forEach(theme => view.classList.remove(`reader-theme-${theme}`));
+      THEME_VALUES.forEach((theme) => view.classList.remove(`reader-theme-${theme}`));
       view.classList.add(`reader-theme-${settings.theme}`);
     }
     const scrollEl = $('readerScroll');
@@ -148,12 +156,16 @@
       if (meta.format === 'pdf') {
         const pages = pdfPageCount || meta.pageCount || current.chapters.length;
         parts.push(`<span class="badge tag">${pages} 页</span>`);
-        parts.push(`<span class="badge tag" title="${pdfMode ? '按原版式渲染每一页' : '渲染不可用，以文字方式显示'}">${pdfMode ? '原版渲染' : '文字模式'}</span>`);
+        parts.push(
+          `<span class="badge tag" title="${pdfMode ? '按原版式渲染每一页' : '渲染不可用，以文字方式显示'}">${pdfMode ? '原版渲染' : '文字模式'}</span>`,
+        );
       } else {
         parts.push(`<span class="badge tag">${current.chapters.length} 章</span>`);
       }
       const folderInfo = window.ATTLibrary?.getEbookFolder?.(meta.id);
-      parts.push(`<span class="badge folder-badge" title="所属文件夹">📁 ${escapeHtml(folderInfo?.path || '未分类')}</span>`);
+      parts.push(
+        `<span class="badge folder-badge" title="所属文件夹">📁 ${escapeHtml(folderInfo?.path || '未分类')}</span>`,
+      );
       badges.innerHTML = parts.join('');
     }
   }
@@ -179,15 +191,18 @@
     const select = $('readerChapterSelect');
     if (select) {
       if (select.dataset.book !== current.meta.id) {
-        select.innerHTML = chapters.map((chapter, index) =>
-          `<option value="${index}">${index + 1}. ${escapeHtml(chapter.title || `第 ${index + 1} 章`)}</option>`
-        ).join('');
+        select.innerHTML = chapters
+          .map(
+            (chapter, index) =>
+              `<option value="${index}">${index + 1}. ${escapeHtml(chapter.title || `第 ${index + 1} 章`)}</option>`,
+          )
+          .join('');
         select.dataset.book = current.meta.id;
       }
       if (document.activeElement !== select) select.value = String(chapterIndex);
     }
     const tocItems = document.querySelectorAll('.reader-toc-item');
-    tocItems.forEach(item => {
+    tocItems.forEach((item) => {
       const active = Number(item.dataset.index) === chapterIndex;
       item.classList.toggle('active', active);
     });
@@ -216,9 +231,12 @@
     if (count) count.textContent = pdfMode ? `${pdfPageCount} 页` : `${current.chapters.length} 章`;
     if (!list) return;
     lastTocIndex = -1;
-    list.innerHTML = current.chapters.map((chapter, index) =>
-      `<button type="button" class="reader-toc-item" data-index="${index}" title="${escapeHtml(chapter.title || '')}">${escapeHtml(chapter.title || `第 ${index + 1} 章`)}</button>`
-    ).join('');
+    list.innerHTML = current.chapters
+      .map(
+        (chapter, index) =>
+          `<button type="button" class="reader-toc-item" data-index="${index}" title="${escapeHtml(chapter.title || '')}">${escapeHtml(chapter.title || `第 ${index + 1} 章`)}</button>`,
+      )
+      .join('');
   }
 
   function prepareContent() {
@@ -229,7 +247,7 @@
       img.decoding = 'async';
       img.referrerPolicy = 'no-referrer';
     });
-    content.querySelectorAll('a[href]').forEach(link => {
+    content.querySelectorAll('a[href]').forEach((link) => {
       const href = link.getAttribute('href') || '';
       if (/^https?:\/\//i.test(href)) {
         link.target = '_blank';
@@ -294,7 +312,7 @@
   function buildPdfBook() {
     const content = $('readerContent');
     if (!content) return;
-    content.innerHTML = current.chapters.map(chapter => chapter.html || '').join('\n');
+    content.innerHTML = current.chapters.map((chapter) => chapter.html || '').join('\n');
     applySettings();
     prepareContent();
     pdfPageEls = Array.from(content.querySelectorAll('.pdf-page[data-page]'));
@@ -302,7 +320,7 @@
     pageToChapter = [];
     current.chapters.forEach((chapter, index) => {
       const matches = String(chapter.html || '').match(/data-page="(\d+)"/g) || [];
-      matches.forEach(token => {
+      matches.forEach((token) => {
         const page = Number(/(\d+)/.exec(token)?.[1]);
         if (Number.isInteger(page) && page >= 1) pageToChapter[page - 1] = index;
       });
@@ -319,9 +337,10 @@
     const chapter = chapters[chapterIndex] || { title: '', html: '' };
     const content = $('readerContent');
     if (content) {
-      const notice = current.meta.format === 'pdf' && !pdfMode
-        ? '<div class="reader-notice">此 PDF 以文字模式显示（原版页面渲染不可用），插图与排版可能不完整。</div>'
-        : '';
+      const notice =
+        current.meta.format === 'pdf' && !pdfMode
+          ? '<div class="reader-notice">此 PDF 以文字模式显示（原版页面渲染不可用），插图与排版可能不完整。</div>'
+          : '';
       content.innerHTML = notice + (chapter.html || '<p class="reader-empty">本章暂无内容</p>');
       applySettings();
       prepareContent();
@@ -406,7 +425,8 @@
     saveProgress();
     window.ATTStudyQuiz?.hide?.();
     current = { meta: data.meta || meta, chapters };
-    pdfMode = current.meta.format === 'pdf' && chapters.some(chapter => /class="pdf-page"/.test(String(chapter.html || '')));
+    pdfMode =
+      current.meta.format === 'pdf' && chapters.some((chapter) => /class="pdf-page"/.test(String(chapter.html || '')));
     pdfPageEls = [];
     pdfPageCount = 0;
     currentPage = 1;
@@ -466,9 +486,8 @@
         }
       });
     } else {
-      const startChapter = saved && Number.isInteger(saved.chapter)
-        ? Math.max(0, Math.min(chapters.length - 1, saved.chapter))
-        : 0;
+      const startChapter =
+        saved && Number.isInteger(saved.chapter) ? Math.max(0, Math.min(chapters.length - 1, saved.chapter)) : 0;
       renderChapter(startChapter, { restoreScroll: saved?.scroll || 0 });
     }
     window.ATTLibrary?.render?.();
@@ -576,12 +595,16 @@
     });
     $('readerScroll')?.addEventListener('scroll', handleScroll);
     const content = $('readerContent');
-    content?.addEventListener('error', (event) => {
-      const img = event.target;
-      if (img && img.tagName === 'IMG' && img.closest?.('.pdf-page')) {
-        img.closest('.pdf-page').classList.add('pdf-page-failed');
-      }
-    }, true);
+    content?.addEventListener(
+      'error',
+      (event) => {
+        const img = event.target;
+        if (img && img.tagName === 'IMG' && img.closest?.('.pdf-page')) {
+          img.closest('.pdf-page').classList.add('pdf-page-failed');
+        }
+      },
+      true,
+    );
     content?.addEventListener('click', (event) => {
       const page = event.target.closest?.('.pdf-page-failed');
       if (!page) return;
@@ -596,10 +619,22 @@
       if (!isOpen()) return;
       if (window.ATTStudyQuiz?.isOpen?.()) return;
       const target = event.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      )
+        return;
       if (document.querySelector('.modal-overlay.show')) return;
-      if (event.key === 'ArrowLeft') { event.preventDefault(); stepChapter(-1); }
-      else if (event.key === 'ArrowRight') { event.preventDefault(); stepChapter(1); }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        stepChapter(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        stepChapter(1);
+      }
     });
     window.addEventListener('pagehide', saveProgress);
   }
@@ -610,7 +645,9 @@
     open,
     close,
     hide,
-    refreshHeader: () => { if (current) updateHeader(); },
+    refreshHeader: () => {
+      if (current) updateHeader();
+    },
     getCurrentId: () => current?.meta?.id || null,
     getMode: () => (pdfMode ? 'pdf' : 'text'),
     getContext: () => {

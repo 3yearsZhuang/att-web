@@ -73,11 +73,12 @@ function startWebSocketServer(options) {
         wss,
         port: address.port,
         host: address.address,
-        close: () => new Promise((closeResolve) => {
-          for (const socket of clients.values()) socket.terminate();
-          clients.clear();
-          wss.close(() => closeResolve());
-        }),
+        close: () =>
+          new Promise((closeResolve) => {
+            for (const socket of clients.values()) socket.terminate();
+            clients.clear();
+            wss.close(() => closeResolve());
+          }),
       });
     });
   });

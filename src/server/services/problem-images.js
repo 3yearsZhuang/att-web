@@ -34,9 +34,17 @@ const IMAGE_MIME_TYPES = {
 // 通过文件头识别图片格式，避免把 HTML 错误页当成图片保存
 function sniffImageType(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 2) return null;
-  if (buffer.length >= 8
-    && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47
-    && buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a) {
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
     return 'png';
   }
   if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
@@ -99,7 +107,8 @@ function createProblemImageCache(options = {}) {
   async function ensureIndexed() {
     if (indexed) return;
     if (!indexingPromise) {
-      indexingPromise = fs.promises.readdir(directory)
+      indexingPromise = fs.promises
+        .readdir(directory)
         .then((entries) => {
           for (const name of entries) {
             const match = name.match(/^([a-f0-9]{32})\.(png|jpg|gif|webp|bmp|ico|avif)$/);

@@ -84,13 +84,15 @@
   }
 
   function isWideChar(code) {
-    return (code >= 0x1100 && code <= 0x115f)
-      || (code >= 0x2e80 && code <= 0xa4cf)
-      || (code >= 0xac00 && code <= 0xd7a3)
-      || (code >= 0xf900 && code <= 0xfaff)
-      || (code >= 0xfe30 && code <= 0xfe4f)
-      || (code >= 0xff00 && code <= 0xff60)
-      || (code >= 0xffe0 && code <= 0xffe6);
+    return (
+      (code >= 0x1100 && code <= 0x115f) ||
+      (code >= 0x2e80 && code <= 0xa4cf) ||
+      (code >= 0xac00 && code <= 0xd7a3) ||
+      (code >= 0xf900 && code <= 0xfaff) ||
+      (code >= 0xfe30 && code <= 0xfe4f) ||
+      (code >= 0xff00 && code <= 0xff60) ||
+      (code >= 0xffe0 && code <= 0xffe6)
+    );
   }
 
   // 把源码列号换算成显示列宽：Tab 对齐到 4 列，中文等全角字符占 2 列
@@ -156,7 +158,7 @@
         let endDisp = displayColumn(node.lineText, Math.min(range.end, len));
         if (range.end > len) endDisp += range.end - len;
         if (endDisp <= startDisp) endDisp = startDisp + 1;
-        squiggle.el.style.left = (metrics.paddingLeft + startDisp * metrics.charWidth - scrollLeft) + 'px';
+        squiggle.el.style.left = metrics.paddingLeft + startDisp * metrics.charWidth - scrollLeft + 'px';
         squiggle.el.style.width = Math.max(metrics.charWidth, (endDisp - startDisp) * metrics.charWidth) + 'px';
       }
     }
@@ -264,9 +266,8 @@
       if (!message) continue;
       const line = Number.isInteger(item.line) && item.line > 0 ? item.line : null;
       const column = line && Number.isInteger(item.column) && item.column > 0 ? item.column : null;
-      const endColumn = line && column && Number.isInteger(item.endColumn) && item.endColumn >= column
-        ? item.endColumn
-        : null;
+      const endColumn =
+        line && column && Number.isInteger(item.endColumn) && item.endColumn >= column ? item.endColumn : null;
       diagnostics.push({
         severity: 'error',
         stage: item.stage === 'runtime' ? 'runtime' : 'compile',
@@ -274,7 +275,7 @@
         column,
         endColumn,
         message,
-        _lineText: line ? snapshotLines[line - 1] ?? '' : null,
+        _lineText: line ? (snapshotLines[line - 1] ?? '') : null,
       });
     }
     metricsCache = null;

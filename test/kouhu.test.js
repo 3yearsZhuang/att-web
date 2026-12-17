@@ -4,11 +4,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const test = require('node:test');
 
-const {
-  createKouhuService,
-  parseJsonObject,
-  sanitizeProblem,
-} = require('../src/server/services/kouhu');
+const { createKouhuService, parseJsonObject, sanitizeProblem } = require('../src/server/services/kouhu');
 const llm = require('../src/server/services/llm');
 
 const problem = {
@@ -74,7 +70,14 @@ test('generates code only after the independent audit passes', async () => {
   assert.equal(result.audit.passed, true);
   assert.match(result.skillVersion, /^[a-f0-9]{12}$/);
   assert.equal(captured.length, 2);
-  assert.equal(captured.flat().map(message => message.content).join('\n').includes('HIDDEN-INPUT'), false);
+  assert.equal(
+    captured
+      .flat()
+      .map((message) => message.content)
+      .join('\n')
+      .includes('HIDDEN-INPUT'),
+    false,
+  );
   assert.equal(JSON.parse(captured[0][1].content).task, 'generate');
   assert.equal(JSON.parse(captured[1][1].content).task, 'audit');
 });
@@ -114,40 +117,59 @@ test('rejects empty narration and unsupported languages', async () => {
   const service = createKouhuService({
     llmChat: async () => ({ text: '{}' }),
   });
-  await assert.rejects(() => service.generate({
-    config: { model: 'mock' }, problem, language: 'cpp', narration: '   ',
-  }), /请先口述/);
-  await assert.rejects(() => service.generate({
-    config: { model: 'mock' }, problem, language: 'rust', narration: '读取 n',
-  }), /不支持该编程语言/);
+  await assert.rejects(
+    () =>
+      service.generate({
+        config: { model: 'mock' },
+        problem,
+        language: 'cpp',
+        narration: '   ',
+      }),
+    /请先口述/,
+  );
+  await assert.rejects(
+    () =>
+      service.generate({
+        config: { model: 'mock' },
+        problem,
+        language: 'rust',
+        narration: '读取 n',
+      }),
+    /不支持该编程语言/,
+  );
 });
 test('completes generation and audit through an OpenAI-compatible endpoint', async () => {
   let calls = 0;
   const server = http.createServer((request, response) => {
     let body = '';
     request.setEncoding('utf8');
-    request.on('data', chunk => { body += chunk; });
+    request.on('data', (chunk) => {
+      body += chunk;
+    });
     request.on('end', () => {
       calls++;
       const payload = JSON.parse(body);
       const task = JSON.parse(payload.messages[1].content).task;
-      const content = task === 'generate'
-        ? {
-            explicitSteps: [{ id: 'S1', text: '输出 42' }],
-            ambiguities: [],
-            omissions: [],
-            code: 'print(42)',
-            implementedSteps: ['S1'],
-            pendingDecisions: [],
-          }
-        : { passed: true, violations: [], reviewedOmissions: [] };
+      const content =
+        task === 'generate'
+          ? {
+              explicitSteps: [{ id: 'S1', text: '输出 42' }],
+              ambiguities: [],
+              omissions: [],
+              code: 'print(42)',
+              implementedSteps: ['S1'],
+              pendingDecisions: [],
+            }
+          : { passed: true, violations: [], reviewedOmissions: [] };
       response.writeHead(200, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({
-        choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }],
-      }));
+      response.end(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }],
+        }),
+      );
     });
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   try {
     const service = createKouhuService({ llmChat: llm.llmChat });
@@ -167,6 +189,6 @@ test('completes generation and audit through an OpenAI-compatible endpoint', asy
     assert.equal(result.code, 'print(42)');
     assert.equal(result.applyable, true);
   } finally {
-    await new Promise(resolve => server.close(resolve));
+    await new Promise((resolve) => server.close(resolve));
   }
 });

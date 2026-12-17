@@ -147,7 +147,12 @@ test('WebSocket rejects non-object messages and oversized batches', { timeout: 1
     port: 0,
     httpPort: 0,
     logger: { info() {}, warn() {}, error() {} },
-    evaluator: { handleJudge: async () => { hitJudge = true; return {}; } },
+    evaluator: {
+      handleJudge: async () => {
+        hitJudge = true;
+        return {};
+      },
+    },
     kouhu: {},
     llm: {},
     translator: {},
@@ -159,7 +164,9 @@ test('WebSocket rejects non-object messages and oversized batches', { timeout: 1
       const got = [];
       socket.once('open', () => {
         socket.send(JSON.stringify(null));
-        socket.send(JSON.stringify({ type: 'run-batch', language: 'python', sourceCode: 'x', inputs: new Array(501).fill('1') }));
+        socket.send(
+          JSON.stringify({ type: 'run-batch', language: 'python', sourceCode: 'x', inputs: new Array(501).fill('1') }),
+        );
       });
       socket.on('message', (data) => {
         got.push(JSON.parse(data.toString()));

@@ -16,10 +16,10 @@ const {
 
 test('parses translation JSON from fences and surrounding text', () => {
   assert.deepEqual(parseTranslationObject('{"title":"A","description":"B"}'), { title: 'A', description: 'B' });
-  assert.deepEqual(
-    parseTranslationObject('说明：\n```json\n{"title":"标题","description":"含 } 的描述"}\n```'),
-    { title: '标题', description: '含 } 的描述' },
-  );
+  assert.deepEqual(parseTranslationObject('说明：\n```json\n{"title":"标题","description":"含 } 的描述"}\n```'), {
+    title: '标题',
+    description: '含 } 的描述',
+  });
   assert.equal(parseTranslationObject('no json here'), null);
   assert.equal(parseTranslationObject(null), null);
 });
@@ -50,7 +50,8 @@ test('protects math tokens and restores them after translation', () => {
 });
 
 test('protects markdown images so local image paths survive translation', () => {
-  const source = 'As shown below:\n\n![grid diagram](/api/problem-images/0123456789abcdef0123456789abcdef.png)\n\nColor the cells.';
+  const source =
+    'As shown below:\n\n![grid diagram](/api/problem-images/0123456789abcdef0123456789abcdef.png)\n\nColor the cells.';
   const { protectedText, tokens } = protectMathTokens(source);
   assert.ok(tokens.includes('![grid diagram](/api/problem-images/0123456789abcdef0123456789abcdef.png)'));
   assert.ok(!protectedText.includes('/api/problem-images/'));
@@ -77,7 +78,7 @@ test('splits long text near sentence boundaries without losing content', () => {
   const text = '第一句话。'.repeat(80);
   const chunks = splitForTranslate(text, 60);
   assert.ok(chunks.length > 1);
-  assert.ok(chunks.every(chunk => chunk.length <= 60));
+  assert.ok(chunks.every((chunk) => chunk.length <= 60));
   assert.equal(chunks.join(''), text);
   assert.deepEqual(splitForTranslate('short', 60), ['short']);
 });
@@ -139,20 +140,17 @@ test('LLM text translation strips code fences and quotes', async () => {
   const result = await translator.translateTextWithLLM({ model: 'mock' }, '你好世界', 'zh-CN', 'en');
   assert.equal(result.translation, 'Hello world');
   assert.equal(result.model, 'mock');
-  await assert.rejects(
-    translator.translateTextWithLLM({ model: 'mock' }, '   ', 'auto', 'en'),
-    /请输入要翻译的文本/,
-  );
+  await assert.rejects(translator.translateTextWithLLM({ model: 'mock' }, '   ', 'auto', 'en'), /请输入要翻译的文本/);
 });
 
 test('LLM page translation requires a matching number of strings', async () => {
   const okTranslator = createTranslator({
     llmChat: async () => ({ text: '["设置","提交"]', stopReason: 'stop' }),
   });
-  assert.deepEqual(
-    await okTranslator.translatePageStringsWithLLM({ model: 'mock' }, ['设置', '提交'], 'en'),
-    { translations: ['设置', '提交'], model: 'mock' },
-  );
+  assert.deepEqual(await okTranslator.translatePageStringsWithLLM({ model: 'mock' }, ['设置', '提交'], 'en'), {
+    translations: ['设置', '提交'],
+    model: 'mock',
+  });
 
   const badTranslator = createTranslator({
     llmChat: async () => ({ text: '["only one"]', stopReason: 'stop' }),
@@ -165,7 +163,9 @@ test('LLM page translation requires a matching number of strings', async () => {
 
 test('crawled results that are already Chinese skip free translation', async () => {
   const translator = createTranslator({
-    llmChat: async () => { throw new Error('should not call LLM'); },
+    llmChat: async () => {
+      throw new Error('should not call LLM');
+    },
   });
   const problem = {
     id: 9001,

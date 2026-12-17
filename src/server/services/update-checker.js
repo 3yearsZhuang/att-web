@@ -72,7 +72,10 @@ function selectLatestRelease(releases) {
 function buildReleaseInfo(release) {
   if (!release) return null;
   const downloads = (Array.isArray(release.assets) ? release.assets : [])
-    .filter((asset) => asset && typeof asset.name === 'string' && asset.name && typeof asset.browser_download_url === 'string')
+    .filter(
+      (asset) =>
+        asset && typeof asset.name === 'string' && asset.name && typeof asset.browser_download_url === 'string',
+    )
     .map((asset) => ({
       name: String(asset.name || ''),
       url: asset.browser_download_url,
@@ -185,7 +188,10 @@ function createUpdateChecker(options = {}) {
     const headers = apiHeaders(token);
     const [releasesResult, packageResult, commitResult] = await Promise.allSettled([
       requestJson(fetchImpl, `https://api.github.com/repos/${repo}/releases?per_page=10`, { headers, timeoutMs }),
-      requestJson(fetchImpl, `https://api.github.com/repos/${repo}/contents/package.json?ref=main`, { headers, timeoutMs }),
+      requestJson(fetchImpl, `https://api.github.com/repos/${repo}/contents/package.json?ref=main`, {
+        headers,
+        timeoutMs,
+      }),
       requestJson(fetchImpl, `https://api.github.com/repos/${repo}/commits/main`, { headers, timeoutMs }),
     ]);
 
@@ -195,9 +201,7 @@ function createUpdateChecker(options = {}) {
 
     const release = selectLatestRelease(releasesResult.value);
     const releaseInfo = buildReleaseInfo(release);
-    const remoteMainVersion = packageResult.status === 'fulfilled'
-      ? parsePackageVersion(packageResult.value)
-      : null;
+    const remoteMainVersion = packageResult.status === 'fulfilled' ? parsePackageVersion(packageResult.value) : null;
     const commitInfo = commitResult.status === 'fulfilled' ? buildCommitInfo(commitResult.value) : null;
 
     let latestVersion = releaseInfo ? releaseInfo.version : null;

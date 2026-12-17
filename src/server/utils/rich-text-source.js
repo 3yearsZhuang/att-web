@@ -13,8 +13,12 @@ function buildTagPattern(names) {
   return { close, open };
 }
 
-const BLOCK_TAGS = buildTagPattern('p|div|ul|ol|li|section|article|h[1-6]|blockquote|pre|table|thead|tbody|tfoot|tr|center|details|summary');
-const INLINE_TAGS = buildTagPattern('span|font|a|b|strong|i|em|u|s|sub|sup|code|small|big|mark|del|ins|abbr|time|var|kbd|samp|q|cite|td|th|caption');
+const BLOCK_TAGS = buildTagPattern(
+  'p|div|ul|ol|li|section|article|h[1-6]|blockquote|pre|table|thead|tbody|tfoot|tr|center|details|summary',
+);
+const INLINE_TAGS = buildTagPattern(
+  'span|font|a|b|strong|i|em|u|s|sub|sup|code|small|big|mark|del|ins|abbr|time|var|kbd|samp|q|cite|td|th|caption',
+);
 const LIST_ITEM_OPEN = new RegExp(`<li${ATTRS_WITH_VALUES}\\s*\\/?>`, 'gi');
 const IMAGE_TAG = /<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>/gi;
 const LINE_BREAK_TAG = /<br\s*\/?>/gi;

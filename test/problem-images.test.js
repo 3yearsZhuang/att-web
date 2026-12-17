@@ -7,14 +7,10 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const {
-  createProblemImageCache,
-  sniffImageType,
-} = require('../src/server/services/problem-images');
+const { createProblemImageCache, sniffImageType } = require('../src/server/services/problem-images');
 
 const PNG_BYTES = Buffer.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
 ]);
 const JPG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
 const GIF_BYTES = Buffer.from('GIF89a\x01\x00\x01\x00', 'binary');
@@ -33,10 +29,7 @@ test('sniffImageType detects supported raster formats and rejects non-images', (
   assert.equal(sniffImageType(WEBP_BYTES), 'webp');
   assert.equal(sniffImageType(Buffer.from('BM123456')), 'bmp');
   assert.equal(sniffImageType(Buffer.from([0x00, 0x00, 0x01, 0x00, 0x01])), 'ico');
-  assert.equal(sniffImageType(Buffer.concat([
-    Buffer.from([0, 0, 0, 0x1c]),
-    Buffer.from('ftypavif'),
-  ])), 'avif');
+  assert.equal(sniffImageType(Buffer.concat([Buffer.from([0, 0, 0, 0x1c]), Buffer.from('ftypavif')])), 'avif');
   assert.equal(sniffImageType(Buffer.from('<html>Just a moment...</html>')), null);
   assert.equal(sniffImageType(Buffer.alloc(0)), null);
   assert.equal(sniffImageType(null), null);

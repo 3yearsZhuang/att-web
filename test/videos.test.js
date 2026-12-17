@@ -40,7 +40,10 @@ test('video library stores uploads, updates metadata and removes files', async (
     assert.equal(meta.title, '算法讲解');
     assert.equal(meta.size, SAMPLE_BYTES.length);
     assert.equal(meta.duration, 0);
-    assert.deepEqual(library.list().map(video => video.id), [meta.id]);
+    assert.deepEqual(
+      library.list().map((video) => video.id),
+      [meta.id],
+    );
 
     const updated = library.update(meta.id, { duration: 125.4, title: '算法讲解（一）' });
     assert.equal(updated.duration, 125.4);
@@ -56,10 +59,7 @@ test('video library stores uploads, updates metadata and removes files', async (
       library.importStream({ fileName: 'doc.pdf', stream: Readable.from([SAMPLE_BYTES]) }),
       /仅支持导入/,
     );
-    await assert.rejects(
-      library.importStream({ fileName: 'empty.mp4', stream: Readable.from([]) }),
-      /内容为空/,
-    );
+    await assert.rejects(library.importStream({ fileName: 'empty.mp4', stream: Readable.from([]) }), /内容为空/);
     await assert.rejects(
       library.importStream({ fileName: 'big.mp4', stream: Readable.from([Buffer.alloc(2048)]) }),
       /超过/,

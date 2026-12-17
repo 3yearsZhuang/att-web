@@ -5,10 +5,10 @@ const { extractTestCaseArray, normalizeOneTest } = require('./test-cases');
 function createTestGenerator({ llmChat, testStore }) {
   async function generateTestsWithLLM(config, problem) {
     if (
-      !Number.isSafeInteger(problem?.id)
-      || problem.id <= 0
-      || typeof problem.title !== 'string'
-      || !problem.title.trim()
+      !Number.isSafeInteger(problem?.id) ||
+      problem.id <= 0 ||
+      typeof problem.title !== 'string' ||
+      !problem.title.trim()
     ) {
       throw new Error('题目信息无效，无法保存测试数据');
     }
@@ -19,8 +19,8 @@ function createTestGenerator({ llmChat, testStore }) {
       .slice(0, 3);
     const sampleText = samples.length
       ? `\n\n官方样例（输入输出格式参考）：\n${samples
-        .map((test) => `in: ${JSON.stringify(test.input)} → out: ${JSON.stringify(test.output)}`)
-        .join('\n')}`
+          .map((test) => `in: ${JSON.stringify(test.input)} → out: ${JSON.stringify(test.output)}`)
+          .join('\n')}`
       : '';
 
     const prompt = `生成算法题的测试数据。输出恰好 5 个对象的 JSON 数组（可放在 \`\`\`json 代码块中），每个对象仅有两个键 "input" 和 "output"，都是字符串。除代码块外不要任何其他文字。
@@ -40,11 +40,7 @@ function createTestGenerator({ llmChat, testStore }) {
 输出格式：${problem.output_format || ''}
 数据范围：${problem.constraints || ''}${sampleText}`;
 
-    const { text, stopReason } = await llmChat(
-      config,
-      [{ role: 'user', content: prompt }],
-      8192,
-    );
+    const { text, stopReason } = await llmChat(config, [{ role: 'user', content: prompt }], 8192);
     const tests = extractTestCaseArray(text);
     if (!tests.length) {
       const reason = stopReason ? `（模型结束原因：${stopReason}）` : '';

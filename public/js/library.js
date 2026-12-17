@@ -10,7 +10,7 @@
   ];
   const BUILTIN_KINDS = new Set(['ebook', 'video', 'problem']);
   const BUILTIN_ORDER = new Map(BUILTIN_FOLDERS.map((item, index) => [item.id, index]));
-  const BUILTIN_BY_ID = new Map(BUILTIN_FOLDERS.map(item => [item.id, item]));
+  const BUILTIN_BY_ID = new Map(BUILTIN_FOLDERS.map((item) => [item.id, item]));
 
   const library = {
     folders: [],
@@ -68,11 +68,11 @@
           if (typeof folder.name !== 'string' || !folder.name.trim()) continue;
           seen.add(folder.id);
           const canonical = BUILTIN_BY_ID.get(folder.id);
-          const builtin = canonical ? canonical.builtin : (BUILTIN_KINDS.has(folder.builtin) ? folder.builtin : null);
+          const builtin = canonical ? canonical.builtin : BUILTIN_KINDS.has(folder.builtin) ? folder.builtin : null;
           library.folders.push({
             id: folder.id,
             name: folder.name.trim().slice(0, 40),
-            parentId: builtin ? null : (typeof folder.parentId === 'string' && folder.parentId ? folder.parentId : null),
+            parentId: builtin ? null : typeof folder.parentId === 'string' && folder.parentId ? folder.parentId : null,
             ...(builtin ? { builtin } : {}),
           });
         }
@@ -89,10 +89,10 @@
               break;
             }
             visited.add(current);
-            current = library.folders.find(item => item.id === current)?.parentId || null;
+            current = library.folders.find((item) => item.id === current)?.parentId || null;
           }
         }
-        const folderIds = new Set(library.folders.map(folder => folder.id));
+        const folderIds = new Set(library.folders.map((folder) => folder.id));
         library.problemFolders = {};
         for (const [key, value] of Object.entries(parsed.problemFolders || {})) {
           if (folderIds.has(value)) library.problemFolders[key] = value;
@@ -120,19 +120,25 @@
     // 确保三类默认文件夹始终存在：文件笔记 / 视频 / 题目
     let builtinsChanged = false;
     for (const builtin of BUILTIN_FOLDERS) {
-      const existing = library.folders.find(folder => folder.id === builtin.id);
+      const existing = library.folders.find((folder) => folder.id === builtin.id);
       if (!existing) {
         library.folders.push({ id: builtin.id, name: builtin.name, parentId: null, builtin: builtin.builtin });
         builtinsChanged = true;
       } else {
-        if (existing.builtin !== builtin.builtin) { existing.builtin = builtin.builtin; builtinsChanged = true; }
-        if (existing.parentId !== null) { existing.parentId = null; builtinsChanged = true; }
+        if (existing.builtin !== builtin.builtin) {
+          existing.builtin = builtin.builtin;
+          builtinsChanged = true;
+        }
+        if (existing.parentId !== null) {
+          existing.parentId = null;
+          builtinsChanged = true;
+        }
       }
     }
     // 清理父级指向不存在文件夹的子文件夹
     for (const folder of library.folders) {
       if (folder.builtin) continue;
-      if (folder.parentId && !library.folders.some(item => item.id === folder.parentId)) folder.parentId = null;
+      if (folder.parentId && !library.folders.some((item) => item.id === folder.parentId)) folder.parentId = null;
     }
     if (builtinsChanged) saveLibrary();
   }
@@ -150,11 +156,11 @@
   }
 
   function folderById(id) {
-    return library.folders.find(folder => folder.id === id) || null;
+    return library.folders.find((folder) => folder.id === id) || null;
   }
 
   function defaultFolderFor(kind) {
-    return library.folders.find(folder => folder.builtin === kind) || null;
+    return library.folders.find((folder) => folder.builtin === kind) || null;
   }
 
   function isFolderCompatible(kind, folderId) {
@@ -170,9 +176,7 @@
   }
 
   function childFolders(parentId) {
-    return library.folders
-      .filter(folder => (folder.parentId || null) === (parentId || null))
-      .sort(sortFolders);
+    return library.folders.filter((folder) => (folder.parentId || null) === (parentId || null)).sort(sortFolders);
   }
 
   function folderPath(id) {
@@ -244,7 +248,7 @@
 
   function solvedCount(problems) {
     const progress = bridge()?.getProgress?.() || {};
-    return problems.filter(problem => progress[problem.id]?.solved).length;
+    return problems.filter((problem) => progress[problem.id]?.solved).length;
   }
 
   function formatVideoDuration(seconds) {
@@ -265,7 +269,9 @@
   }
 
   function currentKeyword() {
-    return String($('searchInput')?.value || '').trim().toLowerCase();
+    return String($('searchInput')?.value || '')
+      .trim()
+      .toLowerCase();
   }
 
   function problemStatus(problem) {
@@ -277,7 +283,7 @@
 
   function problemRowHtml(problem, options = {}) {
     const active = bridge()?.getCurrentProblem?.()?.id === problem.id && !isReaderActive();
-    const src = problem.source === 'luogu' ? 'lg' : (problem.source === 'codeforces' ? 'CF' : '');
+    const src = problem.source === 'luogu' ? 'lg' : problem.source === 'codeforces' ? 'CF' : '';
     const hint = options.folderHint ? `<span class="lib-item-hint">${esc(options.folderHint)}</span>` : '';
     return `<div class="problem-item lib-item ${active ? 'active' : ''}" data-kind="problem" data-id="${esc(problem.id)}" draggable="true" tabindex="0" role="treeitem" title="${esc(problem.title)}">
       <span class="pstatus ${problemStatus(problem)}"></span>
@@ -293,7 +299,7 @@
 
   function ebookRowHtml(book, options = {}) {
     const active = window.ATTEbookReader?.getCurrentId?.() === book.id;
-    const icon = book.format === 'epub' ? '📖' : (book.format === 'pdf' ? '📕' : '📄');
+    const icon = book.format === 'epub' ? '📖' : book.format === 'pdf' ? '📕' : '📄';
     const hint = options.folderHint ? `<span class="lib-item-hint">${esc(options.folderHint)}</span>` : '';
     return `<div class="ebook-item lib-item ${active ? 'active' : ''}" data-kind="ebook" data-id="${esc(book.id)}" draggable="true" tabindex="0" role="treeitem" title="${esc(book.title)}${book.author ? ' · ' + esc(book.author) : ''}">
       <span class="ebook-icon">${icon}</span>
@@ -310,8 +316,10 @@
   function videoRowHtml(video, options = {}) {
     const active = window.ATTVideoPlayer?.getCurrentId?.() === video.id;
     const hint = options.folderHint ? `<span class="lib-item-hint">${esc(options.folderHint)}</span>` : '';
-    const duration = Number.isFinite(video.duration) && video.duration > 0
-      ? `<span class="video-duration">${esc(formatVideoDuration(video.duration))}</span>` : '';
+    const duration =
+      Number.isFinite(video.duration) && video.duration > 0
+        ? `<span class="video-duration">${esc(formatVideoDuration(video.duration))}</span>`
+        : '';
     const title = `${video.title}${video.size ? ' · ' + formatFileSize(video.size) : ''}`;
     return `<div class="video-item lib-item ${active ? 'active' : ''}" data-kind="video" data-id="${esc(video.id)}" draggable="true" tabindex="0" role="treeitem" title="${esc(title)}">
       <span class="video-icon">🎬</span>
@@ -345,7 +353,9 @@
       ? `<span class="lib-progress" title="已通过 ${solved} / ${recursive.problems.length} 题">${solved}/${recursive.problems.length}</span>`
       : '';
     const rowTitle = `${folder.name} · 共 ${total} 项（含子文件夹）· ${recursive.problems.length} 题 / ${recursive.books.length} 本 / ${recursive.videos.length} 个视频 · 已通过 ${solved} 题`;
-    const builtinTag = folder.builtin ? '<span class="lib-builtin-tag" title="默认分类文件夹，不可删除">默认</span>' : '';
+    const builtinTag = folder.builtin
+      ? '<span class="lib-builtin-tag" title="默认分类文件夹，不可删除">默认</span>'
+      : '';
     const rowTitleFull = folder.builtin ? `默认分类「${folder.name}」· ${rowTitle}` : rowTitle;
     let html = `<div class="lib-group" data-group-folder="${esc(folder.id)}">
       <div class="lib-row ${selectedFolderId === folder.id ? 'selected' : ''} ${folder.builtin ? 'builtin' : ''}" data-folder-id="${esc(folder.id)}" role="treeitem" tabindex="0" aria-expanded="${!collapsed}" title="${esc(rowTitleFull)}">
@@ -363,10 +373,10 @@
       </div>`;
     if (hasChildren) {
       html += `<div class="lib-children ${collapsed ? 'collapsed' : ''}">`;
-      html += childrenFolders.map(child => folderNodeHtml(child)).join('');
-      html += problems.map(problem => problemRowHtml(problem)).join('');
-      html += books.map(book => ebookRowHtml(book)).join('');
-      html += videoItems.map(video => videoRowHtml(video)).join('');
+      html += childrenFolders.map((child) => folderNodeHtml(child)).join('');
+      html += problems.map((problem) => problemRowHtml(problem)).join('');
+      html += books.map((book) => ebookRowHtml(book)).join('');
+      html += videoItems.map((video) => videoRowHtml(video)).join('');
       html += '</div>';
     }
     html += '</div>';
@@ -375,15 +385,15 @@
 
   function renderSearchResults(keyword) {
     const problems = allProblems();
-    const matchedProblems = problems.filter(problem => {
+    const matchedProblems = problems.filter((problem) => {
       const haystack = [problem.title, problem.source || '', ...(problem.tags || [])].join(' ').toLowerCase();
       return haystack.includes(keyword);
     });
-    const matchedBooks = ebooks.filter(book => {
+    const matchedBooks = ebooks.filter((book) => {
       const haystack = [book.title, book.author || '', book.fileName || ''].join(' ').toLowerCase();
       return haystack.includes(keyword);
     });
-    const matchedVideos = videos.filter(video => {
+    const matchedVideos = videos.filter((video) => {
       const haystack = [video.title, video.fileName || '', video.format || ''].join(' ').toLowerCase();
       return haystack.includes(keyword);
     });
@@ -392,9 +402,15 @@
       return '<p class="lib-empty-hint" style="text-align:center">无匹配的题目、电子书或视频</p>';
     }
     let html = `<div class="lib-search-label">搜索结果 · ${total} 项（题目 ${matchedProblems.length} · 电子书 ${matchedBooks.length} · 视频 ${matchedVideos.length}）</div>`;
-    html += matchedProblems.map(problem => problemRowHtml(problem, { folderHint: folderPathForKind('problem', problem.id) })).join('');
-    html += matchedBooks.map(book => ebookRowHtml(book, { folderHint: folderPathForKind('ebook', book.id) })).join('');
-    html += matchedVideos.map(video => videoRowHtml(video, { folderHint: folderPathForKind('video', video.id) })).join('');
+    html += matchedProblems
+      .map((problem) => problemRowHtml(problem, { folderHint: folderPathForKind('problem', problem.id) }))
+      .join('');
+    html += matchedBooks
+      .map((book) => ebookRowHtml(book, { folderHint: folderPathForKind('ebook', book.id) }))
+      .join('');
+    html += matchedVideos
+      .map((video) => videoRowHtml(video, { folderHint: folderPathForKind('video', video.id) }))
+      .join('');
     return html;
   }
 
@@ -450,7 +466,7 @@
     }
 
     const rootFolders = childFolders(null);
-    let html = rootFolders.map(folder => folderNodeHtml(folder)).join('');
+    let html = rootFolders.map((folder) => folderNodeHtml(folder)).join('');
     // 未手动归类的条目已按类型自动进入默认分类，不再渲染独立的「未分类」分组
     const hasContent = rootFolders.length > 0;
     if (!hasContent) {
@@ -481,11 +497,16 @@
     } else {
       title.textContent = folderDialog.title || (folderDialog.mode === 'sub' ? '新建子文件夹' : '新建文件夹');
       const parent = folderDialog.parentId ? folderById(folderDialog.parentId) : null;
-      hint.textContent = folderDialog.hint || (parent ? `将创建在「${parent.name}」中。` : '创建后可以把题目、电子书或视频拖进文件夹分类。');
+      hint.textContent =
+        folderDialog.hint ||
+        (parent ? `将创建在「${parent.name}」中。` : '创建后可以把题目、电子书或视频拖进文件夹分类。');
       input.value = '';
     }
     overlay.classList.add('show');
-    setTimeout(() => { input.focus(); input.select(); }, 0);
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 0);
   }
 
   function closeFolderDialog() {
@@ -511,10 +532,15 @@
     const mode = folderDialog.mode;
     if (mode === 'rename') {
       const folder = folderById(folderDialog.folderId);
-      if (!folder) { closeFolderDialog(); return; }
-      const duplicate = library.folders.some(other =>
-        other.id !== folder.id && (other.parentId || null) === (folder.parentId || null) &&
-        other.name.toLowerCase() === name.toLowerCase()
+      if (!folder) {
+        closeFolderDialog();
+        return;
+      }
+      const duplicate = library.folders.some(
+        (other) =>
+          other.id !== folder.id &&
+          (other.parentId || null) === (folder.parentId || null) &&
+          other.name.toLowerCase() === name.toLowerCase(),
       );
       if (duplicate) {
         if (status) status.textContent = '同级已有同名文件夹';
@@ -529,8 +555,8 @@
       return;
     }
     const parentId = mode === 'sub' ? folderDialog.parentId : null;
-    const duplicate = library.folders.some(other =>
-      (other.parentId || null) === (parentId || null) && other.name.toLowerCase() === name.toLowerCase()
+    const duplicate = library.folders.some(
+      (other) => (other.parentId || null) === (parentId || null) && other.name.toLowerCase() === name.toLowerCase(),
     );
     if (duplicate) {
       if (status) status.textContent = '同级已有同名文件夹';
@@ -582,7 +608,7 @@
   }
 
   function assignProblems(problemIds, folderId) {
-    const ids = Array.from(problemIds || []).filter(id => id !== null && id !== undefined);
+    const ids = Array.from(problemIds || []).filter((id) => id !== null && id !== undefined);
     if (!ids.length) return 0;
     let valid = folderId && folderById(folderId) ? folderId : null;
     if (valid && !isFolderCompatible('problem', valid)) valid = defaultFolderFor('problem')?.id || null;
@@ -612,14 +638,17 @@
     const title = $('moveDialogTitle');
     if (!overlay || !list) return;
     const current = folderForKind(kind, id);
-    title.textContent = kind === 'ebook' ? '移动电子书到文件夹' : (kind === 'video' ? '移动视频到文件夹' : '移动题目到文件夹');
+    title.textContent =
+      kind === 'ebook' ? '移动电子书到文件夹' : kind === 'video' ? '移动视频到文件夹' : '移动题目到文件夹';
     const options = flattenFolders().filter(({ folder }) => !folder.builtin || folder.builtin === kind);
-    let html = options.map(({ folder, path }) => {
-      const isDefault = folder.builtin === kind;
-      return `<button type="button" class="move-option ${current === folder.id ? 'current' : ''}" data-move-folder="${esc(folder.id)}">
+    let html = options
+      .map(({ folder, path }) => {
+        const isDefault = folder.builtin === kind;
+        return `<button type="button" class="move-option ${current === folder.id ? 'current' : ''}" data-move-folder="${esc(folder.id)}">
       <span>${isDefault ? '⭐' : '📁'}</span><span class="move-path">${esc(path)}${isDefault ? '（默认分类）' : ''}</span>${current === folder.id ? '<span class="move-check">当前位置</span>' : ''}
     </button>`;
-    }).join('');
+      })
+      .join('');
     html += `<button type="button" class="move-option" data-move-new="1"><span>＋</span><span class="move-path">新建文件夹并移动过去…</span></button>`;
     list.innerHTML = html;
     overlay.classList.add('show');
@@ -664,7 +693,7 @@
       toast('默认分类文件夹不能删除，可以重命名或在其下新建子文件夹', 'error');
       return;
     }
-    const childIds = library.folders.filter(item => item.parentId === folderId).map(item => item.id);
+    const childIds = library.folders.filter((item) => item.parentId === folderId).map((item) => item.id);
     const extra = childIds.length
       ? `其中的 ${childIds.length} 个子文件夹会移到上一级`
       : '其中的题目、电子书和视频会移到上一级（根目录则回到默认分类）';
@@ -676,7 +705,7 @@
     for (const child of library.folders) {
       if (child.parentId === folderId) child.parentId = parentId;
     }
-    library.folders = library.folders.filter(item => item.id !== folderId);
+    library.folders = library.folders.filter((item) => item.id !== folderId);
     delete library.collapsed[folderId];
     if (selectedFolderId === folderId) selectedFolderId = parentId;
     saveLibrary();
@@ -721,10 +750,15 @@
     importing = true;
     const button = $('btnImportEbook');
     const originalText = button?.textContent || '导入电子书';
-    if (button) { button.disabled = true; button.textContent = '导入中…'; }
+    if (button) {
+      button.disabled = true;
+      button.textContent = '导入中…';
+    }
     const requestedFolder = targetFolderId === undefined ? selectedFolderId : targetFolderId;
-    const folderId = requestedFolder && isFolderCompatible('ebook', requestedFolder)
-      ? requestedFolder : (defaultFolderFor('ebook')?.id || null);
+    const folderId =
+      requestedFolder && isFolderCompatible('ebook', requestedFolder)
+        ? requestedFolder
+        : defaultFolderFor('ebook')?.id || null;
     let importedCount = 0;
     try {
       for (const file of files) {
@@ -744,7 +778,7 @@
             throw new Error(data?.error || `导入失败（HTTP ${response.status}）`);
           }
           const meta = data.ebook;
-          ebooks = [meta, ...ebooks.filter(item => item.id !== meta.id)];
+          ebooks = [meta, ...ebooks.filter((item) => item.id !== meta.id)];
           if (folderId) {
             library.ebookFolders[meta.id] = folderId;
             delete library.collapsed[folderId];
@@ -762,7 +796,10 @@
       }
     } finally {
       importing = false;
-      if (button) { button.disabled = false; button.textContent = originalText; }
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
     }
   }
 
@@ -778,7 +815,9 @@
         delete parsed[`${kind}:${id}`];
         localStorage.setItem(key, JSON.stringify(parsed));
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   function clearReaderProgressFor(ebookId) {
@@ -789,18 +828,20 @@
         delete parsed[ebookId];
         localStorage.setItem(key, JSON.stringify(parsed));
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   async function deleteEbook(ebookId) {
-    const book = ebooks.find(item => item.id === ebookId);
+    const book = ebooks.find((item) => item.id === ebookId);
     if (!book) return;
     if (!confirm(`确定删除电子书《${book.title}》吗？文件会从本机数据目录中移除，无法恢复。`)) return;
     try {
       const response = await fetch(`/api/ebooks/${encodeURIComponent(ebookId)}`, { method: 'DELETE' });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`);
-      ebooks = ebooks.filter(item => item.id !== ebookId);
+      ebooks = ebooks.filter((item) => item.id !== ebookId);
       delete library.ebookFolders[ebookId];
       saveLibrary();
       if (window.ATTEbookReader?.getCurrentId?.() === ebookId) {
@@ -817,7 +858,7 @@
   }
 
   function openEbook(ebookId) {
-    const book = ebooks.find(item => item.id === ebookId);
+    const book = ebooks.find((item) => item.id === ebookId);
     if (!book) return;
     window.ATTEbookReader?.open?.(book);
   }
@@ -861,7 +902,11 @@
       };
       xhr.onload = () => {
         let data = null;
-        try { data = JSON.parse(xhr.responseText); } catch { /* ignore */ }
+        try {
+          data = JSON.parse(xhr.responseText);
+        } catch {
+          /* ignore */
+        }
         if (xhr.status >= 200 && xhr.status < 300 && data?.ok) resolve(data.video);
         else reject(new Error(data?.error || `上传失败（HTTP ${xhr.status}）`));
       };
@@ -877,10 +922,15 @@
     importingVideo = true;
     const button = $('btnImportVideo');
     const originalText = button?.textContent || '导入视频';
-    if (button) { button.disabled = true; button.textContent = '上传中…'; }
+    if (button) {
+      button.disabled = true;
+      button.textContent = '上传中…';
+    }
     const requestedFolder = targetFolderId === undefined ? selectedFolderId : targetFolderId;
-    const folderId = requestedFolder && isFolderCompatible('video', requestedFolder)
-      ? requestedFolder : (defaultFolderFor('video')?.id || null);
+    const folderId =
+      requestedFolder && isFolderCompatible('video', requestedFolder)
+        ? requestedFolder
+        : defaultFolderFor('video')?.id || null;
     let importedCount = 0;
     try {
       for (const file of files) {
@@ -894,7 +944,7 @@
           const video = await uploadVideoFile(file, (ratio) => {
             if (button) button.textContent = `${label} · ${Math.round(ratio * 100)}%`;
           });
-          videos = [video, ...videos.filter(item => item.id !== video.id)];
+          videos = [video, ...videos.filter((item) => item.id !== video.id)];
           if (folderId) {
             library.videoFolders[video.id] = folderId;
             delete library.collapsed[folderId];
@@ -912,7 +962,10 @@
       }
     } finally {
       importingVideo = false;
-      if (button) { button.disabled = false; button.textContent = originalText; }
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
     }
   }
 
@@ -924,21 +977,25 @@
     for (const file of files) {
       if (VIDEO_EXT_RE.test(file.name)) videoFiles.push(file);
       else if (EBOOK_EXT_RE.test(file.name)) bookFiles.push(file);
-      else toast(`「${file.name}」不是支持的格式（电子书支持 EPUB / PDF / TXT / MD / HTML，视频支持 MP4 / WebM / OGV / MOV）`, 'error');
+      else
+        toast(
+          `「${file.name}」不是支持的格式（电子书支持 EPUB / PDF / TXT / MD / HTML，视频支持 MP4 / WebM / OGV / MOV）`,
+          'error',
+        );
     }
     if (bookFiles.length) await importEbookFiles(bookFiles, targetFolderId);
     if (videoFiles.length) await importVideoFiles(videoFiles, targetFolderId);
   }
 
   async function deleteVideo(videoId) {
-    const video = videos.find(item => item.id === videoId);
+    const video = videos.find((item) => item.id === videoId);
     if (!video) return;
     if (!confirm(`确定删除视频「${video.title}」吗？文件会从本机数据目录中移除，无法恢复。`)) return;
     try {
       const response = await fetch(`/api/videos/${encodeURIComponent(videoId)}`, { method: 'DELETE' });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.ok) throw new Error(data?.error || `HTTP ${response.status}`);
-      videos = videos.filter(item => item.id !== videoId);
+      videos = videos.filter((item) => item.id !== videoId);
       delete library.videoFolders[videoId];
       saveLibrary();
       if (window.ATTVideoPlayer?.getCurrentId?.() === videoId) {
@@ -950,7 +1007,9 @@
           delete progress[videoId];
           localStorage.setItem(VIDEO_PROGRESS_KEY, JSON.stringify(progress));
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       clearQuizFor('video', videoId);
       render();
       bridge()?.refreshWelcome?.();
@@ -961,14 +1020,14 @@
   }
 
   function openVideo(videoId) {
-    const video = videos.find(item => item.id === videoId);
+    const video = videos.find((item) => item.id === videoId);
     if (!video) return;
     window.ATTVideoPlayer?.open?.(video);
   }
 
   function updateVideoMeta(videoId, meta) {
     if (!videoId || !meta) return;
-    const index = videos.findIndex(item => item.id === videoId);
+    const index = videos.findIndex((item) => item.id === videoId);
     if (index === -1) return;
     videos[index] = { ...videos[index], ...meta };
     render();
@@ -1007,7 +1066,7 @@
       const folderId = folderRow.dataset.folderId || '';
       const isUnfiled = folderRow.dataset.unfiled === '1';
       const key = isUnfiled ? UNFILED_KEY : folderId;
-      selectedFolderId = isUnfiled ? '' : (folderId || null);
+      selectedFolderId = isUnfiled ? '' : folderId || null;
       // 点击文件夹行用于选中目标并展开；折叠/收起由左侧箭头控制
       if (library.collapsed[key]) delete library.collapsed[key];
       saveLibrary();
@@ -1020,7 +1079,7 @@
     if (!item) return;
     if (item.dataset.kind === 'problem') {
       const id = Number(item.dataset.id);
-      const problem = allProblems().find(p => p.id === id);
+      const problem = allProblems().find((p) => p.id === id);
       if (problem) bridge()?.selectProblem?.(problem);
     } else if (item.dataset.kind === 'ebook') {
       openEbook(item.dataset.id);
@@ -1043,17 +1102,17 @@
 
   function folderIdFromDropTarget(target) {
     const row = target.closest?.('.lib-row[data-folder-id]');
-    if (row) return row.dataset.unfiled === '1' ? '' : (row.dataset.folderId || null);
+    if (row) return row.dataset.unfiled === '1' ? '' : row.dataset.folderId || null;
     const group = target.closest?.('[data-group-folder]');
     if (group) {
       const groupRow = group.querySelector('.lib-row');
-      if (groupRow) return groupRow.dataset.unfiled === '1' ? '' : (groupRow.dataset.folderId || null);
+      if (groupRow) return groupRow.dataset.unfiled === '1' ? '' : groupRow.dataset.folderId || null;
     }
     return undefined;
   }
 
   function clearDropHighlights() {
-    document.querySelectorAll('.drop-target').forEach(el => el.classList.remove('drop-target'));
+    document.querySelectorAll('.drop-target').forEach((el) => el.classList.remove('drop-target'));
   }
 
   function handleDragStart(event) {
@@ -1064,14 +1123,16 @@
       event.dataTransfer.setData('application/x-att-library', JSON.stringify(dragPayload));
       event.dataTransfer.setData('text/plain', item.dataset.id);
       event.dataTransfer.effectAllowed = 'move';
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     item.classList.add('dragging');
   }
 
   function handleDragEnd() {
     dragPayload = null;
     clearDropHighlights();
-    document.querySelectorAll('.lib-item.dragging').forEach(el => el.classList.remove('dragging'));
+    document.querySelectorAll('.lib-item.dragging').forEach((el) => el.classList.remove('dragging'));
   }
 
   function handleDragOver(event) {
@@ -1083,8 +1144,9 @@
     if (folderId === undefined) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = hasFiles ? 'copy' : 'move';
-    const row = event.target.closest?.('.lib-row[data-folder-id]')
-      || event.target.closest?.('[data-group-folder]')?.querySelector('.lib-row[data-folder-id]');
+    const row =
+      event.target.closest?.('.lib-row[data-folder-id]') ||
+      event.target.closest?.('[data-group-folder]')?.querySelector('.lib-row[data-folder-id]');
     if (row && !row.classList.contains('drop-target')) {
       clearDropHighlights();
       row.classList.add('drop-target');
@@ -1106,7 +1168,9 @@
       try {
         const raw = event.dataTransfer.getData('application/x-att-library');
         if (raw) payload = JSON.parse(raw);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
     if (!payload || !payload.kind || payload.id == null) return;
     if (folderId && folderById(folderId) && !isFolderCompatible(payload.kind, folderId)) {
@@ -1181,7 +1245,10 @@
       if (event.target === event.currentTarget) closeFolderDialog();
     });
     $('folderDialogInput')?.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') { event.preventDefault(); confirmFolderDialog(); }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        confirmFolderDialog();
+      }
     });
     $('btnMoveCancel')?.addEventListener('click', closeMoveDialog);
     $('moveDialogOverlay')?.addEventListener('click', (event) => {
@@ -1229,7 +1296,7 @@
   }
 
   function revealEbook(ebookId) {
-    const book = ebooks.find(item => item.id === ebookId);
+    const book = ebooks.find((item) => item.id === ebookId);
     if (!book) return false;
     clearSearchAndFilter();
     const folderId = folderForEbook(ebookId);
@@ -1248,7 +1315,7 @@
   }
 
   function revealVideo(videoId) {
-    const video = videos.find(item => item.id === videoId);
+    const video = videos.find((item) => item.id === videoId);
     if (!video) return false;
     clearSearchAndFilter();
     const folderId = folderForVideo(videoId);
@@ -1337,7 +1404,7 @@
         ebook: best.book,
         chapter,
         index: isPdf ? page : chapter,
-        total: isPdf ? (best.book.pageCount || best.book.chapterCount || 0) : (best.book.chapterCount || 0),
+        total: isPdf ? best.book.pageCount || best.book.chapterCount || 0 : best.book.chapterCount || 0,
         unit: isPdf ? '页' : '章',
         percent: Number.isFinite(best.entry.scroll) ? Math.round(best.entry.scroll * 100) : 0,
       };
@@ -1356,11 +1423,13 @@
         if (!best || entry.updatedAt > best.entry.updatedAt) best = { video, entry };
       }
       if (!best) return null;
-      const duration = Number.isFinite(best.entry.duration) && best.entry.duration > 0
-        ? best.entry.duration : (best.video.duration || 0);
+      const duration =
+        Number.isFinite(best.entry.duration) && best.entry.duration > 0
+          ? best.entry.duration
+          : best.video.duration || 0;
       const rawPosition = Number.isFinite(best.entry.position) ? best.entry.position : 0;
       const position = duration > 0 ? Math.min(rawPosition, duration) : Math.max(0, rawPosition);
-      const percent = duration > 0 ? Math.min(100, Math.round(position / duration * 100)) : 0;
+      const percent = duration > 0 ? Math.min(100, Math.round((position / duration) * 100)) : 0;
       return {
         video: best.video,
         position,

@@ -42,8 +42,13 @@
   // ===== 题面翻译器 =====
   function translationKey(problem, targetLang) {
     const signature = [
-      problem.id, problem.source_url || '', problem.title, problem.description,
-      problem.input_format, problem.output_format, problem.constraints,
+      problem.id,
+      problem.source_url || '',
+      problem.title,
+      problem.description,
+      problem.input_format,
+      problem.output_format,
+      problem.constraints,
     ].join('\u0001');
     return `${targetLang}\u0001${signature}`;
   }
@@ -80,13 +85,14 @@
     const problem = currentProblem();
     if (!problem) return;
     const target = state.translateTarget;
-    const busy = [...state.translateRequests.values()]
-      .some(request => request.problemId === problem.id && request.targetLang === target);
+    const busy = [...state.translateRequests.values()].some(
+      (request) => request.problemId === problem.id && request.targetLang === target,
+    );
     const cached = state.translationCache.has(translationKey(problem, target));
     const button = $('btnTranslateProblem');
     if (button) {
       button.disabled = busy;
-      button.textContent = busy ? '翻译中…' : (cached ? '重新翻译' : '翻译题面');
+      button.textContent = busy ? '翻译中…' : cached ? '重新翻译' : '翻译题面';
     }
   }
 
@@ -94,17 +100,24 @@
     const isEn = targetLang === 'en';
     const labels = isEn
       ? {
-          desc: 'Description', input: 'Input Format', output: 'Output Format',
-          constraints: 'Constraints', limits: 'Time / Memory Limit', tests: 'Test Cases',
+          desc: 'Description',
+          input: 'Input Format',
+          output: 'Output Format',
+          constraints: 'Constraints',
+          limits: 'Time / Memory Limit',
+          tests: 'Test Cases',
           testsText: `${(problem.tests || []).length} cases. Edit them in the Samples panel on the right.`,
         }
       : {
-          desc: '题目描述', input: '输入格式', output: '输出格式',
-          constraints: '数据范围', limits: '时间/内存限制', tests: '测试用例',
+          desc: '题目描述',
+          input: '输入格式',
+          output: '输出格式',
+          constraints: '数据范围',
+          limits: '时间/内存限制',
+          tests: '测试用例',
           testsText: `共 ${(problem.tests || []).length} 组，可在右侧「样例」标签中编辑`,
         };
-    const badge = translated
-      ? `<span class="translate-badge">${isEn ? 'Translated' : '译文'}</span>` : '';
+    const badge = translated ? `<span class="translate-badge">${isEn ? 'Translated' : '译文'}</span>` : '';
     return `
       <h2>${escapeHtml(problem.title || '')}${badge}</h2>
       ${problemSourceHTML(problem, isEn)}
@@ -126,8 +139,9 @@
     const cached = state.translationCache.get(translationKey(problem, target));
     if (state.showTranslation && !cached) state.showTranslation = false;
     const view = currentTranslationView();
-    const busy = [...state.translateRequests.values()]
-      .some(request => request.problemId === problem.id && request.targetLang === target);
+    const busy = [...state.translateRequests.values()].some(
+      (request) => request.problemId === problem.id && request.targetLang === target,
+    );
     const toggleText = state.showTranslation ? '查看原文' : '查看译文';
 
     desc.innerHTML = `
@@ -141,7 +155,7 @@
           <option value="en">Translate to English</option>
         </select>
         <button class="btn btn-ghost btn-sm" id="btnTranslateProblem" ${busy ? 'disabled' : ''}>
-          ${busy ? '翻译中…' : (cached ? '重新翻译' : '翻译题面')}
+          ${busy ? '翻译中…' : cached ? '重新翻译' : '翻译题面'}
         </button>
         ${cached ? `<button class="btn btn-ghost btn-sm" id="btnToggleTranslation">${toggleText}</button>` : ''}
         <span class="translate-status" id="translateStatus" style="color:var(--${state.translateTone})">${escapeHtml(state.translateStatus)}</span>
@@ -204,14 +218,19 @@
     };
     if (engine === 'ai') {
       const prepared = requestLLMConfig(message);
-      if (prepared.error) { setTranslateStatus(prepared.error, 'red'); return; }
+      if (prepared.error) {
+        setTranslateStatus(prepared.error, 'red');
+        return;
+      }
     }
     if (!bridge().sendMessage(message)) {
       setTranslateStatus('评测服务未连接，无法翻译', 'yellow');
       return;
     }
     state.translateRequests.set(message.id, {
-      problemId: problem.id, targetLang, key: translationKey(problem, targetLang),
+      problemId: problem.id,
+      targetLang,
+      key: translationKey(problem, targetLang),
     });
     setTranslateStatus(engine === 'ai' ? 'AI 正在翻译题面…' : '正在翻译题面…', 'yellow');
     updateTranslateControls();
@@ -252,7 +271,8 @@
   // ===== Chrome 风格页面翻译提示 =====
   function detectPageLanguage(problem) {
     const text = [problem.title, problem.description, problem.input_format, problem.output_format, problem.constraints]
-      .filter(Boolean).join(' ');
+      .filter(Boolean)
+      .join(' ');
     const kana = (text.match(/[\u3040-\u30ff]/g) || []).length;
     const cjk = (text.match(/[\u4e00-\u9fff]/g) || []).length;
     const latin = (text.match(/[A-Za-z]/g) || []).length;
@@ -347,7 +367,10 @@
     };
     $('btnPasteSelection').onclick = () => {
       const text = (window.getSelection()?.toString() || '').trim();
-      if (!text) { setLTStatus('没有选中文本', 'yellow'); return; }
+      if (!text) {
+        setLTStatus('没有选中文本', 'yellow');
+        return;
+      }
       $('ltInput').value = text;
       setLTStatus('已粘贴选中文本', 'fg3');
       $('ltInput').focus();
@@ -400,8 +423,12 @@
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
       textarea.select();
-      try { document.execCommand('copy'); done(); }
-      catch (e) { setLTStatus('复制失败，请手动选中译文', 'red'); }
+      try {
+        document.execCommand('copy');
+        done();
+      } catch (e) {
+        setLTStatus('复制失败，请手动选中译文', 'red');
+      }
       textarea.remove();
     };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
@@ -410,7 +437,10 @@
 
   function translateText() {
     const text = $('ltInput').value.trim();
-    if (!text) { setLTStatus('请输入要翻译的文本', 'yellow'); return; }
+    if (!text) {
+      setLTStatus('请输入要翻译的文本', 'yellow');
+      return;
+    }
     const sourceLang = $('ltSource').value;
     const targetLang = $('ltTarget').value;
     const engine = $('ltEngine').value;
@@ -419,12 +449,18 @@
     if (engine === 'ai') {
       message = { type: 'translate-text', id: bridge().nextMessageId(), text, sourceLang, targetLang };
       const prepared = requestLLMConfig(message);
-      if (prepared.error) { setLTStatus(prepared.error, 'red'); return; }
+      if (prepared.error) {
+        setLTStatus(prepared.error, 'red');
+        return;
+      }
     } else {
       // 免费引擎：无需任何配置，服务端直连微软 / Google 翻译接口
       message = { type: 'translate-free', id: bridge().nextMessageId(), text, sourceLang, targetLang };
     }
-    if (!bridge().sendMessage(message)) { setLTStatus('评测服务未连接，无法翻译', 'yellow'); return; }
+    if (!bridge().sendMessage(message)) {
+      setLTStatus('评测服务未连接，无法翻译', 'yellow');
+      return;
+    }
     state.textTranslateRequests.set(message.id, { targetLang });
     result.textContent = '翻译中…';
     result.classList.remove('placeholder');

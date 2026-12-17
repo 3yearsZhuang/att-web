@@ -17,7 +17,9 @@ function loadConfig(overrides = {}) {
     wsPort: parsePort(overrides.wsPort ?? process.env.ATT_PORT, 9876),
     publicDir: path.resolve(overrides.publicDir || path.join(PROJECT_ROOT, 'public')),
     dataDir: path.resolve(overrides.dataDir || path.join(PROJECT_ROOT, 'data')),
-    tmpDir: path.resolve(overrides.tmpDir || process.env.ATT_TMP_DIR || path.join(PROJECT_ROOT, '.temp', 'evaluations')),
+    tmpDir: path.resolve(
+      overrides.tmpDir || process.env.ATT_TMP_DIR || path.join(PROJECT_ROOT, '.temp', 'evaluations'),
+    ),
     version: overrides.version || packageMetadata.version,
   };
 }

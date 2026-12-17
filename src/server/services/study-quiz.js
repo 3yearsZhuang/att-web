@@ -36,10 +36,12 @@ function decodeHtmlEntities(text) {
 }
 
 function htmlToText(html) {
-  return decodeHtmlEntities(String(html ?? '')
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<\/?(p|div|br|li|tr|h[1-6]|blockquote|section|article|pre|table)[^>]*>/gi, '\n')
-    .replace(/<[^>]*>/g, ' '))
+  return decodeHtmlEntities(
+    String(html ?? '')
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<\/?(p|div|br|li|tr|h[1-6]|blockquote|section|article|pre|table)[^>]*>/gi, '\n')
+      .replace(/<[^>]*>/g, ' '),
+  )
     .replace(/[ \t\f\v]+/g, ' ')
     .replace(/\s*\n\s*/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -56,7 +58,9 @@ function formatTime(seconds) {
 }
 
 function trimRangeText(text, label, meta = {}) {
-  let output = String(text || '').replace(/\n{3,}/g, '\n\n').trim();
+  let output = String(text || '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   const originalLength = output.length;
   let truncated = false;
   if (output.length > MAX_EBOOK_CHARS) {
@@ -80,9 +84,10 @@ function trimRangeText(text, label, meta = {}) {
 
 // 旧版本导入的 PDF 未单独保存 textPages，这里从章节 HTML 中按页拆分提取文字。
 function extractPdfPageTextsFromChapters(chapters) {
-  const combined = (Array.isArray(chapters) ? chapters : []).map(chapter => String(chapter?.html || '')).join('\n');
+  const combined = (Array.isArray(chapters) ? chapters : []).map((chapter) => String(chapter?.html || '')).join('\n');
   const pages = [];
-  const pattern = /<div class="pdf-page(?:\s[^"]*)?"[^>]*data-page="(\d+)"[^>]*>([\s\S]*?)(?=<div class="pdf-page(?:\s[^"]*)?"|$)/g;
+  const pattern =
+    /<div class="pdf-page(?:\s[^"]*)?"[^>]*data-page="(\d+)"[^>]*>([\s\S]*?)(?=<div class="pdf-page(?:\s[^"]*)?"|$)/g;
   let match;
   while ((match = pattern.exec(combined)) !== null) {
     const page = Number(match[1]);
@@ -91,7 +96,7 @@ function extractPdfPageTextsFromChapters(chapters) {
     text = text.replace(/^第\s*\d+\s*页\s*·?\s*本页以文字方式显示\s*/i, '').trim();
     pages[Math.max(0, page - 1)] = text;
   }
-  return pages.map(item => item || '');
+  return pages.map((item) => item || '');
 }
 
 function parsePositiveInt(value) {
@@ -109,7 +114,7 @@ function extractEbookMaterial(book, options = {}) {
   // PDF 默认按页码出题；只有明确传入章节范围（文字模式 PDF 的阅读器没有分页视图）时才走章节提取
   if (meta.format === 'pdf' && (wantsPageRange || !wantsChapterRange)) {
     const storedPages = Array.isArray(book?.textPages) ? book.textPages : null;
-    const hasStoredText = storedPages && storedPages.some(text => String(text || '').trim());
+    const hasStoredText = storedPages && storedPages.some((text) => String(text || '').trim());
     const pageTexts = hasStoredText ? storedPages : extractPdfPageTextsFromChapters(chapters);
     const total = Math.max(
       Number.isFinite(Number(meta.pageCount)) ? Number(meta.pageCount) : 0,
@@ -129,7 +134,10 @@ function extractEbookMaterial(book, options = {}) {
       if (text) parts.push(`[第 ${page} 页]\n${text}`);
     }
     if (!parts.length) {
-      throw new StudyQuizError('选中的页面没有可提取的文字。这本 PDF 可能是扫描版或由旧版本以图片方式导入，请删除后重新导入；扫描版 PDF 暂不支持文字出题。', 422);
+      throw new StudyQuizError(
+        '选中的页面没有可提取的文字。这本 PDF 可能是扫描版或由旧版本以图片方式导入，请删除后重新导入；扫描版 PDF 暂不支持文字出题。',
+        422,
+      );
     }
     const label = start === end ? `《${title}》第 ${start} 页` : `《${title}》第 ${start}–${end} 页`;
     return trimRangeText(parts.join('\n\n'), label, { unit: 'page', start, end, total });
@@ -173,7 +181,7 @@ function normalizeFrames(frames) {
     if (!data) continue;
     if (!FRAME_MIMES.has(mime)) throw new StudyQuizError('视频画面仅支持 JPEG / PNG / WebP 图片');
     if (!/^[A-Za-z0-9+/]+=*$/.test(data)) throw new StudyQuizError('视频画面数据不是有效的 base64 图片');
-    const bytes = Math.floor(data.length * 3 / 4);
+    const bytes = Math.floor((data.length * 3) / 4);
     if (bytes > MAX_FRAME_BYTES) throw new StudyQuizError('单张视频画面过大，请降低采样分辨率后重试');
     const time = Number.isFinite(Number(frame.time)) && Number(frame.time) >= 0 ? Number(frame.time) : null;
     result.push({ mime, data, time });
@@ -182,13 +190,19 @@ function normalizeFrames(frames) {
 }
 
 function extractVideoMaterial(body = {}) {
-  const title = String(body.videoTitle || body.title || '视频').replace(/\s+/g, ' ').trim().slice(0, 160) || '视频';
+  const title =
+    String(body.videoTitle || body.title || '视频')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160) || '视频';
   const timeStart = Number(body.timeStart);
   const timeEnd = Number(body.timeEnd);
   if (!Number.isFinite(timeStart) || !Number.isFinite(timeEnd) || timeStart < 0 || timeEnd <= timeStart) {
     throw new StudyQuizError('视频时间段无效：起始时间需小于结束时间');
   }
-  const notes = String(body.notes || '').trim().slice(0, MAX_VIDEO_NOTES);
+  const notes = String(body.notes || '')
+    .trim()
+    .slice(0, MAX_VIDEO_NOTES);
   const frames = normalizeFrames(body.frames);
   if (!frames.length && !notes) {
     throw new StudyQuizError('请至少抽取视频画面，或在「补充文字 / 字幕 / 笔记」中填写内容后再生成');
@@ -252,9 +266,8 @@ function buildQuizMessages(input) {
   blocks.push({ type: 'text', text: intro });
   if (notes) blocks.push({ type: 'text', text: `补充文字（字幕 / 笔记）：\n${notes}` });
   frames.forEach((frame, index) => {
-    const caption = frame.time === null
-      ? `画面 ${index + 1}`
-      : `画面 ${index + 1}（视频时间 ${formatTime(frame.time)}）`;
+    const caption =
+      frame.time === null ? `画面 ${index + 1}` : `画面 ${index + 1}（视频时间 ${formatTime(frame.time)}）`;
     blocks.push({ type: 'text', text: caption });
     blocks.push({ type: 'image', mime: frame.mime, data: frame.data });
   });
@@ -283,14 +296,21 @@ function collectJsonCandidates(text) {
 }
 
 function cleanItemText(value, maxLength) {
-  return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
+  return String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength);
 }
 
 function parseQuizResponse(text, expectedCount) {
   const limit = normalizeCount(expectedCount);
   for (const candidate of collectJsonCandidates(text)) {
     let parsed;
-    try { parsed = JSON.parse(candidate); } catch { continue; }
+    try {
+      parsed = JSON.parse(candidate);
+    } catch {
+      continue;
+    }
     let list = null;
     if (Array.isArray(parsed)) list = parsed;
     else if (parsed && typeof parsed === 'object') {
@@ -302,8 +322,12 @@ function parseQuizResponse(text, expectedCount) {
     for (const item of list) {
       if (!item || typeof item !== 'object') continue;
       const question = cleanItemText(item.question ?? item.q ?? item.prompt, 600);
-      const answer = String(item.answer ?? item.a ?? item.response ?? '').trim().slice(0, 2000);
-      const hint = String(item.hint ?? item.tip ?? '').trim().slice(0, 300);
+      const answer = String(item.answer ?? item.a ?? item.response ?? '')
+        .trim()
+        .slice(0, 2000);
+      const hint = String(item.hint ?? item.tip ?? '')
+        .trim()
+        .slice(0, 300);
       if (!question || !answer) continue;
       const key = question.toLowerCase();
       if (seen.has(key)) continue;
@@ -328,7 +352,11 @@ function createStudyQuizService({ llmChat = llm.llmChat } = {}) {
         throw new StudyQuizError('未配置 API Key，请先在「设置 → LLM 接口」中填写并保存', 400);
       }
       if (!config.model) throw new StudyQuizError('请先在「设置 → LLM 接口」中填写模型 ID', 400);
-      try { llm.llmEndpoints(config); } catch (error) { throw new StudyQuizError(error.message, 400); }
+      try {
+        llm.llmEndpoints(config);
+      } catch (error) {
+        throw new StudyQuizError(error.message, 400);
+      }
     } catch (error) {
       if (error instanceof StudyQuizError) throw error;
       throw new StudyQuizError(error.message || 'LLM 配置无效', 400);

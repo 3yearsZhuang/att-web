@@ -25,14 +25,15 @@ const FREE_TRANSLATE_LANG_CODES = {
   es: 'es',
 };
 
-const BING_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36 Edg/153.0.0.0';
+const BING_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36 Edg/153.0.0.0';
 const NETWORK_FAIL_RE = /ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|fetch failed|timeout|Timeout|GOAWAY|socket/i;
 const PAGE_TRANSLATE_NEEDLE = /[A-Za-z\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/;
 const PAGE_TRANSLATION_CACHE_LIMIT = 5000;
 const CRAWL_PROBLEM_TEXT_FIELDS = ['title', 'description', 'input_format', 'output_format', 'constraints'];
 
 function asProblemText(value) {
-  return value == null ? '' : (typeof value === 'string' ? value : String(value));
+  return value == null ? '' : typeof value === 'string' ? value : String(value);
 }
 
 function parseTranslationObject(text) {
@@ -49,7 +50,11 @@ function parseTranslationObject(text) {
   }
   for (const candidate of candidates) {
     let parsed;
-    try { parsed = JSON.parse(candidate); } catch { continue; }
+    try {
+      parsed = JSON.parse(candidate);
+    } catch {
+      continue;
+    }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
     return parsed;
   }
@@ -70,9 +75,13 @@ function parseStringArray(text) {
   }
   for (const candidate of candidates) {
     let parsed;
-    try { parsed = JSON.parse(candidate); } catch { continue; }
+    try {
+      parsed = JSON.parse(candidate);
+    } catch {
+      continue;
+    }
     const list = Array.isArray(parsed) ? parsed : parsed?.translations;
-    if (Array.isArray(list) && list.every(item => typeof item === 'string')) return list;
+    if (Array.isArray(list) && list.every((item) => typeof item === 'string')) return list;
   }
   return null;
 }
@@ -124,7 +133,7 @@ function protectMathTokens(text) {
     .replace(/\\\([\s\S]*?\\\)/g, stash)
     .replace(/\$(?!\s)([^$\n]*?[^\s$])\$/g, stash)
     .replace(
-      /O\([^)]*\)|[A-Za-z0-9_.)\]]+(?:\s*(?:<=|>=|<|>|=|\+|-|\*|\/|\^)\s*[A-Za-z0-9_(\[]+)+|\\[a-zA-Z]+(?:\{[^}]*\})?/g,
+      /O\([^)]*\)|[A-Za-z0-9_.)\]]+(?:\s*(?:<=|>=|<|>|=|\+|-|\*|\/|\^)\s*[A-Za-z0-9_([[]+)+|\\[a-zA-Z]+(?:\{[^}]*\})?/g,
       (match) => {
         // 纯连字符单词（well-known）不保护，避免整词不译
         if (/^[A-Za-z]+-[A-Za-z]+$/.test(match)) return match;
@@ -186,7 +195,9 @@ function createTranslator({ llmChat = llm.llmChat } = {}) {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        try { session.close(); } catch {}
+        try {
+          session.close();
+        } catch {}
         fn();
       };
       const timer = setTimeout(() => finish(() => reject(new Error('Bing 翻译请求超时'))), 15000);
@@ -197,17 +208,17 @@ function createTranslator({ llmChat = llm.llmChat } = {}) {
         ':method': 'POST',
         ':path': path,
         'user-agent': BING_UA,
-        'referer': 'https://cn.bing.com/translator',
+        referer: 'https://cn.bing.com/translator',
         'content-type': 'application/x-www-form-urlencoded',
         ...extraHeaders,
       });
       const chunks = [];
-      req.on('data', c => chunks.push(c));
+      req.on('data', (c) => chunks.push(c));
       req.on('end', () => {
         const text = Buffer.concat(chunks).toString();
         finish(() => resolve(text));
       });
-      req.on('error', e => finish(() => reject(e)));
+      req.on('error', (e) => finish(() => reject(e)));
       req.end(body);
     });
   }
@@ -230,7 +241,11 @@ function createTranslator({ llmChat = llm.llmChat } = {}) {
       }).toString();
       const raw = await bingH2Post(path, body);
       let data;
-      try { data = JSON.parse(raw); } catch { throw new Error('Bing 翻译返回格式异常'); }
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        throw new Error('Bing 翻译返回格式异常');
+      }
       const item = Array.isArray(data) ? data[0] : null;
       const translation = item?.translations?.[0]?.text;
       if (typeof translation !== 'string') {
@@ -245,8 +260,11 @@ function createTranslator({ llmChat = llm.llmChat } = {}) {
     const to = FREE_TRANSLATE_LANG_CODES[targetLang] || targetLang;
     const sl = FREE_TRANSLATE_LANG_CODES[sourceLang] || 'auto';
     const params = new URLSearchParams({ client: 'gtx', sl, tl: to, dt: 't', ie: 'UTF-8', oe: 'UTF-8' });
-    const url = 'https://translate.googleapis.com/translate_a/single?' + params.toString()
-      + '&q=' + encodeURIComponent(String(text ?? '').slice(0, 15000));
+    const url =
+      'https://translate.googleapis.com/translate_a/single?' +
+      params.toString() +
+      '&q=' +
+      encodeURIComponent(String(text ?? '').slice(0, 15000));
     const res = await globalThis.fetch(url, {
       signal: AbortSignal.timeout(15000),
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
@@ -254,7 +272,7 @@ function createTranslator({ llmChat = llm.llmChat } = {}) {
     if (!res.ok) throw new Error('Google 翻译请求失败（HTTP ' + res.status + '）');
     const data = await res.json();
     const segments = Array.isArray(data?.[0])
-      ? data[0].map(seg => (Array.isArray(seg) ? String(seg[0] ?? '') : '')).join('')
+      ? data[0].map((seg) => (Array.isArray(seg) ? String(seg[0] ?? '') : '')).join('')
       : '';
     const translation = segments.trim();
     if (!translation) throw new Error('Google 翻译返回为空');
@@ -285,7 +303,8 @@ function createTranslator({ llmChat = llm.llmChat } = {}) {
 
   async function translateProblemWithLLM(config, problem, targetLang) {
     const target = targetLang === 'en' ? 'English' : 'Simplified Chinese';
-    const asText = value => value == null ? '' : (typeof value === 'string' ? value : String(value)).slice(0, 20000);
+    const asText = (value) =>
+      value == null ? '' : (typeof value === 'string' ? value : String(value)).slice(0, 20000);
     const source = {
       title: asText(problem?.title),
       description: asText(problem?.description),
@@ -355,17 +374,20 @@ ${input}`;
       output_format: asProblemText(problem?.output_format),
       constraints: asProblemText(problem?.constraints),
     };
-    if (!Object.values(fields).some(value => value.trim())) throw new Error('题目内容为空，无法翻译');
+    if (!Object.values(fields).some((value) => value.trim())) throw new Error('题目内容为空，无法翻译');
     const translation = {};
     let model = '';
     for (const [key, value] of Object.entries(fields)) {
-      if (!value.trim()) { translation[key] = ''; continue; }
+      if (!value.trim()) {
+        translation[key] = '';
+        continue;
+      }
       const { protectedText, tokens } = protectMathTokens(value);
       const result = await translateTextFree(protectedText, 'auto', targetLang);
       translation[key] = restoreMathTokens(result.translation, tokens);
       model = result.model;
     }
-    if (!Object.values(translation).some(value => value.trim())) throw new Error('免费翻译未返回译文，请重试');
+    if (!Object.values(translation).some((value) => value.trim())) throw new Error('免费翻译未返回译文，请重试');
     return { translation, model };
   }
 
@@ -425,11 +447,12 @@ ${input}`;
 
   // 整页界面字符串免费翻译：内存缓存 + 并发请求，避免重复翻译
   async function translatePageStringsFree(strings, targetLang) {
-    const items = Array.isArray(strings) ? strings.slice(0, 400).map(s => String(s ?? '')) : [];
+    const items = Array.isArray(strings) ? strings.slice(0, 400).map((s) => String(s ?? '')) : [];
     if (!items.length) return { translations: [], model: 'bing-free' };
-    const cacheKey = text => targetLang + '\u0001' + text;
-    const pending = [...new Set(items.filter(s => s.trim() && PAGE_TRANSLATE_NEEDLE.test(s)))]
-      .filter(s => !pageTranslationCache.has(cacheKey(s)));
+    const cacheKey = (text) => targetLang + '\u0001' + text;
+    const pending = [...new Set(items.filter((s) => s.trim() && PAGE_TRANSLATE_NEEDLE.test(s)))].filter(
+      (s) => !pageTranslationCache.has(cacheKey(s)),
+    );
     let model = 'bing-free';
     let failed = 0;
     const queue = [...pending];
@@ -449,7 +472,7 @@ ${input}`;
     if (pending.length && failed === pending.length) {
       throw new Error('免费翻译暂不可用，请检查网络后重试');
     }
-    const translations = items.map(text => {
+    const translations = items.map((text) => {
       if (!text.trim() || !PAGE_TRANSLATE_NEEDLE.test(text)) return text;
       return pageTranslationCache.get(cacheKey(text)) || text;
     });
@@ -457,7 +480,7 @@ ${input}`;
   }
 
   async function translatePageStringsWithLLM(config, strings, targetLang) {
-    const items = Array.isArray(strings) ? strings.slice(0, 80).map(s => String(s ?? '')) : [];
+    const items = Array.isArray(strings) ? strings.slice(0, 80).map((s) => String(s ?? '')) : [];
     if (!items.length) return { translations: [], model: config.model };
     const target = TRANSLATE_LANG_NAMES[targetLang] || 'Simplified Chinese';
 

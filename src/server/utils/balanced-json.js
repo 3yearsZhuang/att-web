@@ -7,9 +7,18 @@ function sliceBalanced(text, start, open, close) {
   let escaped = false;
   for (let i = start; i < text.length; i++) {
     const c = text[i];
-    if (escaped) { escaped = false; continue; }
-    if (inString && c === '\\') { escaped = true; continue; }
-    if (c === '"') { inString = !inString; continue; }
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (inString && c === '\\') {
+      escaped = true;
+      continue;
+    }
+    if (c === '"') {
+      inString = !inString;
+      continue;
+    }
     if (inString) continue;
     if (c === open) depth++;
     if (c === close && --depth === 0) return text.slice(start, i + 1);

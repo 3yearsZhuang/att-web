@@ -79,19 +79,13 @@ function prepareUserData() {
   const userTestdata = path.join(userData, 'testdata');
   fs.mkdirSync(userTestdata, { recursive: true });
 
-  fs.copyFileSync(
-    path.join(bundledData, 'problems.json'),
-    path.join(userData, 'problems.json'),
-  );
+  fs.copyFileSync(path.join(bundledData, 'problems.json'), path.join(userData, 'problems.json'));
 
   const bundledTestdata = path.join(bundledData, 'testdata');
   if (fs.existsSync(bundledTestdata)) {
     for (const entry of fs.readdirSync(bundledTestdata, { withFileTypes: true })) {
       if (entry.isFile() && entry.name.endsWith('.json')) {
-        copyFileIfMissing(
-          path.join(bundledTestdata, entry.name),
-          path.join(userTestdata, entry.name),
-        );
+        copyFileIfMissing(path.join(bundledTestdata, entry.name), path.join(userTestdata, entry.name));
       }
     }
   }
@@ -338,7 +332,8 @@ function registerUpdaterIpc() {
 
 async function checkForUpdates() {
   if (!autoUpdater || updaterCheckInFlight) return;
-  if (updateState.status === 'ready' || updateState.status === 'downloading' || updateState.status === 'installing') return;
+  if (updateState.status === 'ready' || updateState.status === 'downloading' || updateState.status === 'installing')
+    return;
   updaterCheckInFlight = true;
   try {
     await autoUpdater.checkForUpdates();
@@ -381,13 +376,16 @@ function setupAutoUpdater() {
     setUpdateState({ status: 'downloading', version: String(info?.version || ''), percent: 0, message: '' });
   });
   autoUpdater.on('update-not-available', (info) => {
-    if (updateState.status === 'ready' || updateState.status === 'downloading' || updateState.status === 'installing') return;
+    if (updateState.status === 'ready' || updateState.status === 'downloading' || updateState.status === 'installing')
+      return;
     setUpdateState({ status: 'idle', version: String(info?.version || ''), percent: 0, message: '' });
   });
   autoUpdater.on('download-progress', (progress) => {
     setUpdateState({
       status: 'downloading',
-      percent: Number.isFinite(progress?.percent) ? Math.max(0, Math.min(100, Math.round(progress.percent))) : updateState.percent || 0,
+      percent: Number.isFinite(progress?.percent)
+        ? Math.max(0, Math.min(100, Math.round(progress.percent)))
+        : updateState.percent || 0,
       transferred: Number(progress?.transferred) || 0,
       total: Number(progress?.total) || 0,
     });
@@ -406,8 +404,15 @@ function setupAutoUpdater() {
     setUpdateState({ status: 'error', message: errorMessage(error) });
   });
 
-  setTimeout(() => { checkForUpdates(); }, 4000);
-  setInterval(() => { checkForUpdates(); }, 30 * 60 * 1000);
+  setTimeout(() => {
+    checkForUpdates();
+  }, 4000);
+  setInterval(
+    () => {
+      checkForUpdates();
+    },
+    30 * 60 * 1000,
+  );
 }
 
 async function bootstrap() {
@@ -439,7 +444,8 @@ if (!hasSingleInstanceLock) {
     }
   });
 
-  app.whenReady()
+  app
+    .whenReady()
     .then(bootstrap)
     .catch(async (error) => {
       console.error(error);

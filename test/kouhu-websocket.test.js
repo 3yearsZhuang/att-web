@@ -58,27 +58,29 @@ test('serves oral-mode assets and completes a WebSocket generation request', { t
       const received = [];
       const socket = new WebSocket(application.urls.ws);
       socket.once('open', () => {
-        socket.send(JSON.stringify({
-          type: 'kouhu-generate',
-          id: 41,
-          problem: {
-            id: 3,
-            title: '奇偶判断',
-            description: '判断奇偶',
-            input_format: '一个整数',
-            output_format: 'even 或 odd',
-            constraints: '|n| <= 10^9',
-            tests: [{ input: '4', output: 'even' }],
-          },
-          language: 'python',
-          narration: '读取输入后直接输出。',
-          llmConfig: {
-            provider: 'custom',
-            apiKey: '',
-            baseUrl: 'http://127.0.0.1:1/v1',
-            model: 'mock',
-          },
-        }));
+        socket.send(
+          JSON.stringify({
+            type: 'kouhu-generate',
+            id: 41,
+            problem: {
+              id: 3,
+              title: '奇偶判断',
+              description: '判断奇偶',
+              input_format: '一个整数',
+              output_format: 'even 或 odd',
+              constraints: '|n| <= 10^9',
+              tests: [{ input: '4', output: 'even' }],
+            },
+            language: 'python',
+            narration: '读取输入后直接输出。',
+            llmConfig: {
+              provider: 'custom',
+              apiKey: '',
+              baseUrl: 'http://127.0.0.1:1/v1',
+              model: 'mock',
+            },
+          }),
+        );
       });
       socket.on('message', (data) => {
         const message = JSON.parse(data.toString());
@@ -96,11 +98,10 @@ test('serves oral-mode assets and completes a WebSocket generation request', { t
     assert.equal(calls[0].problem.id, 3);
     assert.equal(calls[0].language, 'python');
     assert.equal(calls[0].narration, '读取输入后直接输出。');
-    assert.deepEqual(messages.map(message => message.type), [
-      'kouhu-progress',
-      'kouhu-progress',
-      'kouhu-result',
-    ]);
+    assert.deepEqual(
+      messages.map((message) => message.type),
+      ['kouhu-progress', 'kouhu-progress', 'kouhu-result'],
+    );
     assert.equal(messages[2].applyable, true);
     assert.equal(messages[2].code, 'print(input())');
   } finally {

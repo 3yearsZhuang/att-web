@@ -33,7 +33,10 @@ class VideoError extends Error {
 
 function sanitizeBaseName(fileName) {
   const base = path.basename(String(fileName || '未命名视频').replace(/[\\/]+/g, '/'));
-  const cleaned = base.replace(/[\u0000-\u001f<>:"|?*]/g, '_').trim().slice(0, 200);
+  const cleaned = base
+    .replace(/[\u0000-\u001f<>:"|?*]/g, '_')
+    .trim()
+    .slice(0, 200);
   return cleaned || '未命名视频';
 }
 
@@ -71,7 +74,10 @@ function normalizeMeta(item) {
   const duration = Number(item.duration);
   return {
     id: item.id,
-    title: String(item.title || item.fileName || '未命名视频').trim().slice(0, MAX_TITLE_LENGTH) || '未命名视频',
+    title:
+      String(item.title || item.fileName || '未命名视频')
+        .trim()
+        .slice(0, MAX_TITLE_LENGTH) || '未命名视频',
     fileName: String(item.fileName || `${item.id}.${format}`).slice(0, 200),
     format,
     mime: MIME_BY_FORMAT[format],
@@ -104,7 +110,11 @@ function createVideoLibrary({ dataDir, logger = console, maxBytes = MAX_VIDEO_BY
   function rebuildIndex() {
     const rebuilt = [];
     let names = [];
-    try { names = fs.readdirSync(rootDir); } catch { return rebuilt; }
+    try {
+      names = fs.readdirSync(rootDir);
+    } catch {
+      return rebuilt;
+    }
     for (const name of names) {
       const match = /^([a-z0-9]{8,32})\.(mp4|webm|ogv|mov)$/.exec(name);
       if (!match) continue;
@@ -149,9 +159,13 @@ function createVideoLibrary({ dataDir, logger = console, maxBytes = MAX_VIDEO_BY
   function list() {
     ensureRoot();
     const index = readIndex();
-    const existing = index.filter(item => fs.existsSync(videoPath(item)));
+    const existing = index.filter((item) => fs.existsSync(videoPath(item)));
     if (existing.length !== index.length) {
-      try { saveIndex(existing); } catch { /* ignore */ }
+      try {
+        saveIndex(existing);
+      } catch {
+        /* ignore */
+      }
     }
     return existing.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   }
@@ -159,7 +173,7 @@ function createVideoLibrary({ dataDir, logger = console, maxBytes = MAX_VIDEO_BY
   function findEntry(id) {
     if (!ID_PATTERN.test(String(id || ''))) throw new VideoError('视频不存在', 404);
     const index = readIndex();
-    const meta = index.find(item => item.id === id);
+    const meta = index.find((item) => item.id === id);
     if (!meta || !fs.existsSync(videoPath(meta))) throw new VideoError('视频不存在', 404);
     return { meta, index };
   }
@@ -188,11 +202,16 @@ function createVideoLibrary({ dataDir, logger = console, maxBytes = MAX_VIDEO_BY
     const tempPath = path.join(rootDir, `.upload-${id}.tmp`);
     const finalPath = path.join(rootDir, `${id}.${format.ext}`);
     const fallbackTitle = baseName.slice(0, Math.max(1, baseName.length - extension.length)).trim() || '未命名视频';
-    const limitLabel = limitBytes >= 1024 * 1024 * 1024
-      ? `${Math.round(limitBytes / (1024 * 1024 * 1024))}GB`
-      : `${Math.round(limitBytes / (1024 * 1024))}MB`;
+    const limitLabel =
+      limitBytes >= 1024 * 1024 * 1024
+        ? `${Math.round(limitBytes / (1024 * 1024 * 1024))}GB`
+        : `${Math.round(limitBytes / (1024 * 1024))}MB`;
     const cleanup = () => {
-      try { fs.rmSync(tempPath, { force: true }); } catch { /* ignore */ }
+      try {
+        fs.rmSync(tempPath, { force: true });
+      } catch {
+        /* ignore */
+      }
     };
 
     return new Promise((resolve, reject) => {
@@ -206,7 +225,11 @@ function createVideoLibrary({ dataDir, logger = console, maxBytes = MAX_VIDEO_BY
         stream.removeListener('end', onEnd);
         stream.removeListener('error', onError);
         stream.removeListener('aborted', onAborted);
-        try { out.destroy(); } catch { /* ignore */ }
+        try {
+          out.destroy();
+        } catch {
+          /* ignore */
+        }
         cleanup();
         reject(error);
       };
@@ -221,7 +244,9 @@ function createVideoLibrary({ dataDir, logger = console, maxBytes = MAX_VIDEO_BY
         }
         if (!out.write(chunk)) {
           stream.pause();
-          out.once('drain', () => { if (!settled) stream.resume(); });
+          out.once('drain', () => {
+            if (!settled) stream.resume();
+          });
         }
       };
       const onEnd = () => {
@@ -256,12 +281,16 @@ function createVideoLibrary({ dataDir, logger = console, maxBytes = MAX_VIDEO_BY
       };
       try {
         fs.renameSync(tempPath, finalPath);
-        const index = readIndex().filter(item => item.id !== id);
+        const index = readIndex().filter((item) => item.id !== id);
         index.unshift(meta);
         saveIndex(index);
       } catch (error) {
         cleanup();
-        try { fs.rmSync(finalPath, { force: true }); } catch { /* ignore */ }
+        try {
+          fs.rmSync(finalPath, { force: true });
+        } catch {
+          /* ignore */
+        }
         logger.error?.('[videos] 保存失败', error?.message || error);
         throw new VideoError('保存视频失败，请检查磁盘空间', 500);
       }
@@ -287,15 +316,19 @@ function createVideoLibrary({ dataDir, logger = console, maxBytes = MAX_VIDEO_BY
       changed = true;
     }
     if (changed) {
-      saveIndex(index.map(item => (item.id === id ? meta : item)));
+      saveIndex(index.map((item) => (item.id === id ? meta : item)));
     }
     return meta;
   }
 
   function remove(id) {
     const { meta, index } = findEntry(id);
-    try { fs.rmSync(videoPath(meta), { force: true }); } catch { /* ignore */ }
-    saveIndex(index.filter(item => item.id !== id));
+    try {
+      fs.rmSync(videoPath(meta), { force: true });
+    } catch {
+      /* ignore */
+    }
+    saveIndex(index.filter((item) => item.id !== id));
     return { ok: true };
   }
 

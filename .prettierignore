@@ -1,0 +1,15 @@
+node_modules/
+public/vendor/
+data/
+docs/
+*.md
+package-lock.json
+release*/
+att-release-build-*/
+.temp/
+*.bat
+server.js
+public/index.html
+public/panel.html
+public/css/
+skills/

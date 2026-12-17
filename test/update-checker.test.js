@@ -38,42 +38,53 @@ function encodePackage(metadata) {
 
 function createFixture(overrides = {}) {
   const releaseAssets = overrides.releaseAssets ?? [
-    { name: 'Algorithm.Training.Tool.Setup.1.5.0.exe', size: 115_900_000, browser_download_url: 'https://github.com/download/Setup-1.5.0.exe' },
-    { name: 'Algorithm.Training.Tool.1.5.0.exe', size: 105_400_000, browser_download_url: 'https://github.com/download/Portable-1.5.0.exe' },
+    {
+      name: 'Algorithm.Training.Tool.Setup.1.5.0.exe',
+      size: 115_900_000,
+      browser_download_url: 'https://github.com/download/Setup-1.5.0.exe',
+    },
+    {
+      name: 'Algorithm.Training.Tool.1.5.0.exe',
+      size: 105_400_000,
+      browser_download_url: 'https://github.com/download/Portable-1.5.0.exe',
+    },
     { name: 'checksums.txt', size: 512, browser_download_url: 'https://github.com/download/checksums.txt' },
   ];
   const routes = overrides.routes || {
-    [RELEASES_URL]: () => jsonResponse([
-      {
-        tag_name: 'v1.5.0',
-        name: 'ATT 1.5.0',
-        html_url: 'https://github.com/wait-yyy/att-web/releases/tag/v1.5.0',
-        published_at: '2026-12-20T10:00:00Z',
-        body: '## 更新内容\n- 新增版本更新检查',
-        draft: false,
-        prerelease: false,
-        assets: releaseAssets,
-      },
-      {
-        tag_name: 'v1.4.0',
-        name: 'ATT 1.4.0',
-        html_url: 'https://github.com/wait-yyy/att-web/releases/tag/v1.4.0',
-        published_at: '2026-12-16T04:00:00Z',
-        body: '',
-        draft: false,
-        prerelease: false,
-        assets: [],
-      },
-    ]),
-    [PACKAGE_URL]: () => jsonResponse({ content: encodePackage({ version: overrides.mainVersion ?? '1.5.0' }), encoding: 'base64' }),
-    [COMMIT_URL]: () => jsonResponse({
-      sha: 'abcdef1234567890abcdef1234567890abcdef12',
-      html_url: `https://github.com/${REPO}/commit/abcdef1234567890abcdef1234567890abcdef12`,
-      commit: {
-        message: 'feat: add update checker\n\ndetails',
-        author: { date: '2026-12-20T09:00:00Z' },
-      },
-    }),
+    [RELEASES_URL]: () =>
+      jsonResponse([
+        {
+          tag_name: 'v1.5.0',
+          name: 'ATT 1.5.0',
+          html_url: 'https://github.com/wait-yyy/att-web/releases/tag/v1.5.0',
+          published_at: '2026-12-20T10:00:00Z',
+          body: '## 更新内容\n- 新增版本更新检查',
+          draft: false,
+          prerelease: false,
+          assets: releaseAssets,
+        },
+        {
+          tag_name: 'v1.4.0',
+          name: 'ATT 1.4.0',
+          html_url: 'https://github.com/wait-yyy/att-web/releases/tag/v1.4.0',
+          published_at: '2026-12-16T04:00:00Z',
+          body: '',
+          draft: false,
+          prerelease: false,
+          assets: [],
+        },
+      ]),
+    [PACKAGE_URL]: () =>
+      jsonResponse({ content: encodePackage({ version: overrides.mainVersion ?? '1.5.0' }), encoding: 'base64' }),
+    [COMMIT_URL]: () =>
+      jsonResponse({
+        sha: 'abcdef1234567890abcdef1234567890abcdef12',
+        html_url: `https://github.com/${REPO}/commit/abcdef1234567890abcdef1234567890abcdef12`,
+        commit: {
+          message: 'feat: add update checker\n\ndetails',
+          author: { date: '2026-12-20T09:00:00Z' },
+        },
+      }),
   };
   const calls = [];
   const fetchImpl = async (url) => {
@@ -207,7 +218,9 @@ test('update checker reports no update when versions match', async () => {
 test('update checker degrades gracefully when GitHub is unreachable or rate limited', async () => {
   const offline = createFixture({
     routes: {
-      [RELEASES_URL]: () => { throw new TypeError('fetch failed'); },
+      [RELEASES_URL]: () => {
+        throw new TypeError('fetch failed');
+      },
       [PACKAGE_URL]: () => jsonResponse({ content: encodePackage({ version: '1.5.0' }), encoding: 'base64' }),
       [COMMIT_URL]: () => jsonResponse({ sha: 'abc' }),
     },
@@ -230,10 +243,14 @@ test('update checker degrades gracefully when GitHub is unreachable or rate limi
 
   const limited = createFixture({
     routes: {
-      [RELEASES_URL]: () => jsonResponse({ message: 'rate limited' }, {
-        status: 403,
-        headers: { 'x-ratelimit-remaining': '0' },
-      }),
+      [RELEASES_URL]: () =>
+        jsonResponse(
+          { message: 'rate limited' },
+          {
+            status: 403,
+            headers: { 'x-ratelimit-remaining': '0' },
+          },
+        ),
       [PACKAGE_URL]: () => jsonResponse({ content: encodePackage({ version: '1.5.0' }), encoding: 'base64' }),
       [COMMIT_URL]: () => jsonResponse({ sha: 'abc' }),
     },

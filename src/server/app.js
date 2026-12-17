@@ -25,10 +25,12 @@ async function startApplication(overrides = {}) {
   const testGenerator = createTestGenerator({ llmChat: llm.llmChat, testStore });
   const kouhu = overrides.kouhu || createKouhuService({ llmChat: llm.llmChat });
   const translator = overrides.translator || createTranslator({ llmChat: llm.llmChat });
-  const updateChecker = overrides.updateChecker || createUpdateChecker({
-    currentVersion: config.version,
-    repo: process.env.ATT_UPDATE_REPO || undefined,
-  });
+  const updateChecker =
+    overrides.updateChecker ||
+    createUpdateChecker({
+      currentVersion: config.version,
+      repo: process.env.ATT_UPDATE_REPO || undefined,
+    });
   const logger = overrides.logger || console;
   const imageCache = overrides.imageCache || createProblemImageCache({ dataDir: config.dataDir, logger });
   const ebookLibrary = overrides.ebookLibrary || createEbookLibrary({ dataDir: config.dataDir, logger });

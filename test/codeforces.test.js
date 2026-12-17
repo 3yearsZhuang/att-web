@@ -171,13 +171,16 @@ test('parseTimeLimitMs and parseMemoryLimitMb parse Codeforces units', () => {
 
 test('extractCFProblem supports contest, problemset and gym URLs', () => {
   assert.deepEqual(extractCFProblem('https://codeforces.com/contest/1700/problem/A'), {
-    contestId: '1700', problemIndex: 'A',
+    contestId: '1700',
+    problemIndex: 'A',
   });
   assert.deepEqual(extractCFProblem('https://codeforces.com/problemset/problem/4/A'), {
-    contestId: '4', problemIndex: 'A',
+    contestId: '4',
+    problemIndex: 'A',
   });
   assert.deepEqual(extractCFProblem('https://codeforces.com/gym/102001/problem/A'), {
-    contestId: '102001', problemIndex: 'A',
+    contestId: '102001',
+    problemIndex: 'A',
   });
   assert.equal(extractCFProblem('https://example.com/contest/1'), null);
 });
@@ -214,17 +217,14 @@ test('fetchCodeforcesPage reports a clear error when every source fails', async 
     { name: 'translate', buildUrl: () => 'https://mock/b', timeoutMs: 100 },
   ];
   const fetchImpl = async () => ({ status: 403, data: '<title>Just a moment...</title>' });
-  await assert.rejects(
-    () => fetchCodeforcesPage('1700', 'A', { fetchImpl, sources }),
-    /Codeforces 题面获取失败/,
-  );
+  await assert.rejects(() => fetchCodeforcesPage('1700', 'A', { fetchImpl, sources }), /Codeforces 题面获取失败/);
 });
 
 test('crawlCodeforcesSingle builds a complete problem with statement and samples', async () => {
-  const problems = [
-    { contestId: 1700, index: 'A', name: 'Sample Problem', rating: 800, tags: ['greedy', 'math'] },
+  const problems = [{ contestId: 1700, index: 'A', name: 'Sample Problem', rating: 800, tags: ['greedy', 'math'] }];
+  const sources = [
+    { name: 'mock', buildUrl: (contestId, index) => `https://mock/${contestId}/${index}`, timeoutMs: 100 },
   ];
-  const sources = [{ name: 'mock', buildUrl: (contestId, index) => `https://mock/${contestId}/${index}`, timeoutMs: 100 }];
   const fetchImpl = async () => ({ status: 200, data: PROBLEM_HTML });
 
   const result = await crawlCodeforcesSingle('https://codeforces.com/problemset/problem/1700/A', {
@@ -252,8 +252,7 @@ test('crawlCodeforcesSingle builds a complete problem with statement and samples
 test('crawlCodeforcesSingle downloads statement images and rewrites them to local URLs', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'att-cf-images-'));
   const pngBytes = Buffer.from([
-    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
   ]);
   const htmlWithImage = PROBLEM_HTML.replace(
     '<p>For the first test case,',
@@ -268,10 +267,10 @@ test('crawlCodeforcesSingle downloads statement images and rewrites them to loca
       return { status: 200, data: pngBytes };
     },
   });
-  const problems = [
-    { contestId: 1700, index: 'A', name: 'Image Problem', rating: 1200, tags: ['math'] },
+  const problems = [{ contestId: 1700, index: 'A', name: 'Image Problem', rating: 1200, tags: ['math'] }];
+  const sources = [
+    { name: 'mock', buildUrl: (contestId, index) => `https://mock/${contestId}/${index}`, timeoutMs: 100 },
   ];
-  const sources = [{ name: 'mock', buildUrl: (contestId, index) => `https://mock/${contestId}/${index}`, timeoutMs: 100 }];
   try {
     const result = await crawlCodeforcesSingle('https://codeforces.com/contest/1700/problem/A', {
       problems,
@@ -297,15 +296,17 @@ test('crawlCodeforcesContest fetches every problem of the contest in order', asy
     { contestId: 1700, index: 'B', name: 'Second', rating: 1500, tags: ['math'] },
     { contestId: 1701, index: 'A', name: 'Other Contest', rating: 2000, tags: ['dp'] },
   ];
-  const sources = [{ name: 'mock', buildUrl: (contestId, index) => `https://mock/${contestId}/${index}`, timeoutMs: 100 }];
+  const sources = [
+    { name: 'mock', buildUrl: (contestId, index) => `https://mock/${contestId}/${index}`, timeoutMs: 100 },
+  ];
   const fetchImpl = async () => ({ status: 200, data: PROBLEM_HTML });
 
   const contest = await crawlCodeforcesContest('1700', { problems, fetchImpl, sources });
   assert.equal(contest.contestName, 'Codeforces Contest 1700');
-  assert.deepEqual(contest.problems.map((problem) => problem.title), [
-    '1700A. First',
-    '1700B. Second',
-  ]);
+  assert.deepEqual(
+    contest.problems.map((problem) => problem.title),
+    ['1700A. First', '1700B. Second'],
+  );
   assert.equal(contest.problems[0].difficulty, 'easy');
   assert.equal(contest.problems[1].difficulty, 'medium');
   assert.ok(contest.problems.every((problem) => problem.tests.length === 2));

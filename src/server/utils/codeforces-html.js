@@ -167,11 +167,7 @@ function parseSamples(sampleTestsInner) {
   let cursor = 0;
   let pendingInput = null;
   while (cursor < container.length) {
-    const block = findDiv(
-      container,
-      (classes) => classes.includes('input') || classes.includes('output'),
-      cursor,
-    );
+    const block = findDiv(container, (classes) => classes.includes('input') || classes.includes('output'), cursor);
     if (!block) break;
     const value = extractPreText(block.inner);
     if (block.classes.includes('input')) {
@@ -208,9 +204,7 @@ function parseCodeforcesProblemHtml(html) {
 
   const descriptionBody = cfHtmlToMarkdown(body.slice(bodyStart, bodyEnd));
   const noteMarkdown = note ? cfHtmlToMarkdown(removeTitleDivs(note.inner)) : '';
-  const description = [descriptionBody, noteMarkdown ? `### Note\n${noteMarkdown}` : '']
-    .filter(Boolean)
-    .join('\n\n');
+  const description = [descriptionBody, noteMarkdown ? `### Note\n${noteMarkdown}` : ''].filter(Boolean).join('\n\n');
 
   const timeBlock = header ? findDiv(header.inner, (classes) => classes.includes('time-limit')) : null;
   const memoryBlock = header ? findDiv(header.inner, (classes) => classes.includes('memory-limit')) : null;

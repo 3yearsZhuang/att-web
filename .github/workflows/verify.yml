@@ -27,8 +27,14 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - name: Install runtime dependencies
-        run: npm ci --omit=dev --no-audit --no-fund
+      - name: Install dependencies
+        env:
+          # 校验与单元测试不需要 Electron 二进制；跳过下载以缩短 CI 时间。
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: npm ci --no-audit --no-fund
 
       - name: Run static checks and tests
         run: npm run verify
+
+      - name: Run lint and format check
+        run: npm run lint && npm run format:check

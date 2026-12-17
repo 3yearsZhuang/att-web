@@ -7,22 +7,22 @@ const CRAWL_TARGET_KEY = 'att-crawl-target-folder';
 const CRAWL_NEW_FOLDER_VALUE = '__new__';
 
 function crawlCompatibleFolders() {
-  return (window.ATTLibrary?.listFolders?.() || []).filter(folder => !folder.builtin || folder.builtin === 'problem');
+  return (window.ATTLibrary?.listFolders?.() || []).filter((folder) => !folder.builtin || folder.builtin === 'problem');
 }
 
 function getCrawlTargetFolderId() {
   const folders = crawlCompatibleFolders();
   const defaultId = window.ATTLibrary?.getDefaultFolderId?.('problem') || null;
   const saved = localStorage.getItem(CRAWL_TARGET_KEY);
-  if (saved && folders.some(folder => folder.id === saved)) return saved;
+  if (saved && folders.some((folder) => folder.id === saved)) return saved;
   const selected = window.ATTLibrary?.getSelectedFolderId?.();
-  if (selected && folders.some(folder => folder.id === selected)) return selected;
+  if (selected && folders.some((folder) => folder.id === selected)) return selected;
   return defaultId;
 }
 
 function crawlTargetLabel(folderId) {
   if (!folderId) return '题目';
-  const folder = (window.ATTLibrary?.listFolders?.() || []).find(item => item.id === folderId);
+  const folder = (window.ATTLibrary?.listFolders?.() || []).find((item) => item.id === folderId);
   return folder?.path || '题目';
 }
 
@@ -51,7 +51,7 @@ function updateCrawlTargetHint() {
 
 function updateCrawlTargetNotes() {
   const label = crawlTargetLabel(currentCrawlTarget().id);
-  document.querySelectorAll('.crawl-target-note').forEach(el => {
+  document.querySelectorAll('.crawl-target-note').forEach((el) => {
     el.textContent = `保存到：📁 ${label}`;
   });
 }
@@ -61,10 +61,10 @@ function refreshCrawlFolderSelect(preferredId) {
   if (!select) return;
   const folders = crawlCompatibleFolders();
   const defaultId = window.ATTLibrary?.getDefaultFolderId?.('problem') || '';
-  let target = preferredId === undefined ? getCrawlTargetFolderId() : (preferredId || null);
-  if (target && !folders.some(folder => folder.id === target)) target = null;
+  let target = preferredId === undefined ? getCrawlTargetFolderId() : preferredId || null;
+  if (target && !folders.some((folder) => folder.id === target)) target = null;
   if (!target) target = defaultId || null;
-  const options = folders.map(folder => {
+  const options = folders.map((folder) => {
     const isDefault = folder.builtin === 'problem';
     const indent = folder.depth > 0 ? `${'　'.repeat(folder.depth)}└ ` : '';
     return `<option value="${escapeAttr(folder.id)}">${isDefault ? '⭐ ' : ''}📁 ${escapeHtml(indent + folder.path)}${isDefault ? '（默认分类）' : ''}</option>`;
@@ -72,7 +72,11 @@ function refreshCrawlFolderSelect(preferredId) {
   options.push(`<option value="${CRAWL_NEW_FOLDER_VALUE}">＋ 新建文件夹…</option>`);
   select.innerHTML = options.join('');
   select.value = target || '';
-  try { localStorage.setItem(CRAWL_TARGET_KEY, target || ''); } catch (e) { /* ignore */ }
+  try {
+    localStorage.setItem(CRAWL_TARGET_KEY, target || '');
+  } catch (e) {
+    /* ignore */
+  }
   updateCrawlTargetHint();
   updateCrawlTargetNotes();
 }
@@ -90,21 +94,29 @@ function handleCrawlTargetChange(event) {
       hint: '创建后会立即设为爬取题目的保存位置。',
       keepSelection: true,
       onCreated: (folder) => {
-        try { localStorage.setItem(CRAWL_TARGET_KEY, folder.id); } catch (e) { /* ignore */ }
+        try {
+          localStorage.setItem(CRAWL_TARGET_KEY, folder.id);
+        } catch (e) {
+          /* ignore */
+        }
         refreshCrawlFolderSelect(folder.id);
         showToast(`已新建文件夹「${folder.name}」，爬取题目将保存到这里`, 'success');
       },
     });
     return;
   }
-  try { localStorage.setItem(CRAWL_TARGET_KEY, value); } catch (e) { /* ignore */ }
+  try {
+    localStorage.setItem(CRAWL_TARGET_KEY, value);
+  } catch (e) {
+    /* ignore */
+  }
   updateCrawlTargetHint();
   updateCrawlTargetNotes();
 }
 
 // —— AI 造数据（仅用于「爬取」页获取的题目）：题面+已有样例交给模型，生成后服务端落盘 testdata/，提交时取用 ——
 function startAIGeneration(problem) {
-  if ([...state.pendingAI.values()].some(request => request.problem.id === problem.id)) {
+  if ([...state.pendingAI.values()].some((request) => request.problem.id === problem.id)) {
     showToast('这道题正在生成测试数据');
     return;
   }
@@ -173,14 +185,16 @@ function clearAIRequests() {
 
 function generatedTestCases(tests) {
   return Array.isArray(tests)
-    ? tests.filter(test => test && typeof test.input === 'string' && typeof test.output === 'string')
+    ? tests.filter((test) => test && typeof test.input === 'string' && typeof test.output === 'string')
     : [];
 }
 
 function applyGeneratedTests(problem, tests, judgeTests) {
   setJudgeTests(problem, judgeTests);
-  problem.tests = [...(problem.tests || []), ...tests.slice(0, 2)
-    .map(test => ({ ...test, _custom: true, _generated: true }))];
+  problem.tests = [
+    ...(problem.tests || []),
+    ...tests.slice(0, 2).map((test) => ({ ...test, _custom: true, _generated: true })),
+  ];
   persistCustomTests(problem);
   if (state.currentProblem?.id === problem.id) renderSamples();
 }
@@ -205,7 +219,9 @@ function handleAIMessage(msg) {
   const returnedJudgeTests = generatedTestCases(msg.judgeTests);
   const judgeTests = returnedJudgeTests.length ? returnedJudgeTests : [...request.tests, ...tests];
   try {
-    const added = state.problems.find(p => p.id === request.problem.id && p.source_url === request.problem.source_url);
+    const added = state.problems.find(
+      (p) => p.id === request.problem.id && p.source_url === request.problem.source_url,
+    );
     if (added) applyGeneratedTests(added, tests, judgeTests);
     if (request.problem === crawledProblem) {
       agentGeneratedTests = judgeTests;
@@ -215,7 +231,11 @@ function handleAIMessage(msg) {
       document.getElementById('agentActions').innerHTML =
         '<button type="button" class="btn btn-ghost" data-crawl-action="ai">重新生成</button>';
     }
-    setAIStatus(request, `已生成 ${tests.length} 组用例，判题共 ${judgeTests.length} 组${msg.savedTo ? '，已存入本地评测服务' : ''}`, 'green');
+    setAIStatus(
+      request,
+      `已生成 ${tests.length} 组用例，判题共 ${judgeTests.length} 组${msg.savedTo ? '，已存入本地评测服务' : ''}`,
+      'green',
+    );
   } catch (e) {
     setAIStatus(request, '生成完成，但保存浏览器数据失败：' + e.message, 'red');
   }
@@ -264,10 +284,9 @@ function displayCrawlResult(msg) {
   // 批量结果
   if (msg.problems && Array.isArray(msg.problems)) {
     title.textContent = `(${msg.problems.length} 道题目)`;
-    const usedIds = new Set(state.problems.map(p => p.id));
-    crawledBatch = msg.problems.map(problem => {
-      const existing = problem.source_url
-        ? state.problems.find(p => p.source_url === problem.source_url) : null;
+    const usedIds = new Set(state.problems.map((p) => p.id));
+    crawledBatch = msg.problems.map((problem) => {
+      const existing = problem.source_url ? state.problems.find((p) => p.source_url === problem.source_url) : null;
       const prepared = existing ? { ...problem, id: existing.id } : prepareCrawledProblem(problem, usedIds);
       const official = generatedTestCases(prepared.tests);
       return {
@@ -293,22 +312,23 @@ function displayCrawlResult(msg) {
   const sourceLink = problemSourceLink(msg.source_url);
   body.innerHTML = `<div class="crawl-problem-card">
     <div class="cp-title">${escapeHtml(msg.title)}</div>
-    <div class="cp-meta"><span class="badge ${diffClass}">${diffMap[diffClass] || '中等'}</span> ${msg.tags?.map(t=>`<span class="badge tag">${escapeHtml(t)}</span>`).join('') || ''}</div>
+    <div class="cp-meta"><span class="badge ${diffClass}">${diffMap[diffClass] || '中等'}</span> ${msg.tags?.map((t) => `<span class="badge tag">${escapeHtml(t)}</span>`).join('') || ''}</div>
     ${sourceLink ? `<div class="cp-source">${sourceLink}</div>` : ''}
-    <div class="cp-desc">${escapeHtml((msg.description || '').substring(0, 500))}${(msg.description||'').length > 500 ? '...' : ''}</div>
+    <div class="cp-desc">${escapeHtml((msg.description || '').substring(0, 500))}${(msg.description || '').length > 500 ? '...' : ''}</div>
   </div>`;
 
-  if (msg.source_url && state.problems.some(p => p.source_url === msg.source_url)) {
-    const existing = state.problems.find(p => p.source_url === msg.source_url);
+  if (msg.source_url && state.problems.some((p) => p.source_url === msg.source_url)) {
+    const existing = state.problems.find((p) => p.source_url === msg.source_url);
     const folderInfo = window.ATTLibrary?.getProblemFolder?.(existing.id);
     const folderLabel = folderInfo?.path || '未分类';
     actions.innerHTML = `<span class="crawl-existing-note">该题已在题库中 · 当前文件夹：📁 ${escapeHtml(folderLabel)}</span>
       <button type="button" class="btn btn-ghost" data-crawl-action="open-existing" data-id="${existing.id}">打开该题</button>`;
     return;
   }
-  const usedIds = new Set(state.problems.map(p => p.id));
-  const alreadyGenerating = [...state.pendingAI.values()].find(request =>
-    msg.source_url && request.problem.source_url === msg.source_url);
+  const usedIds = new Set(state.problems.map((p) => p.id));
+  const alreadyGenerating = [...state.pendingAI.values()].find(
+    (request) => msg.source_url && request.problem.source_url === msg.source_url,
+  );
   for (const request of state.pendingAI.values()) usedIds.add(request.problem.id);
   // 在 AI 生成前分配 ID，保证服务端测试数据与题库使用同一个 ID。
   crawledProblem = alreadyGenerating?.problem ?? prepareCrawledProblem(msg, usedIds);
@@ -342,23 +362,24 @@ function displayCrawlResult(msg) {
 function renderCrawledBatch() {
   const body = document.getElementById('crawlResultBody');
   const diffMap = { easy: '简单', medium: '中等', hard: '困难' };
-  body.innerHTML = crawledBatch.map((item, i) => {
-    const p = item.problem;
-    const diffClass = p.difficulty || 'medium';
-    const desc = String(p.description || '');
-    const sourceLink = problemSourceLink(p.source_url);
-    const buttonLabel = item.status === 'done' ? '重新生成'
-      : (item.status === 'error' ? '重试' : 'AI 造数据');
-    return `<div class="crawl-problem-card" data-idx="${i}">
+  body.innerHTML = crawledBatch
+    .map((item, i) => {
+      const p = item.problem;
+      const diffClass = p.difficulty || 'medium';
+      const desc = String(p.description || '');
+      const sourceLink = problemSourceLink(p.source_url);
+      const buttonLabel = item.status === 'done' ? '重新生成' : item.status === 'error' ? '重试' : 'AI 造数据';
+      return `<div class="crawl-problem-card" data-idx="${i}">
       <div class="cp-title">${String(i + 1)}. ${escapeHtml(p.title)}</div>
-      <div class="cp-meta"><span class="badge ${diffClass}">${diffMap[diffClass] || '中等'}</span> ${(p.tags || []).map(t => `<span class="badge tag">${escapeHtml(t)}</span>`).join('')}${sourceLink ? ` <span class="cp-source-inline">${sourceLink}</span>` : ''}</div>
+      <div class="cp-meta"><span class="badge ${diffClass}">${diffMap[diffClass] || '中等'}</span> ${(p.tags || []).map((t) => `<span class="badge tag">${escapeHtml(t)}</span>`).join('')}${sourceLink ? ` <span class="cp-source-inline">${sourceLink}</span>` : ''}</div>
       <div class="cp-desc">${escapeHtml(desc.substring(0, 200))}${desc.length > 200 ? '...' : ''}</div>
       <div class="cp-ai-row">
         <span class="cp-ai-status" style="color:var(--${item.tone})">${escapeHtml(item.statusText)}</span>
         <button type="button" class="btn btn-ghost btn-sm" data-crawl-action="ai-one" data-index="${i}">${buttonLabel}</button>
       </div>
     </div>`;
-  }).join('');
+    })
+    .join('');
 }
 
 function updateBatchCard(index) {
@@ -374,9 +395,16 @@ function updateBatchCard(index) {
   if (button) {
     const busy = item.status === 'generating' || item.status === 'queued';
     button.disabled = busy;
-    button.textContent = item.status === 'generating' ? '生成中…'
-      : (item.status === 'queued' ? '等待中…'
-        : (item.status === 'done' ? '重新生成' : (item.status === 'error' ? '重试' : 'AI 造数据')));
+    button.textContent =
+      item.status === 'generating'
+        ? '生成中…'
+        : item.status === 'queued'
+          ? '等待中…'
+          : item.status === 'done'
+            ? '重新生成'
+            : item.status === 'error'
+              ? '重试'
+              : 'AI 造数据';
   }
 }
 
@@ -385,7 +413,7 @@ function renderBatchActions() {
   if (!actions || !crawledBatch.length) return;
   const total = crawledBatch.length;
   const active = batchAIQueue.length > 0 || batchAIInFlight !== null;
-  const done = crawledBatch.filter(item => item.status === 'done').length;
+  const done = crawledBatch.filter((item) => item.status === 'done').length;
   let label;
   if (active) label = `AI 造数据中 ${done}/${total}…`;
   else if (done === total) label = '全部重新生成（AI）';
@@ -402,11 +430,14 @@ function queueBatchAI(indices) {
   const useForm = config.apiKey || config.provider === 'custom';
   if (useForm) {
     const error = validateLLMConfig(config);
-    if (error) { showToast('AI 生成失败：' + error, 'error'); return; }
+    if (error) {
+      showToast('AI 生成失败：' + error, 'error');
+      return;
+    }
   }
   const targets = Array.isArray(indices)
     ? indices
-    : crawledBatch.map((item, i) => (item.status === 'done' ? -1 : i)).filter(i => i >= 0);
+    : crawledBatch.map((item, i) => (item.status === 'done' ? -1 : i)).filter((i) => i >= 0);
   const queue = targets.length ? targets : crawledBatch.map((_, i) => i);
   let queued = 0;
   for (const index of queue) {
@@ -427,9 +458,15 @@ function queueBatchAI(indices) {
 function runNextBatchAI() {
   if (batchAIInFlight !== null) return;
   const index = batchAIQueue.shift();
-  if (index === undefined) { renderBatchActions(); return; }
+  if (index === undefined) {
+    renderBatchActions();
+    return;
+  }
   const item = crawledBatch[index];
-  if (!item) { runNextBatchAI(); return; }
+  if (!item) {
+    runNextBatchAI();
+    return;
+  }
   item.status = 'generating';
   item.statusText = 'AI 正在生成测试数据…';
   item.tone = 'yellow';
@@ -491,7 +528,7 @@ function handleBatchAIMessage(request, msg) {
       item.statusText = `已生成 ${tests.length} 组用例，判题共 ${judgeTests.length} 组${msg.savedTo ? '，已存入本地评测服务' : ''}`;
       item.tone = 'green';
       updateBatchCard(index);
-      const added = state.problems.find(p => p.id === item.problem.id && p.source_url === item.problem.source_url);
+      const added = state.problems.find((p) => p.id === item.problem.id && p.source_url === item.problem.source_url);
       if (added) applyGeneratedTests(added, tests, judgeTests);
     }
   } catch (e) {
@@ -513,22 +550,33 @@ function aiGenerateForCrawled() {
 function addCrawledProblem() {
   if (!crawledProblem) return;
   // Agent 生成的用例（或官方样例+AI 合并）
-  const allTests = agentGeneratedTests.length > 0 ? agentGeneratedTests : (crawledProblem.tests || []);
+  const allTests = agentGeneratedTests.length > 0 ? agentGeneratedTests : crawledProblem.tests || [];
   const target = currentCrawlTarget();
   try {
-    const [problem] = mergeImportedProblems([{
-      ...crawledProblem, tests: allTests, _officialTests: crawledProblem.tests || [], _sampleCount: 2,
-    }]);
+    const [problem] = mergeImportedProblems([
+      {
+        ...crawledProblem,
+        tests: allTests,
+        _officialTests: crawledProblem.tests || [],
+        _sampleCount: 2,
+      },
+    ]);
     if (!problem) {
       showToast('该题或其编号已在题库中', 'error');
       return;
     }
-    setJudgeTests(problem, allTests.map(t => ({ input: t.input, output: t.output })));
+    setJudgeTests(
+      problem,
+      allTests.map((t) => ({ input: t.input, output: t.output })),
+    );
     if (target.id) window.ATTLibrary?.assignProblems?.([problem.id], target.id);
     applyCustomTests([problem]);
     refreshProblemList();
     const folderText = target.id ? `，已放入「${target.label}」` : '';
-    showToast(`已加入题库: ${problem.title}（样例 ${problem.tests.length} / 隐藏集 ${allTests.length}）${folderText}`, 'success');
+    showToast(
+      `已加入题库: ${problem.title}（样例 ${problem.tests.length} / 隐藏集 ${allTests.length}）${folderText}`,
+      'success',
+    );
     document.querySelector('.tab[data-tab="problem"]').click();
     selectProblem(problem);
   } catch (e) {
@@ -537,9 +585,12 @@ function addCrawledProblem() {
 }
 
 function addCrawledBatch() {
-  if (!crawledBatch.length) { showToast('没有可加入的题目', 'error'); return; }
+  if (!crawledBatch.length) {
+    showToast('没有可加入的题目', 'error');
+    return;
+  }
   const target = currentCrawlTarget();
-  const payload = crawledBatch.map(item => {
+  const payload = crawledBatch.map((item) => {
     const official = generatedTestCases(item.problem.tests);
     const hasAI = item.status === 'done' && Array.isArray(item.allTests) && item.allTests.length > 0;
     const entry = { ...item.problem, tests: hasAI ? item.allTests : official };
@@ -553,17 +604,30 @@ function addCrawledBatch() {
     const added = mergeImportedProblems(payload);
     for (const item of crawledBatch) {
       if (item.status !== 'done' || !Array.isArray(item.allTests) || !item.allTests.length) continue;
-      const targetProblem = state.problems.find(p => p.id === item.problem.id && p.source_url === item.problem.source_url);
-      if (targetProblem) setJudgeTests(targetProblem, item.allTests.map(t => ({ input: t.input, output: t.output })));
+      const targetProblem = state.problems.find(
+        (p) => p.id === item.problem.id && p.source_url === item.problem.source_url,
+      );
+      if (targetProblem)
+        setJudgeTests(
+          targetProblem,
+          item.allTests.map((t) => ({ input: t.input, output: t.output })),
+        );
     }
-    if (target.id && added.length) window.ATTLibrary?.assignProblems?.(added.map(p => p.id), target.id);
+    if (target.id && added.length)
+      window.ATTLibrary?.assignProblems?.(
+        added.map((p) => p.id),
+        target.id,
+      );
     applyCustomTests(added);
     if (added.length) window.ATTLibrary?.revealProblem?.(added[0].id);
     refreshProblemList();
     const skipped = payload.length - added.length;
-    const aiCount = crawledBatch.filter(item => item.status === 'done').length;
+    const aiCount = crawledBatch.filter((item) => item.status === 'done').length;
     const folderText = target.id && added.length ? `，已放入「${target.label}」` : '';
-    showToast(`已加入 ${added.length} 道题目，跳过 ${skipped} 道重复题目${aiCount ? `（${aiCount} 题已含 AI 造数据）` : ''}${folderText}`, 'success');
+    showToast(
+      `已加入 ${added.length} 道题目，跳过 ${skipped} 道重复题目${aiCount ? `（${aiCount} 题已含 AI 造数据）` : ''}${folderText}`,
+      'success',
+    );
   } catch (e) {
     showToast('加入题库失败: ' + e.message, 'error');
   }

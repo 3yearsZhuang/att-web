@@ -17,9 +17,7 @@ function createTestStore(directory) {
   }
 
   function saveLocalTests(problem, aiTests, model) {
-    const official = (Array.isArray(problem.tests) ? problem.tests : [])
-      .map(normalizeOneTest)
-      .filter(Boolean);
+    const official = (Array.isArray(problem.tests) ? problem.tests : []).map(normalizeOneTest).filter(Boolean);
     const record = {
       id: problem.id,
       title: problem.title || '',

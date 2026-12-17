@@ -19,11 +19,16 @@ const {
 function buildEpubBuffer() {
   const zip = new AdmZip();
   zip.addFile('mimetype', Buffer.from('application/epub+zip'));
-  zip.addFile('META-INF/container.xml', Buffer.from(`<?xml version="1.0"?>
+  zip.addFile(
+    'META-INF/container.xml',
+    Buffer.from(`<?xml version="1.0"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
-</container>`));
-  zip.addFile('OEBPS/content.opf', Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+</container>`),
+  );
+  zip.addFile(
+    'OEBPS/content.opf',
+    Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:title>算法笔记 EPUB</dc:title>
@@ -35,8 +40,11 @@ function buildEpubBuffer() {
     <item id="img1" href="images/pic.png" media-type="image/png"/>
   </manifest>
   <spine><itemref idref="ch1"/><itemref idref="ch2"/></spine>
-</package>`));
-  zip.addFile('OEBPS/ch1.xhtml', Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+</package>`),
+  );
+  zip.addFile(
+    'OEBPS/ch1.xhtml',
+    Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head><title>ch1</title><style>body{color:red}</style></head>
 <body>
   <h1>第一章 基础</h1>
@@ -45,9 +53,13 @@ function buildEpubBuffer() {
   <img src="images/pic.png" alt="示意图" onerror="alert(2)"/>
   <a href="javascript:alert(3)">坏链接</a>
   <a href="https://example.com/doc">好链接</a>
-</body></html>`));
-  zip.addFile('OEBPS/text/ch2.xhtml', Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml"><body><h2>第二章 进阶</h2><p>第二章内容</p></body></html>`));
+</body></html>`),
+  );
+  zip.addFile(
+    'OEBPS/text/ch2.xhtml',
+    Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body><h2>第二章 进阶</h2><p>第二章内容</p></body></html>`),
+  );
   zip.addFile('OEBPS/images/pic.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02]));
   return zip.toBuffer();
 }
@@ -65,11 +77,16 @@ function buildPdfBuffer(pages, info = {}) {
   for (const lines of pages) {
     const stream = lines.map((line, index) => `BT /F1 12 Tf 72 ${720 - index * 20} Td (${line}) Tj ET`).join('\n');
     const contentId = add(`<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`);
-    pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`));
+    pageIds.push(
+      add(
+        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`,
+      ),
+    );
   }
   const infoId = add(`<< /Title (${info.title || ''}) /Author (${info.author || ''}) >>`);
   objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
-  objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+  objects[pagesId - 1] =
+    `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
   let output = '%PDF-1.4\n';
   const offsets = [0];
   for (let index = 0; index < objects.length; index += 1) {
@@ -96,7 +113,7 @@ test('splitTextChapters splits Chinese chapter headings', () => {
 test('sanitizeHtml removes scripts, event handlers and unsafe links while keeping safe content', () => {
   const html = sanitizeHtml(
     '<h1>标题</h1><script>alert(1)</script><p onclick="x()">内容<img src="https://evil/x.png" onerror="y()"></p>' +
-    '<a href="javascript:alert(1)">bad</a><a href="https://example.com">good</a>',
+      '<a href="javascript:alert(1)">bad</a><a href="https://example.com">good</a>',
     { resolveImage: () => '/api/ebooks/abcdef12/assets/a.png' },
   );
   assert.match(html, /<h1>标题<\/h1>/);
@@ -107,7 +124,10 @@ test('sanitizeHtml removes scripts, event handlers and unsafe links while keepin
 });
 
 test('parsePlainOrMarkdown renders markdown and escapes raw HTML', () => {
-  const parsed = parsePlainOrMarkdown('md', Buffer.from('# 第一章\n\n**加粗** <script>alert(1)</script>\n\n## 第二章\n\n内容'));
+  const parsed = parsePlainOrMarkdown(
+    'md',
+    Buffer.from('# 第一章\n\n**加粗** <script>alert(1)</script>\n\n## 第二章\n\n内容'),
+  );
   assert.equal(parsed.chapters.length, 2);
   assert.equal(parsed.chapters[0].title, '第一章');
   assert.match(parsed.chapters[0].html, /<strong>加粗<\/strong>/);
@@ -160,7 +180,10 @@ test('ebook library parses EPUB chapters, metadata and local images safely', asy
     const fileName = imageMatch[1].split('/').pop();
     const assetPath = library.assetFilePath(meta.id, fileName);
     assert.ok(assetPath && fs.existsSync(assetPath));
-    assert.deepEqual(fs.readFileSync(assetPath), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02]));
+    assert.deepEqual(
+      fs.readFileSync(assetPath),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02]),
+    );
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
@@ -172,10 +195,7 @@ test('ebook library rejects EPUB entries that would expand beyond the size limit
     const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
     const zip = new AdmZip();
     zip.addFile('huge.txt', Buffer.alloc(65 * 1024 * 1024, 0x61));
-    await assert.rejects(
-      library.importFile({ fileName: 'bomb.epub', buffer: zip.toBuffer() }),
-      /过大/,
-    );
+    await assert.rejects(library.importFile({ fileName: 'bomb.epub', buffer: zip.toBuffer() }), /过大/);
     assert.deepEqual(library.list(), []);
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true });
@@ -188,10 +208,13 @@ test('ebook library renders PDF pages to local images with metadata', async () =
     const library = createEbookLibrary({ dataDir, logger: { warn() {}, error() {} } });
     const meta = await library.importFile({
       fileName: 'notes.pdf',
-      buffer: buildPdfBuffer([
-        ['Chapter One', 'Hello world from page one.', 'Second line here.'],
-        ['Page two content', 'Another line on page two.'],
-      ], { title: 'Algorithm Notes PDF', author: 'Tester' }),
+      buffer: buildPdfBuffer(
+        [
+          ['Chapter One', 'Hello world from page one.', 'Second line here.'],
+          ['Page two content', 'Another line on page two.'],
+        ],
+        { title: 'Algorithm Notes PDF', author: 'Tester' },
+      ),
     });
     assert.equal(meta.format, 'pdf');
     assert.equal(meta.title, 'Algorithm Notes PDF');
@@ -207,7 +230,9 @@ test('ebook library renders PDF pages to local images with metadata', async () =
     assert.match(book.textPages[0], /Hello world from page one/);
     assert.match(book.textPages[1], /Another line on page two/);
     assert.match(book.chapters[0].html, /width="\d+" height="\d+"/);
-    const match = /<img src="(\/api\/ebooks\/[a-z0-9]+\/assets\/[a-f0-9]{32}\.(?:webp|jpg))"/.exec(book.chapters[0].html);
+    const match = /<img src="(\/api\/ebooks\/[a-z0-9]+\/assets\/[a-f0-9]{32}\.(?:webp|jpg))"/.exec(
+      book.chapters[0].html,
+    );
     assert.ok(match, 'PDF page should be rendered to a local image');
     const fileName = match[1].split('/').pop();
     const assetPath = library.assetFilePath(meta.id, fileName);
@@ -225,8 +250,10 @@ test('ebook library renders PDF pages to local images with metadata', async () =
 });
 
 test('buildPdfImageChapters groups pages when a PDF has many pages', () => {
-  const urls = Array.from({ length: 600 }, (_, index) =>
-    `/api/ebooks/abcdef12/assets/${String(index).padStart(32, '0')}.webp`);
+  const urls = Array.from(
+    { length: 600 },
+    (_, index) => `/api/ebooks/abcdef12/assets/${String(index).padStart(32, '0')}.webp`,
+  );
   const chapters = buildPdfImageChapters(urls);
   assert.equal(chapters.length, 300);
   assert.equal(chapters[0].title, '第 1–2 页');

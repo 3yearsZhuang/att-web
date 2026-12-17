@@ -52,7 +52,9 @@
         if (typeof value === 'string' && value) map.set(key, value);
       }
       return map;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }
 
   function setLangStatus(text, tone = 'fg3') {
@@ -70,7 +72,7 @@
   }
 
   function syncLangOptionState() {
-    document.querySelectorAll('.lang-option').forEach(button => {
+    document.querySelectorAll('.lang-option').forEach((button) => {
       button.classList.toggle('active', button.dataset.lang === uiLang.currentLang);
     });
   }
@@ -100,7 +102,7 @@
 
   function collectAttrItems(root = document.body) {
     const items = [];
-    root.querySelectorAll('[placeholder], [title], [aria-label]').forEach(el => {
+    root.querySelectorAll('[placeholder], [title], [aria-label]').forEach((el) => {
       for (const attr of ['placeholder', 'title', 'aria-label']) {
         const value = el.getAttribute(attr);
         if (value && value.trim()) items.push({ el, attr, value });
@@ -111,10 +113,10 @@
 
   function collectAllUIStrings() {
     const values = [
-      ...collectTextNodes().map(node => node.nodeValue),
-      ...collectAttrItems().map(item => item.value),
+      ...collectTextNodes().map((node) => node.nodeValue),
+      ...collectAttrItems().map((item) => item.value),
     ];
-    return [...new Set(values.map(value => value.trim()).filter(Boolean))];
+    return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
   }
 
   function preserveWhitespace(original, translated) {
@@ -169,7 +171,7 @@
         if (node.isConnected) node.nodeValue = original;
       }
       uiLang.originalTexts.clear();
-      document.querySelectorAll('*').forEach(el => {
+      document.querySelectorAll('*').forEach((el) => {
         const saved = el.__attOriginalAttrs;
         if (!saved) return;
         for (const [attr, value] of Object.entries(saved)) el.setAttribute(attr, value);
@@ -182,7 +184,7 @@
   }
 
   function requestPageTranslation(strings, lang) {
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
       const engine = uiLang.engine === 'ai' ? 'ai' : 'free';
       let message;
       if (engine === 'ai') {
@@ -190,20 +192,35 @@
         const useForm = !!(config.apiKey || config.provider === 'custom');
         if (useForm) {
           const error = bridge().validateLLMConfig(config);
-          if (error) { resolve({ error }); return; }
-          message = { type: 'translate-page', id: bridge().nextMessageId(), strings, targetLang: lang, llmConfig: config };
+          if (error) {
+            resolve({ error });
+            return;
+          }
+          message = {
+            type: 'translate-page',
+            id: bridge().nextMessageId(),
+            strings,
+            targetLang: lang,
+            llmConfig: config,
+          };
         } else {
           message = { type: 'translate-page', id: bridge().nextMessageId(), strings, targetLang: lang };
         }
       } else {
         message = { type: 'translate-page-free', id: bridge().nextMessageId(), strings, targetLang: lang };
       }
-      if (!bridge().sendMessage(message)) { resolve({ error: '评测服务未连接，无法翻译界面' }); return; }
+      if (!bridge().sendMessage(message)) {
+        resolve({ error: '评测服务未连接，无法翻译界面' });
+        return;
+      }
       // 批次超时保护：避免服务端无响应时翻译流程永久卡住
       const timer = setTimeout(() => {
         if (uiLang.pendingRequests.delete(message.id)) resolve({ error: '翻译请求超时，请重试' });
       }, 120000);
-      const finish = value => { clearTimeout(timer); resolve(value); };
+      const finish = (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      };
       uiLang.pendingRequests.set(message.id, finish);
     });
   }
@@ -213,13 +230,16 @@
     if (!dictionary) return;
     const list = [...new Set(strings.filter(Boolean))];
     // 未知字符串才需要请求，已缓存的直接入字典
-    const todo = list.filter(value => !dictionary.has(value));
-    if (!todo.length) { applyDictionaryToDOM(); return; }
+    const todo = list.filter((value) => !dictionary.has(value));
+    if (!todo.length) {
+      applyDictionaryToDOM();
+      return;
+    }
     const chunks = [];
     for (let i = 0; i < todo.length; i += 60) chunks.push(todo.slice(i, i + 60));
     let done = 0;
     const total = todo.length;
-    const runChunk = async chunk => {
+    const runChunk = async (chunk) => {
       const response = await requestPageTranslation(chunk, lang);
       if (response.error) throw new Error(response.error);
       const translations = Array.isArray(response.translations) ? response.translations : [];
@@ -249,16 +269,21 @@
   function queueUnknownUIStrings(strings) {
     const dictionary = uiLang.dictionaries.get(uiLang.currentLang);
     if (!dictionary) return;
-    const unknown = [...new Set(strings.map(value => value.trim()).filter(Boolean))]
-      .filter(value => !dictionary.has(value) && !uiLang.pendingStrings.has(value));
+    const unknown = [...new Set(strings.map((value) => value.trim()).filter(Boolean))].filter(
+      (value) => !dictionary.has(value) && !uiLang.pendingStrings.has(value),
+    );
     if (!unknown.length) return;
-    unknown.forEach(value => uiLang.pendingStrings.add(value));
+    unknown.forEach((value) => uiLang.pendingStrings.add(value));
     clearTimeout(uiLang.debounceTimer);
     uiLang.debounceTimer = setTimeout(async () => {
       const lang = uiLang.currentLang;
-      try { await translateStringsInto(unknown, lang); }
-      catch (e) { console.warn('界面增量翻译失败', e); }
-      finally { unknown.forEach(value => uiLang.pendingStrings.delete(value)); }
+      try {
+        await translateStringsInto(unknown, lang);
+      } catch (e) {
+        console.warn('界面增量翻译失败', e);
+      } finally {
+        unknown.forEach((value) => uiLang.pendingStrings.delete(value));
+      }
       if (lang === uiLang.currentLang) {
         applyDictionaryToDOM();
         setLangButtonProgress('');
@@ -268,7 +293,7 @@
 
   function startUILanguageObserver() {
     if (uiLang.observer) return;
-    uiLang.observer = new MutationObserver(mutations => {
+    uiLang.observer = new MutationObserver((mutations) => {
       if (uiLang.applying || uiLang.currentLang === 'zh-CN') return;
       const nodes = new Set();
       for (const mutation of mutations) {
@@ -278,14 +303,17 @@
         }
         for (const added of mutation.addedNodes) {
           if (added.nodeType === Node.TEXT_NODE && added.nodeValue?.trim()) nodes.add(added);
-          else if (added.nodeType === Node.ELEMENT_NODE) collectTextNodes(added).forEach(node => nodes.add(node));
+          else if (added.nodeType === Node.ELEMENT_NODE) collectTextNodes(added).forEach((node) => nodes.add(node));
         }
       }
       if (!nodes.size) return;
       uiLang.applying = true;
-      try { nodes.forEach(translateNodeText); }
-      finally { uiLang.applying = false; }
-      queueUnknownUIStrings([...nodes].map(node => uiLang.originalTexts.get(node) ?? node.nodeValue));
+      try {
+        nodes.forEach(translateNodeText);
+      } finally {
+        uiLang.applying = false;
+      }
+      queueUnknownUIStrings([...nodes].map((node) => uiLang.originalTexts.get(node) ?? node.nodeValue));
     });
     uiLang.observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
@@ -366,7 +394,7 @@
     engineSelect.onchange = (event) => {
       uiLang.engine = event.target.value === 'ai' ? 'ai' : 'free';
     };
-    document.querySelectorAll('.lang-option').forEach(button => {
+    document.querySelectorAll('.lang-option').forEach((button) => {
       button.onclick = () => switchUILanguage(button.dataset.lang);
       button.classList.toggle('active', button.dataset.lang === uiLang.currentLang);
     });
@@ -385,7 +413,10 @@
   function handleMessage(msg) {
     if (msg.type !== 'translate-page-result') return;
     const resolve = uiLang.pendingRequests.get(msg.id);
-    if (resolve) { uiLang.pendingRequests.delete(msg.id); resolve(msg); }
+    if (resolve) {
+      uiLang.pendingRequests.delete(msg.id);
+      resolve(msg);
+    }
   }
 
   function onDisconnected() {

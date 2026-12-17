@@ -16,7 +16,8 @@
 
   // 例：solution.cpp:5:5: error: expected ';' / Main.java:3: 错误: 需要';'
   // gcc 的 "fatal error" 必须排在 "error" 前面
-  const FILE_HEADER = /^(.*?\.(?:cpp|cxx|cc|c\+\+|hpp|hh|h|java|py)):(\d+)(?::(\d+))?:\s*(fatal error|error|warning|错误|警告)\s*[:：]\s*(.*)$/i;
+  const FILE_HEADER =
+    /^(.*?\.(?:cpp|cxx|cc|c\+\+|hpp|hh|h|java|py)):(\d+)(?::(\d+))?:\s*(fatal error|error|warning|错误|警告)\s*[:：]\s*(.*)$/i;
   // Python 报错中源码与 ^ 标记行固定带 4 个空格缩进前缀
   const PY_SOURCE_PREFIX = 4;
 
@@ -35,9 +36,8 @@
   function makeDiagnostic(fields) {
     const line = Number.isInteger(fields.line) && fields.line > 0 ? fields.line : null;
     const column = line && Number.isInteger(fields.column) && fields.column > 0 ? fields.column : null;
-    const endColumn = line && column && Number.isInteger(fields.endColumn) && fields.endColumn >= column
-      ? fields.endColumn
-      : null;
+    const endColumn =
+      line && column && Number.isInteger(fields.endColumn) && fields.endColumn >= column ? fields.endColumn : null;
     return {
       severity: 'error',
       stage: fields.stage === 'runtime' ? 'runtime' : 'compile',
@@ -112,15 +112,17 @@
         const length = findGccCaretLength(lines, i + 1, column);
         if (column != null && length) endColumn = column + length - 1;
       }
-      diagnostics.push(makeDiagnostic({
-        stage: 'compile',
-        language: language || null,
-        line,
-        column,
-        endColumn,
-        message,
-        file,
-      }));
+      diagnostics.push(
+        makeDiagnostic({
+          stage: 'compile',
+          language: language || null,
+          line,
+          column,
+          endColumn,
+          message,
+          file,
+        }),
+      );
     }
     return diagnostics;
   }
@@ -156,29 +158,35 @@
           }
         }
         if (message) {
-          diagnostics.push(makeDiagnostic({
-            stage: 'compile',
-            language: language || 'python',
-            line,
-            column,
-            endColumn,
-            message,
-            file: header[1],
-          }));
+          diagnostics.push(
+            makeDiagnostic({
+              stage: 'compile',
+              language: language || 'python',
+              line,
+              column,
+              endColumn,
+              message,
+              file: header[1],
+            }),
+          );
         }
         continue;
       }
 
       // 旧版 / 部分 Python 只输出一行：Sorry: IndentationError: ... (solution.py, line 2)
-      const sorry = /^(?:Sorry:\s*)?([A-Za-z_][\w.]*(?:Error|Exception)):\s*(.*?)\s*\((.+?),\s*line (\d+)\)\s*$/.exec(lines[i].trim());
+      const sorry = /^(?:Sorry:\s*)?([A-Za-z_][\w.]*(?:Error|Exception)):\s*(.*?)\s*\((.+?),\s*line (\d+)\)\s*$/.exec(
+        lines[i].trim(),
+      );
       if (sorry && matchesFile(sorry[3])) {
-        diagnostics.push(makeDiagnostic({
-          stage: 'compile',
-          language: language || 'python',
-          line: Number(sorry[4]),
-          message: `${sorry[1]}: ${sorry[2]}`,
-          file: sorry[3],
-        }));
+        diagnostics.push(
+          makeDiagnostic({
+            stage: 'compile',
+            language: language || 'python',
+            line: Number(sorry[4]),
+            message: `${sorry[1]}: ${sorry[2]}`,
+            file: sorry[3],
+          }),
+        );
       }
     }
     return diagnostics;
@@ -226,21 +234,25 @@
     if (!errorLine) return [];
     const frame = lastMainFrame || lastFrame;
     if (!frame) {
-      return [makeDiagnostic({
+      return [
+        makeDiagnostic({
+          stage: 'runtime',
+          language: language || 'python',
+          message: errorLine,
+        }),
+      ];
+    }
+    return [
+      makeDiagnostic({
         stage: 'runtime',
         language: language || 'python',
+        line: lastMainFrame ? frame.line : null,
+        column: lastMainFrame ? frame.column : null,
+        endColumn: lastMainFrame ? frame.endColumn : null,
         message: errorLine,
-      })];
-    }
-    return [makeDiagnostic({
-      stage: 'runtime',
-      language: language || 'python',
-      line: lastMainFrame ? frame.line : null,
-      column: lastMainFrame ? frame.column : null,
-      endColumn: lastMainFrame ? frame.endColumn : null,
-      message: errorLine,
-      file: lastMainFrame ? frame.file : null,
-    })];
+        file: lastMainFrame ? frame.file : null,
+      }),
+    ];
   }
 
   function parseJavaRuntime(lines, options) {
@@ -251,7 +263,10 @@
     for (const raw of lines) {
       const trimmed = raw.trim();
       if (!message) {
-        const header = /^(?:Exception in thread "[^"]*"\s+|Caused by:\s+)?((?:[\w$]+\.)*([\w$]+(?:Exception|Error)))(?::\s*(.*))?$/.exec(trimmed);
+        const header =
+          /^(?:Exception in thread "[^"]*"\s+|Caused by:\s+)?((?:[\w$]+\.)*([\w$]+(?:Exception|Error)))(?::\s*(.*))?$/.exec(
+            trimmed,
+          );
         if (header) message = header[2] + (header[3] ? `: ${header[3]}` : '');
       }
       if (line == null) {
@@ -263,13 +278,15 @@
       }
     }
     if (!message) return [];
-    return [makeDiagnostic({
-      stage: 'runtime',
-      language: language || 'java',
-      line,
-      message,
-      file,
-    })];
+    return [
+      makeDiagnostic({
+        stage: 'runtime',
+        language: language || 'java',
+        line,
+        message,
+        file,
+      }),
+    ];
   }
 
   function parseRuntimeError(raw, options = {}) {
@@ -278,15 +295,15 @@
     const lines = text.split('\n');
     const language = options.language || '';
     const matchesFile = createFileMatcher(language, options.fileName);
-    const looksPython = language === 'python'
-      || /Traceback \(most recent call last\)/.test(text)
-      || /^\s*File ".+", line \d+/m.test(text);
+    const looksPython =
+      language === 'python' ||
+      /Traceback \(most recent call last\)/.test(text) ||
+      /^\s*File ".+", line \d+/m.test(text);
     if (looksPython) {
       const python = parsePythonRuntime(lines, { matchesFile, language: 'python' });
       if (python.length) return python;
     }
-    const looksJava = language === 'java'
-      || /Exception in thread|Caused by:|\bat\s+[\w$.]+\([^()]+:\d+\)/.test(text);
+    const looksJava = language === 'java' || /Exception in thread|Caused by:|\bat\s+[\w$.]+\([^()]+:\d+\)/.test(text);
     if (looksJava) {
       return parseJavaRuntime(lines, { matchesFile, language: 'java' });
     }

@@ -85,7 +85,9 @@
       parts.push(`<span class="badge tag" title="视频时长">${escapeHtml(formatTime(duration))}</span>`);
     }
     const folderInfo = window.ATTLibrary?.getVideoFolder?.(meta.id);
-    parts.push(`<span class="badge folder-badge" title="所属文件夹">📁 ${escapeHtml(folderInfo?.path || '未分类')}</span>`);
+    parts.push(
+      `<span class="badge folder-badge" title="所属文件夹">📁 ${escapeHtml(folderInfo?.path || '未分类')}</span>`,
+    );
     badges.innerHTML = parts.join('');
   }
 
@@ -110,8 +112,8 @@
     const now = Date.now();
     if (!force && now - lastSaveAt < 2500) return;
     lastSaveAt = now;
-    const duration = Number.isFinite(video.duration) && video.duration > 0
-      ? video.duration : (current.meta.duration || 0);
+    const duration =
+      Number.isFinite(video.duration) && video.duration > 0 ? video.duration : current.meta.duration || 0;
     const position = Number.isFinite(video.currentTime) ? video.currentTime : 0;
     // 元数据尚未加载（例如解码失败）时不要用 0 覆盖已有的观看进度
     if (duration <= 0 && position <= 0) return;
@@ -199,7 +201,11 @@
         // ignore
       }
     } else if (Number.isFinite(restorePosition) && duration && restorePosition >= duration - 3) {
-      try { video.currentTime = 0; } catch { /* ignore */ }
+      try {
+        video.currentTime = 0;
+      } catch {
+        /* ignore */
+      }
     }
     restorePosition = null;
     applySpeed();
@@ -227,7 +233,11 @@
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     const max = duration > 0 ? duration : Number.MAX_SAFE_INTEGER;
     const target = Math.max(0, Math.min(max, (video.currentTime || 0) + delta));
-    try { video.currentTime = target; } catch { /* ignore */ }
+    try {
+      video.currentTime = target;
+    } catch {
+      /* ignore */
+    }
     updateProgressText();
   }
 
@@ -283,13 +293,21 @@
     }
     const video = videoEl();
     if (video) {
-      try { video.pause(); } catch { /* ignore */ }
+      try {
+        video.pause();
+      } catch {
+        /* ignore */
+      }
     }
     current = null;
     restorePosition = null;
     if (video) {
       video.removeAttribute('src');
-      try { video.load(); } catch { /* ignore */ }
+      try {
+        video.load();
+      } catch {
+        /* ignore */
+      }
     }
     const view = $('videoView');
     if (view) view.hidden = true;
@@ -345,7 +363,14 @@
       if (!isOpen()) return;
       if (window.ATTStudyQuiz?.isOpen?.()) return;
       const target = event.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      )
+        return;
       if (document.querySelector('.modal-overlay.show')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -376,14 +401,16 @@
     open,
     close,
     hide,
-    refreshHeader: () => { if (current) updateHeader(); },
+    refreshHeader: () => {
+      if (current) updateHeader();
+    },
     forgetProgress,
     getCurrentId: () => current?.meta?.id || null,
     getContext: () => {
       if (!current) return null;
       const el = videoEl();
-      const duration = el && Number.isFinite(el.duration) && el.duration > 0
-        ? el.duration : (Number(current.meta.duration) || 0);
+      const duration =
+        el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : Number(current.meta.duration) || 0;
       const currentTime = el && Number.isFinite(el.currentTime) ? el.currentTime : 0;
       return {
         id: current.meta.id,

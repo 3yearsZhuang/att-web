@@ -44,7 +44,8 @@
       if (!/^(ebook|video):[A-Za-z0-9_-]+$/.test(key) || !Array.isArray(sets)) continue;
       const cleanSets = [];
       for (const set of sets) {
-        if (!set || typeof set !== 'object' || typeof set.id !== 'string' || !set.id || !Array.isArray(set.questions)) continue;
+        if (!set || typeof set !== 'object' || typeof set.id !== 'string' || !set.id || !Array.isArray(set.questions))
+          continue;
         const questions = [];
         for (const question of set.questions) {
           if (!question || typeof question !== 'object') continue;
@@ -53,8 +54,12 @@
           questions.push({
             id: typeof question.id === 'string' && question.id ? question.id : `q${questions.length + 1}`,
             question: text.slice(0, 1200),
-            answer: String(question.answer ?? '').trim().slice(0, 5000),
-            hint: String(question.hint ?? '').trim().slice(0, 500),
+            answer: String(question.answer ?? '')
+              .trim()
+              .slice(0, 5000),
+            hint: String(question.hint ?? '')
+              .trim()
+              .slice(0, 500),
             mastered: Boolean(question.mastered),
           });
         }
@@ -102,7 +107,7 @@
     if (/^\d+(\.\d+)?$/.test(text)) return Number(text);
     const parts = text.split(':');
     if (parts.length < 2 || parts.length > 3) return NaN;
-    if (parts.some(part => !/^\d+(\.\d+)?$/.test(part.trim()))) return NaN;
+    if (parts.some((part) => !/^\d+(\.\d+)?$/.test(part.trim()))) return NaN;
     let seconds = 0;
     for (const part of parts) seconds = seconds * 60 + Number(part);
     return seconds;
@@ -110,14 +115,15 @@
 
   function formatDateTime(ts) {
     const date = new Date(Number(ts) || Date.now());
-    const pad = value => String(value).padStart(2, '0');
+    const pad = (value) => String(value).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   function readSavedLLMConfig() {
     try {
-      const config = bridge()?.getLLMConfig?.(true)
-        || (typeof window.getLLMConfig === 'function' ? window.getLLMConfig(true) : null);
+      const config =
+        bridge()?.getLLMConfig?.(true) ||
+        (typeof window.getLLMConfig === 'function' ? window.getLLMConfig(true) : null);
       if (config && (config.apiKey || config.provider === 'custom')) return config;
     } catch {
       // 忽略读取失败，交给服务端提示
@@ -129,8 +135,11 @@
     const el = $('quizStatus');
     if (!el) return;
     el.className = `quiz-status${tone ? ' ' + tone : ''}`;
-    el.innerHTML = esc(message).replace(/\n/g, '<br>')
-      + (action ? ` <button type="button" class="quiz-status-link" data-quiz-action="${esc(action)}">去设置</button>` : '');
+    el.innerHTML =
+      esc(message).replace(/\n/g, '<br>') +
+      (action
+        ? ` <button type="button" class="quiz-status-link" data-quiz-action="${esc(action)}">去设置</button>`
+        : '');
   }
 
   function setBusy(busy) {
@@ -176,16 +185,20 @@
           <input type="number" class="quiz-input quiz-num" id="quizPageEnd" min="1" max="${total}" value="${end}" inputmode="numeric">
           <span class="quiz-unit">/ 共 ${total} 页</span>
         </div>`;
-        if (hint) hint.textContent = `当前位于第 ${currentPage} 页。默认选中当前页起 4 页，可自行修改起始页和结束页；AI 会读取所选页面的文字内容出题。`;
+        if (hint)
+          hint.textContent = `当前位于第 ${currentPage} 页。默认选中当前页起 4 页，可自行修改起始页和结束页；AI 会读取所选页面的文字内容出题。`;
       } else {
         const chapters = Array.isArray(ctx.chapters) ? ctx.chapters : [];
         const total = Math.max(1, chapters.length || Number(ctx.chapterCount) || 1);
         const currentChapter = Math.min(total, Math.max(1, Number(ctx.chapter) || 1));
         const end = Math.min(total, currentChapter + 1);
-        const options = (selected) => chapters.map((chapter, index) => {
-          const value = index + 1;
-          return `<option value="${value}" ${value === selected ? 'selected' : ''}>${esc(value + '. ' + (chapter.title || `第 ${value} 章`))}</option>`;
-        }).join('');
+        const options = (selected) =>
+          chapters
+            .map((chapter, index) => {
+              const value = index + 1;
+              return `<option value="${value}" ${value === selected ? 'selected' : ''}>${esc(value + '. ' + (chapter.title || `第 ${value} 章`))}</option>`;
+            })
+            .join('');
         fields.innerHTML = `<div class="quiz-field-row quiz-field-stack">
           <label class="quiz-label" for="quizChapterStart">章节范围</label>
           <div class="quiz-chapter-row">
@@ -195,7 +208,8 @@
           </div>
           <span class="quiz-unit">共 ${total} 章</span>
         </div>`;
-        if (hint) hint.textContent = `默认从当前第 ${currentChapter} 章起选 2 章；电子书按章节出题，章节太长时会自动截取前部分文字。`;
+        if (hint)
+          hint.textContent = `默认从当前第 ${currentChapter} 章起选 2 章；电子书按章节出题，章节太长时会自动截取前部分文字。`;
       }
     } else {
       if (videoOptions) videoOptions.hidden = false;
@@ -211,7 +225,8 @@
         <button type="button" class="quiz-chip-btn" data-quiz-action="end-at-video-end">终点设为视频结尾</button>
       </div>`;
       const durationText = Number(ctx.duration) > 0 ? formatTime(ctx.duration) : '未知（播放器尚未读取到元数据）';
-      if (hint) hint.textContent = `当前播放位置 ${formatTime(ctx.currentTime)} · 视频时长 ${durationText}。支持秒数或 mm:ss / h:mm:ss；每段最多抽取 ${MAX_VIDEO_FRAMES} 张画面（约每 15 秒 1 张，长视频会稀疏采样）。`;
+      if (hint)
+        hint.textContent = `当前播放位置 ${formatTime(ctx.currentTime)} · 视频时长 ${durationText}。支持秒数或 mm:ss / h:mm:ss；每段最多抽取 ${MAX_VIDEO_FRAMES} 张画面（约每 15 秒 1 张，长视频会稀疏采样）。`;
     }
   }
 
@@ -238,22 +253,24 @@
   function renderSets() {
     const container = $('quizSets');
     if (!container) return;
-    const sets = current ? (store[sourceKey()] || []) : [];
+    const sets = current ? store[sourceKey()] || [] : [];
     setSummary(sets);
     if (!sets.length) {
       const noun = current?.kind === 'ebook' ? '这本电子书' : '这个视频';
       container.innerHTML = `<div class="quiz-empty">还没有为${noun}生成过问答。<br>选择范围后点击「✨ 生成问答」，生成的题目会保存在这里，方便随时回来复习。</div>`;
       return;
     }
-    container.innerHTML = sets.map(set => {
-      const collapsed = collapsedSets.has(set.id);
-      const questions = Array.isArray(set.questions) ? set.questions : [];
-      const masteredCount = questions.filter(question => question.mastered).length;
-      const allRevealed = questions.length > 0 && questions.every((_, index) => revealed.has(`${set.id}:${index}`));
-      const cards = questions.map((question, index) => {
-        const key = `${set.id}:${index}`;
-        const answerShown = revealed.has(key);
-        return `<div class="quiz-card${question.mastered ? ' mastered' : ''}" data-question-index="${index}">
+    container.innerHTML = sets
+      .map((set) => {
+        const collapsed = collapsedSets.has(set.id);
+        const questions = Array.isArray(set.questions) ? set.questions : [];
+        const masteredCount = questions.filter((question) => question.mastered).length;
+        const allRevealed = questions.length > 0 && questions.every((_, index) => revealed.has(`${set.id}:${index}`));
+        const cards = questions
+          .map((question, index) => {
+            const key = `${set.id}:${index}`;
+            const answerShown = revealed.has(key);
+            return `<div class="quiz-card${question.mastered ? ' mastered' : ''}" data-question-index="${index}">
           <div class="quiz-q"><span class="quiz-q-num">${index + 1}</span><span class="quiz-q-text">${esc(question.question)}</span></div>
           <div class="quiz-a-wrap${answerShown ? ' show' : ''}">
             <div class="quiz-a"><b>答案</b><span>${esc(question.answer)}</span></div>
@@ -264,8 +281,9 @@
             <button type="button" class="quiz-chip-btn${question.mastered ? ' on' : ''}" data-quiz-action="toggle-mastered" data-set-id="${esc(set.id)}" data-question-index="${index}">${question.mastered ? '✓ 已记住' : '记住了'}</button>
           </div>
         </div>`;
-      }).join('');
-      return `<div class="quiz-set${collapsed ? ' collapsed' : ''}" data-set-id="${esc(set.id)}">
+          })
+          .join('');
+        return `<div class="quiz-set${collapsed ? ' collapsed' : ''}" data-set-id="${esc(set.id)}">
         <div class="quiz-set-head">
           <button type="button" class="quiz-set-toggle" data-quiz-action="toggle-set" data-set-id="${esc(set.id)}" aria-expanded="${!collapsed}" title="${collapsed ? '展开' : '收起'}">${collapsed ? '▸' : '▾'}</button>
           <div class="quiz-set-meta">
@@ -275,13 +293,18 @@
           <button type="button" class="quiz-set-delete" data-quiz-action="delete-set" data-set-id="${esc(set.id)}" title="删除这组问答" aria-label="删除这组问答">🗑</button>
         </div>
         <div class="quiz-set-body">
-          ${collapsed ? '' : `<div class="quiz-set-tools">
+          ${
+            collapsed
+              ? ''
+              : `<div class="quiz-set-tools">
             <button type="button" class="quiz-chip-btn" data-quiz-action="toggle-answers" data-set-id="${esc(set.id)}">${allRevealed ? '收起全部答案' : '显示全部答案'}</button>
             <button type="button" class="quiz-chip-btn" data-quiz-action="reset-mastery" data-set-id="${esc(set.id)}">重置记忆进度</button>
-          </div>${cards}`}
+          </div>${cards}`
+          }
         </div>
       </div>`;
-    }).join('');
+      })
+      .join('');
   }
 
   function renderPanel() {
@@ -373,7 +396,10 @@
     panel.setAttribute('aria-hidden', 'true');
     current = null;
     const status = $('quizStatus');
-    if (status) { status.textContent = ''; status.className = 'quiz-status'; }
+    if (status) {
+      status.textContent = '';
+      status.className = 'quiz-status';
+    }
   }
 
   function readInt(id) {
@@ -396,9 +422,18 @@
         video.removeEventListener(eventName, onEvent);
         video.removeEventListener('error', onError);
       };
-      const onEvent = () => { cleanup(); resolve(); };
-      const onError = () => { cleanup(); reject(new Error('视频无法解码或加载失败，无法抽取画面')); };
-      timer = setTimeout(() => { cleanup(); reject(new Error('读取视频超时，请检查视频文件是否完整')); }, timeoutMs);
+      const onEvent = () => {
+        cleanup();
+        resolve();
+      };
+      const onError = () => {
+        cleanup();
+        reject(new Error('视频无法解码或加载失败，无法抽取画面'));
+      };
+      timer = setTimeout(() => {
+        cleanup();
+        reject(new Error('读取视频超时，请检查视频文件是否完整'));
+      }, timeoutMs);
       video.addEventListener(eventName, onEvent, { once: true });
       video.addEventListener('error', onError, { once: true });
     });
@@ -411,9 +446,17 @@
     video.muted = true;
     video.playsInline = true;
     const cleanup = () => {
-      try { video.pause(); } catch { /* ignore */ }
+      try {
+        video.pause();
+      } catch {
+        /* ignore */
+      }
       video.removeAttribute('src');
-      try { video.load(); } catch { /* ignore */ }
+      try {
+        video.load();
+      } catch {
+        /* ignore */
+      }
     };
     try {
       const ready = waitForMediaEvent(video, 'loadeddata', 20000);
@@ -434,9 +477,7 @@
       const frames = [];
       for (let index = 0; index < frameCount; index += 1) {
         if (cancelled()) throw Object.assign(new Error('已取消'), { name: 'AbortError' });
-        const target = frameCount === 1
-          ? from + span / 2
-          : from + (usableTo - from) * (index / (frameCount - 1));
+        const target = frameCount === 1 ? from + span / 2 : from + (usableTo - from) * (index / (frameCount - 1));
         if (Math.abs((video.currentTime || 0) - target) > 0.05) {
           const seeked = waitForMediaEvent(video, 'seeked', 10000);
           video.currentTime = target;
@@ -447,7 +488,7 @@
         const videoHeight = video.videoHeight || 0;
         if (!videoWidth || !videoHeight) throw new Error('视频尺寸无效，无法抽取画面');
         const width = Math.min(640, videoWidth);
-        const height = Math.max(1, Math.round(width * videoHeight / videoWidth));
+        const height = Math.max(1, Math.round((width * videoHeight) / videoWidth));
         canvas.width = width;
         canvas.height = height;
         context2d.drawImage(video, 0, 0, width, height);
@@ -471,9 +512,15 @@
       meta: { truncated: Boolean(meta?.truncated) },
       questions: questions.map((question, index) => ({
         id: `q${index + 1}`,
-        question: String(question.question || '').trim().slice(0, 1200),
-        answer: String(question.answer || '').trim().slice(0, 5000),
-        hint: String(question.hint || '').trim().slice(0, 500),
+        question: String(question.question || '')
+          .trim()
+          .slice(0, 1200),
+        answer: String(question.answer || '')
+          .trim()
+          .slice(0, 5000),
+        hint: String(question.hint || '')
+          .trim()
+          .slice(0, 500),
         mastered: false,
       })),
     };
@@ -517,8 +564,8 @@
   }
 
   function findSet(setId) {
-    const sets = current ? (store[sourceKey()] || []) : [];
-    const set = sets.find(item => item.id === setId);
+    const sets = current ? store[sourceKey()] || [] : [];
+    const set = sets.find((item) => item.id === setId);
     return { sets, set };
   }
 
@@ -554,14 +601,15 @@
         }
       } else {
         const liveCtx = window.ATTVideoPlayer?.getContext?.();
-        const ctx = liveCtx && liveCtx.id === source.id ? liveCtx : (source.ctx || {});
+        const ctx = liveCtx && liveCtx.id === source.id ? liveCtx : source.ctx || {};
         const start = parseTimeInput($('quizTimeStart')?.value);
         const end = parseTimeInput($('quizTimeEnd')?.value);
         if (!Number.isFinite(start) || start < 0) throw new Error('开始时间格式无效：请输入秒数或 mm:ss（例如 1:30）');
         if (!Number.isFinite(end) || end <= start) throw new Error('结束时间格式无效：需大于开始时间，例如 mm:ss');
         const duration = Number(ctx.duration) || 0;
         if (duration > 0 && start >= duration) throw new Error(`开始时间需小于视频时长（${formatTime(duration)}）`);
-        if (duration > 0 && end > duration + 0.5) throw new Error(`结束时间不能超过视频时长（${formatTime(duration)}）`);
+        if (duration > 0 && end > duration + 0.5)
+          throw new Error(`结束时间不能超过视频时长（${formatTime(duration)}）`);
         const notes = String($('quizNotesInput')?.value || '').trim();
         const useFrames = Boolean($('quizUseFrames')?.checked);
         let frames = [];
@@ -569,16 +617,23 @@
         if (useFrames) {
           setStatus('正在抽取视频画面…', 'info');
           try {
-            frames = await sampleVideoFrames(source.id, start, end, (done, totalFrames) => {
-              if (current === source) setStatus(`正在抽取视频画面 ${done}/${totalFrames}…`, 'info');
-            }, () => current !== source);
+            frames = await sampleVideoFrames(
+              source.id,
+              start,
+              end,
+              (done, totalFrames) => {
+                if (current === source) setStatus(`正在抽取视频画面 ${done}/${totalFrames}…`, 'info');
+              },
+              () => current !== source,
+            );
           } catch (error) {
             frameWarning = error?.message || '未知错误';
             if (!notes) throw new Error(`画面抽取失败：${frameWarning}；也可以填写补充文字后仅用文字出题`);
           }
         }
         if (current !== source) return;
-        if (!frames.length && !notes) throw new Error('请勾选自动抽取视频画面，或在「补充文字 / 字幕 / 笔记」中填写内容');
+        if (!frames.length && !notes)
+          throw new Error('请勾选自动抽取视频画面，或在「补充文字 / 字幕 / 笔记」中填写内容');
         payload = { kind: 'video', videoTitle: source.title, timeStart: start, timeEnd: end, notes, frames, count };
         localLabel = `视频《${source.title}》${formatTime(start)}–${formatTime(end)}`;
         if (frameWarning) setStatus(`画面抽取失败：${frameWarning}，将仅根据补充文字生成…`, 'warn');
@@ -597,7 +652,8 @@
       if (!response.ok || !data?.ok) {
         let message = data?.error || `AI 生成失败（HTTP ${response.status}）`;
         if (source.kind === 'video' && payload.frames?.length && /(image|vision|multimodal|图片|视觉)/i.test(message)) {
-          message += '\n当前模型可能不支持图片输入：可取消勾选「自动抽取视频画面」，在补充文字中粘贴字幕 / 笔记后再试。';
+          message +=
+            '\n当前模型可能不支持图片输入：可取消勾选「自动抽取视频画面」，在补充文字中粘贴字幕 / 笔记后再试。';
         }
         throw new Error(message);
       }
@@ -605,7 +661,10 @@
       if (!questions.length) throw new Error('模型没有返回问答题目，请重试');
       const set = createSet(questions, data.label || localLabel, data.meta || {});
       saveSet(set);
-      setStatus(`已生成 ${questions.length} 道问答${data.meta?.truncated ? '（材料较长，已自动截取前部分内容）' : ''}`, 'ok');
+      setStatus(
+        `已生成 ${questions.length} 道问答${data.meta?.truncated ? '（材料较长，已自动截取前部分内容）' : ''}`,
+        'ok',
+      );
       toast(`已生成 ${questions.length} 道记忆问答`, 'success');
     } catch (error) {
       if (error?.name === 'AbortError') return;
@@ -651,7 +710,8 @@
         if (duration > 0) {
           endInput.value = formatTime(Math.floor(duration));
           const start = parseTimeInput(startInput.value);
-          if (!Number.isFinite(start) || start >= duration) startInput.value = formatTime(Math.max(0, Math.floor(duration - 120)));
+          if (!Number.isFinite(start) || start >= duration)
+            startInput.value = formatTime(Math.max(0, Math.floor(duration - 120)));
         } else {
           setStatus('播放器尚未读取到视频时长，请先让视频加载完成或手动填写结束时间', 'warn');
         }
@@ -669,7 +729,7 @@
       const { sets, set } = findSet(setId);
       if (!set) return;
       if (!confirm(`确定删除这组问答（${set.questions?.length || 0} 题）吗？`)) return;
-      const remaining = sets.filter(item => item.id !== setId);
+      const remaining = sets.filter((item) => item.id !== setId);
       if (remaining.length) store[sourceKey()] = remaining;
       else delete store[sourceKey()];
       collapsedSets.delete(setId);
@@ -733,7 +793,9 @@
       if (document.querySelector('.modal-overlay.show')) return;
       hide();
     });
-    window.addEventListener('pagehide', () => { if (current) saveStore(); });
+    window.addEventListener('pagehide', () => {
+      if (current) saveStore();
+    });
   }
 
   loadStore();

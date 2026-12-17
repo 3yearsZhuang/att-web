@@ -19,12 +19,14 @@ const PAGE_SOURCES = [
   {
     // Google 翻译代理：目标语言选英文（与原文一致）不会改写题目文字，仅作为跳板取回页面
     name: 'translate',
-    buildUrl: (contestId, index) => `https://codeforces-com.translate.goog/contest/${contestId}/problem/${index}?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en`,
+    buildUrl: (contestId, index) =>
+      `https://codeforces-com.translate.goog/contest/${contestId}/problem/${index}?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en`,
     timeoutMs: 15000,
   },
   {
     name: 'allorigins',
-    buildUrl: (contestId, index) => `https://api.allorigins.win/raw?url=${encodeURIComponent(`${CF_BASE}/contest/${contestId}/problem/${index}`)}`,
+    buildUrl: (contestId, index) =>
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(`${CF_BASE}/contest/${contestId}/problem/${index}`)}`,
     timeoutMs: 25000,
   },
 ];
@@ -58,12 +60,14 @@ async function loadAllProblems(fetchJsonImpl) {
     return problemsetCache.problems;
   }
   if (!problemsetRequest) {
-    problemsetRequest = request().then((problems) => {
-      problemsetCache = { at: Date.now(), problems };
-      return problems;
-    }).finally(() => {
-      problemsetRequest = null;
-    });
+    problemsetRequest = request()
+      .then((problems) => {
+        problemsetCache = { at: Date.now(), problems };
+        return problems;
+      })
+      .finally(() => {
+        problemsetRequest = null;
+      });
   }
   return problemsetRequest;
 }
@@ -74,9 +78,8 @@ async function fetchCodeforcesPage(contestId, problemIndex, options = {}) {
   const sources = Array.isArray(options.sources) ? options.sources : PAGE_SOURCES;
   let lastError = null;
   for (const source of sources) {
-    const url = typeof source.buildUrl === 'function'
-      ? source.buildUrl(contestId, problemIndex)
-      : String(source.url || '');
+    const url =
+      typeof source.buildUrl === 'function' ? source.buildUrl(contestId, problemIndex) : String(source.url || '');
     if (!url) continue;
     try {
       const response = await fetchImpl(url, { timeoutMs: source.timeoutMs });
@@ -129,12 +132,15 @@ function buildCodeforcesProblem(info, meta, page) {
     tags.length ? `标签: ${tags.join(', ')}` : '',
     `时间限制: ${timeLimit}ms`,
     `内存限制: ${memoryLimit}MB`,
-  ].filter(Boolean).join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const fallbackText = '见题目描述';
-  const description = page?.description && page.description.trim()
-    ? page.description.trim()
-    : `未能获取题目描述，请前往原题页面查看：${sourceUrl}`;
+  const description =
+    page?.description && page.description.trim()
+      ? page.description.trim()
+      : `未能获取题目描述，请前往原题页面查看：${sourceUrl}`;
 
   return {
     id: 10000 + parseInt(contestId, 10) * 100 + index.charCodeAt(0),

@@ -10,7 +10,9 @@ const MAX_CODE_LENGTH = 100000;
 const DEFAULT_SKILL_PATH = path.resolve(__dirname, '../../../skills/kouhu-mode/SKILL.md');
 
 function truncateText(value, limit) {
-  return String(value ?? '').trim().slice(0, limit);
+  return String(value ?? '')
+    .trim()
+    .slice(0, limit);
 }
 
 function asObjectArray(value, fields) {
@@ -80,7 +82,9 @@ function parseJsonObject(text) {
 }
 
 function normalizeLanguage(language) {
-  const normalized = String(language ?? '').trim().toLowerCase();
+  const normalized = String(language ?? '')
+    .trim()
+    .toLowerCase();
   if (!SUPPORTED_LANGUAGES.has(normalized)) throw new Error('口胡挑战不支持该编程语言');
   return normalized;
 }
@@ -99,17 +103,15 @@ function sanitizeProblem(problem) {
   if (!Number.isSafeInteger(problem.id) || problem.id <= 0) throw new Error('题目 ID 无效');
   const title = truncateText(problem.title, 300);
   if (!title) throw new Error('题目标题不能为空');
-  const samples = (Array.isArray(problem.tests) ? problem.tests : [])
-    .slice(0, 2)
-    .map((test) => ({
-      input: truncateText(test?.input, 2000),
-      output: truncateText(test?.output, 2000),
-    }));
+  const samples = (Array.isArray(problem.tests) ? problem.tests : []).slice(0, 2).map((test) => ({
+    input: truncateText(test?.input, 2000),
+    output: truncateText(test?.output, 2000),
+  }));
   return {
     id: problem.id,
     title,
     difficulty: truncateText(problem.difficulty, 30),
-    tags: Array.isArray(problem.tags) ? problem.tags.slice(0, 20).map(tag => truncateText(tag, 50)) : [],
+    tags: Array.isArray(problem.tags) ? problem.tags.slice(0, 20).map((tag) => truncateText(tag, 50)) : [],
     description: truncateText(problem.description, 12000),
     input_format: truncateText(problem.input_format, 4000),
     output_format: truncateText(problem.output_format, 4000),
@@ -133,7 +135,7 @@ function normalizeSteps(value) {
 }
 
 function normalizeNamedItems(value, fields) {
-  return asObjectArray(value, fields).filter(item => Object.values(item).some(Boolean));
+  return asObjectArray(value, fields).filter((item) => Object.values(item).some(Boolean));
 }
 
 function normalizeStringList(value) {
@@ -148,7 +150,9 @@ function normalizeGeneration(raw, language) {
   const explicitSteps = normalizeSteps(raw.explicitSteps ?? raw.explicit_steps ?? raw.steps);
   if (!explicitSteps.length) throw new Error('口述中没有识别到可实现的解题步骤，请补充描述后重试');
   const implementedSteps = normalizeStringList(raw.implementedSteps ?? raw.implemented_steps);
-  const code = String(raw.code ?? '').replace(/\r\n/g, '\n').trim();
+  const code = String(raw.code ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim();
   if (!code) throw new Error('模型没有生成代码');
   if (code.length > MAX_CODE_LENGTH) throw new Error('模型生成的代码过长');
   return {
@@ -164,7 +168,10 @@ function normalizeGeneration(raw, language) {
 
 function normalizeAudit(raw, generation) {
   const violations = normalizeNamedItems(raw.violations, ['kind', 'evidence', 'reason']);
-  const reviewedOmissions = normalizeNamedItems(raw.reviewedOmissions ?? raw.reviewed_omissions, ['topic', 'problemReference']);
+  const reviewedOmissions = normalizeNamedItems(raw.reviewedOmissions ?? raw.reviewed_omissions, [
+    'topic',
+    'problemReference',
+  ]);
   const passed = raw.passed === true && violations.length === 0;
   return {
     passed,
@@ -191,10 +198,14 @@ function createKouhuService({ llmChat, skillPath = DEFAULT_SKILL_PATH, readFile 
     };
 
     await onProgress({ stage: 'generating', message: '正在按口述思路生成代码…' });
-    const generatedText = await llmChat(config, [
-      { role: 'system', content: skill },
-      { role: 'user', content: JSON.stringify(generationInput) },
-    ], 12000);
+    const generatedText = await llmChat(
+      config,
+      [
+        { role: 'system', content: skill },
+        { role: 'user', content: JSON.stringify(generationInput) },
+      ],
+      12000,
+    );
     const generation = normalizeGeneration(parseJsonObject(generatedText.text), targetLanguage);
 
     await onProgress({ stage: 'auditing', message: '正在检查代码是否擅自补全思路…' });
@@ -205,10 +216,14 @@ function createKouhuService({ llmChat, skillPath = DEFAULT_SKILL_PATH, readFile 
       narration: safeNarration,
       candidate: generation,
     };
-    const auditedText = await llmChat(config, [
-      { role: 'system', content: skill },
-      { role: 'user', content: JSON.stringify(auditInput) },
-    ], 4096);
+    const auditedText = await llmChat(
+      config,
+      [
+        { role: 'system', content: skill },
+        { role: 'user', content: JSON.stringify(auditInput) },
+      ],
+      4096,
+    );
     const audit = normalizeAudit(parseJsonObject(auditedText.text), generation);
 
     return {
