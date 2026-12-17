@@ -25,6 +25,9 @@
     if (payload.title) {
       $('panelWinTitle').textContent = payload.title;
     }
+    if (payload.theme) {
+      document.body.setAttribute('data-theme', payload.theme);
+    }
     if (typeof payload.samplesHtml === 'string') {
       $('samplesBody').innerHTML = payload.samplesHtml;
     }

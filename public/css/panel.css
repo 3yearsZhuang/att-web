@@ -5,9 +5,7 @@ body.panel-window {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: rgba(15, 17, 23, 0.92);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  background: var(--app-bg, #0f1117);
   color: var(--fg);
   font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   font-size: 13px;

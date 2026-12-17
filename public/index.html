@@ -6,6 +6,7 @@
 <title>Algorithm Training Tool - 离线算法训练助手</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/kouhu.css">
   <link rel="stylesheet" href="css/translate.css">
   <link rel="stylesheet" href="css/rich-text.css">
@@ -372,6 +373,32 @@
       <div class="tab-content" id="tab-settings">
         <div class="settings-tab">
           <div class="settings-section">
+            <h3>外观</h3>
+            <div class="settings-row">
+              <label>主题</label>
+              <select class="inputbox" id="themeSelect" style="width:200px">
+                <option value="deep-black">深黑（默认）</option>
+                <option value="midnight">深夜蓝</option>
+                <option value="graphite">深灰</option>
+                <option value="light">浅色</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label>窗口透明度</label>
+              <div style="display:flex;align-items:center;gap:10px;width:320px">
+                <input type="range" id="opacitySlider" min="0.3" max="1" step="0.01" value="1" style="flex:1">
+                <span id="opacityValue" style="color:var(--fg2);min-width:40px;text-align:right">100%</span>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label></label>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-ghost btn-sm" id="btnOpacityReset" type="button" title="恢复默认主题与 100% 不透明">恢复默认</button>
+              </div>
+            </div>
+            <p style="margin:4px 0 0;color:var(--fg3);font-size:12px;line-height:1.6">透明度滑块调节整个窗口（含标题栏）的透明程度，100% 为完全不透明（纯黑底色）。主题切换即时生效并自动保存。</p>
+          </div>
+          <div class="settings-section">
             <h3>评测服务</h3>
             <div class="settings-row">
               <label>服务地址</label>
@@ -726,6 +753,7 @@
   <script src="vendor/markdown-it/markdown-it.min.js" defer></script>
   <script src="vendor/katex/katex.min.js" defer></script>
   <script src="js/core.js" defer></script>
+  <script src="js/theme.js" defer></script>
   <script src="js/rich-text.js" defer></script>
   <script src="js/diagnostics.js" defer></script>
   <script src="js/code-errors.js" defer></script>

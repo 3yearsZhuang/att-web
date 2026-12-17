@@ -223,6 +223,16 @@ function registerWindowIpc() {
   ipcMain.handle('att:window-is-maximized', () => {
     return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized());
   });
+  // 窗口透明度调节（0.3 ~ 1.0），同时作用于主窗口与面板窗口
+  ipcMain.handle('att:window-set-opacity', (_event, opacity) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    const value = Number(opacity);
+    if (!Number.isFinite(value)) return false;
+    const clamped = Math.max(0.3, Math.min(1.0, value));
+    mainWindow.setOpacity(clamped);
+    if (panelWindow && !panelWindow.isDestroyed()) panelWindow.setOpacity(clamped);
+    return true;
+  });
 }
 
 function registerUpdaterIpc() {

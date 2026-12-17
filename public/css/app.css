@@ -1,5 +1,5 @@
 :root {
-  /* === ATT PrimeDark 3.0（透明化 + 高级质感） === */
+  /* === ATT PrimeDark 3.0（纯黑底色 + 主题切换） === */
   --bg: #0f1117; --bg2: #151823; --bg3: #1c2030;
   --bg-glass: rgba(28, 32, 48, .55);
   --glass: rgba(24, 28, 44, .42);         /* 通用玻璃面板底色 */
@@ -13,11 +13,8 @@
   --shadow: 0 8px 28px rgba(0,0,0,.42);
   --shadow-lg: 0 18px 48px rgba(0,0,0,.5);
   --ring: 0 0 0 1px rgba(109,140,255,.22);
-  /* 桌面端（无边框窗口）时启用背景透明 + 亚克力，网页版保持纯色 */
+  /* 应用底色：默认纯黑（主题变量可覆盖） */
   --app-bg: var(--bg);
-}
-body.is-desktop {
-  --app-bg: rgba(15, 17, 23, .86);
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { background: transparent; }
@@ -73,7 +70,7 @@ body.is-desktop .app { height: calc(100vh - 40px); }
 .titlebar-close:hover { background: #e81123; color: #fff; }
 .titlebar-close:active { background: #bf0f1d; }
 
-.sidebar { width: 290px; background: linear-gradient(180deg, var(--bg2), #121522); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: width .22s cubic-bezier(.22,.8,.26,1), border-color .22s; overflow: hidden; }
+.sidebar { width: 290px; background: linear-gradient(180deg, var(--bg2), var(--bg)); border-right: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: width .22s cubic-bezier(.22,.8,.26,1), border-color .22s; overflow: hidden; }
 body.is-desktop .sidebar { background: var(--glass-strong); backdrop-filter: blur(24px) saturate(140%); -webkit-backdrop-filter: blur(24px) saturate(140%); }
 /* 宽屏折叠：宽度收敛到 0，主区随之扩展 */
 .sidebar.collapsed { width: 0; border-right-color: transparent; }

@@ -1,0 +1,58 @@
+/* ===== 主题切换 =====
+ * 通过给 body 添加 data-theme="..." 覆盖 :root 里的颜色变量。
+ * 4 套主题：deep-black（深黑，默认）/ midnight（深夜蓝）/ graphite（深灰）/ light（浅色）
+ */
+
+/* 深黑（默认，与 :root 一致，无需额外覆盖，此处列出便于主题切换后能回到默认） */
+body[data-theme="deep-black"] {
+  --bg: #0f1117; --bg2: #151823; --bg3: #1c2030;
+  --fg: #e2e8f5; --fg2: #aab2c8; --fg3: #666e85;
+  --accent: #6d8cff; --accent2: #8fb1ff; --green: #57d9a3; --red: #ff6b81;
+  --yellow: #ffd479; --orange: #ffab70; --teal: #5bd6c9; --purple: #c39bff;
+  --border: #262b3d; --border2: #333a55;
+  --glass: rgba(24, 28, 44, .42);
+  --glass-strong: rgba(21, 24, 35, .58);
+  --glass-border: rgba(255, 255, 255, .07);
+  --ring: 0 0 0 1px rgba(109,140,255,.22);
+}
+
+/* 深夜蓝 */
+body[data-theme="midnight"] {
+  --bg: #0a0e1a; --bg2: #0f1526; --bg3: #16203a;
+  --fg: #dbe4f5; --fg2: #9fb0d0; --fg3: #5f6f95;
+  --accent: #5b8cff; --accent2: #7fa8ff; --green: #3dd6a0; --red: #ff5f79;
+  --yellow: #ffd066; --orange: #ffa05a; --teal: #4fd0c4; --purple: #b58cff;
+  --border: #1b2440; --border2: #2a3558;
+  --glass: rgba(18, 26, 48, .44);
+  --glass-strong: rgba(14, 20, 38, .6);
+  --glass-border: rgba(255, 255, 255, .07);
+  --ring: 0 0 0 1px rgba(91,140,255,.24);
+}
+
+/* 深灰 */
+body[data-theme="graphite"] {
+  --bg: #17181b; --bg2: #1e2024; --bg3: #26282e;
+  --fg: #e8e9ec; --fg2: #b0b3bb; --fg3: #71747c;
+  --accent: #8a93a6; --accent2: #a8b0c0; --green: #5ac48d; --red: #e06670;
+  --yellow: #d9b86a; --orange: #d69a64; --teal: #5bb8b0; --purple: #b08ecf;
+  --border: #2c2e34; --border2: #3a3d44;
+  --glass: rgba(34, 36, 42, .46);
+  --glass-strong: rgba(28, 30, 35, .62);
+  --glass-border: rgba(255, 255, 255, .08);
+  --ring: 0 0 0 1px rgba(138,147,166,.24);
+}
+
+/* 浅色 */
+body[data-theme="light"] {
+  --bg: #f5f6f8; --bg2: #ffffff; --bg3: #e9ecf1;
+  --fg: #1c1f26; --fg2: #4b5261; --fg3: #8a92a0;
+  --accent: #3d6bff; --accent2: #5b82ff; --green: #1e9e63; --red: #e23a4e;
+  --yellow: #b8860b; --orange: #d9742f; --teal: #0e8f86; --purple: #7a4fd0;
+  --border: #dde1e8; --border2: #c8cdd6;
+  --glass: rgba(255, 255, 255, .72);
+  --glass-strong: rgba(255, 255, 255, .85);
+  --glass-border: rgba(0, 0, 0, .08);
+  --shadow: 0 8px 28px rgba(0,0,0,.12);
+  --shadow-lg: 0 18px 48px rgba(0,0,0,.16);
+  --ring: 0 0 0 1px rgba(61,107,255,.22);
+}

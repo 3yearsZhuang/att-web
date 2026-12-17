@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('attDesktop', {
       return () => ipcRenderer.removeListener('att:window-state', handler);
     },
   },
+  setOpacity: (opacity) => ipcRenderer.invoke('att:window-set-opacity', opacity),
   updater: {
     getState: () => ipcRenderer.invoke('att:update-get-state'),
     onState(callback) {

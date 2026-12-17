@@ -1431,6 +1431,7 @@ function syncPanelToWindow() {
   const activeTab = document.querySelector('.panel-tab.active')?.dataset?.ptab || 'samples';
   panel.sync({
     title: '样例 / 结果 / 提交',
+    theme: window.ATTTheme?.get?.() || document.body.getAttribute('data-theme') || 'deep-black',
     samplesHtml: document.getElementById('samplesBody')?.innerHTML || '',
     resultsHtml: document.getElementById('resultsBody')?.innerHTML || '',
     subsHtml: document.getElementById('subsBody')?.innerHTML || '',
