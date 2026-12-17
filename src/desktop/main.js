@@ -31,9 +31,19 @@ function errorMessage(error) {
 }
 
 // 仅允许来自本地应用页面（同源主窗口/面板窗口）的 IPC 调用
-function isTrustedSender(event, { mainOnly = false } = {}) {
+// mainOnly: 仅主窗口可调用；allowPanel: 面板窗口也可调用（否则必须来自主窗口）
+function isTrustedSender(event, { mainOnly = false, allowPanel = false } = {}) {
   if (!application || !event || !event.sender) return false;
-  if (mainOnly && (!mainWindow || event.sender !== mainWindow.webContents)) return false;
+  const sender = event.sender;
+  const fromMain = Boolean(mainWindow && !mainWindow.isDestroyed() && sender === mainWindow.webContents);
+  const fromPanel = Boolean(
+    allowPanel && panelWindow && !panelWindow.isDestroyed() && sender === panelWindow.webContents,
+  );
+  if (mainOnly) {
+    if (!fromMain) return false;
+  } else if (!fromMain && !fromPanel) {
+    return false;
+  }
   try {
     const frame = event.senderFrame;
     if (!frame) return false;
@@ -242,7 +252,8 @@ function registerPanelIpc() {
     return { ok: true };
   });
   ipcMain.handle('att:panel-close', (event) => {
-    if (!isTrustedSender(event, { mainOnly: true })) return { ok: false };
+    // 主窗口（收回按钮）与面板窗口自身（标题栏 × / 关闭）都可触发关闭
+    if (!isTrustedSender(event, { allowPanel: true })) return { ok: false };
     if (panelWindow && !panelWindow.isDestroyed()) panelWindow.close();
     return { ok: true };
   });
