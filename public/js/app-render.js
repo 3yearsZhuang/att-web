@@ -309,6 +309,7 @@ function renderSubmissions() {
 }
 
 function updateLineNumbers() {
+  window.ATTSyntax?.refresh?.();
   if (window.ATTCodeErrors?.refreshGutter) {
     window.ATTCodeErrors.refreshGutter();
     return;

@@ -54,6 +54,8 @@ const requiredFiles = [
   'public/js/rich-text.js',
   'public/js/diagnostics.js',
   'public/js/code-errors.js',
+  'public/js/syntax-highlight.js',
+  'public/js/autocomplete.js',
   'public/js/update-check.js',
   'public/vendor/markdown-it/markdown-it.min.js',
   'public/vendor/katex/katex.min.js',

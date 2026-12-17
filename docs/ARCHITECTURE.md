@@ -50,6 +50,8 @@ ATT 有两种共享同一套服务端代码的运行形态。
 | `app.js` | 启动初始化、选题与面板联动、事件编排与 `window.ATT` 桥接 |
 | `rich-text.js` | 题面 Markdown / LaTeX 渲染 |
 | `diagnostics.js` / `code-errors.js` | 编译/运行报错解析与编辑器行内标注 |
+| `syntax-highlight.js` / `autocomplete.js` | 语法高亮层与代码补全候选 |
+| `theme.js` | 主题切换、窗口透明度、自定义背景图片 |
 | `settings.js` | 代码模板、LLM 接口配置、题库导入导出、进度重置 |
 | `stats.js` | 学习热力图、倒计时、欢迎页与统计页 |
 | `crawl.js` | 爬取保存目标、AI 造数据批量队列 |
@@ -120,6 +122,17 @@ ATT 有两种共享同一套服务端代码的运行形态。
 
 - `public/js/diagnostics.js`：解析评测服务返回的编译器或解释器原始输出（g++/gcc 的 `file:line:col: error` 与 caret 范围、javac 多语言错误及 caret 行、Python `SyntaxError` 块与 `Sorry:` 单行错误、Python/Java 运行时堆栈），生成 `{ stage, line, column, endColumn, message }` 诊断数组。
 - `public/js/code-errors.js`：根据诊断在编辑器文本层上方绘制行高亮与波浪线，同步行号标红与滚动，并在 `app.js` 渲染「结果」面板时提供点击跳转到代码行列的能力。
+
+### 语法高亮与代码补全
+
+- `public/js/syntax-highlight.js`（`window.ATTSyntax`）：逐词法切分 C++ / C / Python / Java 源码，输出 `tok-keyword` / `tok-type` / `tok-string` / `tok-number` / `tok-comment` / `tok-preproc` / `tok-literal` / `tok-builtin` / `tok-function` 等片段并转义 HTML。界面中 `#codeHighlight` 高亮层位于透明文字的 `#codeInput` 之下（`body.syntax-ready` 时文字透明、`caret-color` 保留），滚动同步；输入法组合期间临时显示原始文字。颜色变量 `--syn-*` 在主题表中按四套主题分别定义；`app.js` 的 `updateLineNumbers` 会触发其刷新，语言切换后自动重新着色。
+- `public/js/autocomplete.js`（`window.ATTAutoComplete`）：按语言维护关键字、容器、标准库与常用方法词典；输入前缀达到 2 个字符时在光标附近弹出候选（`getCandidates` 去重、前缀优先、长度次之），`Tab` / `Enter` 采用当前候选并替换当前单词、`↑` / `↓` 切换、`Esc` 关闭、`Ctrl+Space` 强制唤出；补全后派发一次 `input` 事件但不立即再次弹窗。弹窗位置用镜像元素测量光标坐标，`app.js` 的 `codeInput.oninput` / `onkeydown` 分别接入 `handleInput` 与 `handleKeyDown`，无候选时 `Tab` 仍插入四个空格。
+
+### 主题、透明度与自定义背景
+
+`public/js/theme.js` 负责外观设置：`att-theme` 保存四套主题（写入 `body[data-theme]` 并设置 `colorScheme`），`att-window-opacity` 在桌面端经 `attDesktop.setOpacity` 调整主窗口与面板窗口透明度；自定义背景通过文件选择读入本机图片，经 canvas 缩放并压成 WebP/JPEG（上限约 3.2MB data URL）存入 `att-custom-bg`，遮罩深浅存入 `att-custom-bg-dim`，通过 `body.has-custom-bg` 与 `--custom-bg-image` / `--custom-bg-mask-alpha` 叠加在主题底色之上（浅色主题用白色遮罩基色 `--custom-bg-mask-rgb`），`themes.css` 中更高的选择器优先级保证浅色主题下也能覆盖默认渐变。
+
+桌面窗口的最大化 / 还原由 `src/desktop/main.js` 的 `toggleMainWindowMaximize` 处理：最大化前记录窗口边界（`normalWindowBounds`），还原时调用 `unmaximize()` 并在透明度/无边框窗口未恢复原尺寸时用 `setBounds` 兜底，同时通过 `att:window-state` 推送状态同步标题栏按钮图标。
 
 代码编辑后会移除已改动行对应的诊断，下次编译或运行重新解析；原始报错文本始终保留在可展开的详情中。
 

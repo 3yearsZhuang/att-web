@@ -128,6 +128,7 @@
             <div class="editor-wrap">
               <div class="line-numbers" id="lineNumbers">1</div>
               <div class="editor-input-wrap">
+                <pre class="code-highlight" id="codeHighlight" aria-hidden="true"></pre>
                 <div class="editor-annotations" id="editorAnnotations" aria-hidden="true"></div>
                 <textarea class="code-input" id="codeInput" spellcheck="false" wrap="off" placeholder="在此输入代码..."></textarea>
               </div>
@@ -290,10 +291,10 @@
                 <span>你的口述思路</span>
                 <span id="kouhuCharCount">0 / 12000</span>
               </div>
-              <textarea id="kouhuNarration" maxlength="12000" spellcheck="false" placeholder="把完整解法说出来。例如：先把输入存进数组，然后从 1 到 n 枚举；求出总和；遇到负数加到 negativeSum；最后输出总和和 negativeSum。&#10;&#10;你没有说到的边界、分支和特殊处理不会由 AI 补齐。"></textarea>
+              <textarea id="kouhuNarration" maxlength="12000" spellcheck="false" placeholder="把完整解法说出来。例如：先把输入存进数组，然后从 1 到 n 枚举；求出总和；遇到负数加到 negativeSum；最后输出总和和 negativeSum。&#10;&#10;读入、初始化、循环、输出等常规框架代码会由 AI 自动补全；没有说到的关键算法步骤不会由 AI 补齐。"></textarea>
               <div class="kouhu-tip">
                 <b>挑战规则</b>
-                <span>AI 只翻译你明确说出的思路。题面用于读取输入输出和发现遗漏，遗漏项会在提交后揭示。</span>
+                <span>AI 会把你说出的做法翻译成完整可运行的代码，常规框架细节自动补全；真正没有说到的算法步骤或分支不会替你决定，提交后会在复盘里揭示。</span>
               </div>
               <div class="kouhu-status" id="kouhuStatus" role="status">等待口述</div>
             </section>
@@ -391,12 +392,28 @@
               </div>
             </div>
             <div class="settings-row">
-              <label></label>
-              <div style="display:flex;gap:8px">
-                <button class="btn btn-ghost btn-sm" id="btnOpacityReset" type="button" title="恢复默认主题与 100% 不透明">恢复默认</button>
+              <label>自定义背景</label>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <input type="file" id="bgImageInput" accept="image/*" hidden>
+                <button class="btn btn-ghost btn-sm" id="btnBgImagePick" type="button" title="选择一张本机图片作为界面背景（自动压缩后保存在本地）">选择图片</button>
+                <button class="btn btn-ghost btn-sm" id="btnBgImageClear" type="button" title="清除自定义背景，恢复主题底色" disabled>清除背景</button>
+                <span id="bgImageStatus" style="color:var(--fg3);font-size:12px">未设置</span>
               </div>
             </div>
-            <p style="margin:4px 0 0;color:var(--fg3);font-size:12px;line-height:1.6">透明度滑块调节整个窗口（含标题栏）的透明程度，100% 为完全不透明（纯黑底色）。主题切换即时生效并自动保存。</p>
+            <div class="settings-row" id="bgDimRow" hidden>
+              <label>背景遮罩</label>
+              <div style="display:flex;align-items:center;gap:10px;width:320px">
+                <input type="range" id="bgDimSlider" min="0" max="85" step="1" value="45" style="flex:1">
+                <span id="bgDimValue" style="color:var(--fg2);min-width:40px;text-align:right">45%</span>
+              </div>
+            </div>
+            <div class="settings-row">
+              <label></label>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-ghost btn-sm" id="btnOpacityReset" type="button" title="恢复默认主题、背景与 100% 不透明">恢复默认</button>
+              </div>
+            </div>
+            <p style="margin:4px 0 0;color:var(--fg3);font-size:12px;line-height:1.6">透明度滑块调节整个窗口（含标题栏）的透明程度，100% 为完全不透明（纯黑底色）。主题切换即时生效并自动保存。自定义背景支持本机图片（自动压缩保存在本机浏览器），可调节遮罩深浅保证文字清晰。</p>
           </div>
           <div class="settings-section">
             <h3>评测服务</h3>
@@ -501,7 +518,7 @@
               <b style="color:var(--accent)">Algorithm Training Tool</b> 是一个离线算法训练助手。<br>
               支持 C++、C、Python、Java 四种语言的编译运行和自动评测。<br>
               支持题面翻译、通用语言翻译器和整页界面语言切换（免费引擎或 AI）。<br>
-              口胡挑战会把明确口述严格转换为代码，并由独立审查阻止擅自补全思路。<br>
+              口胡挑战会把口述转换为完整可运行的代码，常规框架细节自动补全，并阻止擅自编造没有说到的算法步骤。<br>
               内置 130+ 道精选算法题，支持用户导入自定义题目；侧栏资料库默认分为「文件笔记」「视频」「题目」三类文件夹，也可继续新建自定义文件夹，爬取题目时可直接指定保存到某个文件夹。<br>
               支持导入 EPUB / PDF / TXT / Markdown / HTML 电子书，内置阅读器可记住阅读进度与字号；支持导入 MP4 / WebM / OGV / MOV 视频并记住播放进度。<br>
               阅读电子书或观看视频时，可点击「🧠 AI 出题」选择页码 / 章节或视频片段，调用已配置的模型生成记忆问答并保存复习进度。<br>
@@ -757,6 +774,8 @@
   <script src="js/rich-text.js" defer></script>
   <script src="js/diagnostics.js" defer></script>
   <script src="js/code-errors.js" defer></script>
+  <script src="js/syntax-highlight.js" defer></script>
+  <script src="js/autocomplete.js" defer></script>
   <script src="js/settings.js" defer></script>
   <script src="js/stats.js" defer></script>
   <script src="js/crawl.js" defer></script>
