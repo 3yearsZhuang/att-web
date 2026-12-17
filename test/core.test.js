@@ -31,7 +31,16 @@ test('core.js 暴露 window.ATTUtil 及全局纯函数', () => {
   const ctx = loadCore();
   const util = ctx.window.ATTUtil;
   assert.ok(util, 'window.ATTUtil 已暴露');
-  for (const key of ['escapeHtml', 'escapeAttr', 'safeJsonParse', 'safeHttpUrl', 'formatTime', 'formatSize', 'showToast', 'toast']) {
+  for (const key of [
+    'escapeHtml',
+    'escapeAttr',
+    'safeJsonParse',
+    'safeHttpUrl',
+    'formatTime',
+    'formatSize',
+    'showToast',
+    'toast',
+  ]) {
     assert.equal(typeof util[key], 'function', `ATTUtil.${key} 应为函数`);
   }
   assert.equal(typeof ctx.escapeHtml, 'function', '全局 escapeHtml 存在');
@@ -85,4 +94,24 @@ test('formatSize 将字节数格式化为人类可读体积', () => {
   assert.equal(formatSize(3 * 1024 * 1024), '3.0 MB');
   assert.equal(formatSize(2 * 1024 * 1024 * 1024), '2.00 GB');
   assert.equal(formatSize('abc'), '0 B');
+});
+
+test('html 模板默认转义插值，raw / 嵌套 html 结果原样输出', () => {
+  const ctx = loadCore();
+  const { html, raw } = ctx;
+  const hostileTitle = 'a" onmouseover="alert(1)';
+  const hostileText = '<img src=x onerror=alert(1)>';
+  assert.equal(
+    String(html`<button title="${hostileTitle}">${hostileText}</button>`),
+    '<button title="a&quot; onmouseover=&quot;alert(1)">&lt;img src=x onerror=alert(1)&gt;</button>',
+  );
+
+  const list = [1, 2, 3].map((n) => html`<li>${n}</li>`);
+  assert.equal(String(html`<ul>${list}</ul>`), '<ul><li>1</li><li>2</li><li>3</li></ul>');
+
+  assert.equal(String(html`<p>${null}${undefined}${false}${0}</p>`), '<p>0</p>');
+  const trusted = raw('<b>受信任</b>');
+  assert.equal(String(html`<div>${trusted}</div>`), '<div><b>受信任</b></div>');
+  const safe = html`<em>${'<x>'}</em>`;
+  assert.equal(String(html`<p>${safe}</p>`), '<p><em>&lt;x&gt;</em></p>');
 });

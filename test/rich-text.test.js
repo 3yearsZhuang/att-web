@@ -10,6 +10,7 @@ const root = path.resolve(__dirname, '..');
 const SCRIPTS = [
   'public/vendor/markdown-it/markdown-it.min.js',
   'public/vendor/katex/katex.min.js',
+  'public/js/core.js',
   'public/js/rich-text.js',
 ];
 
@@ -28,18 +29,20 @@ function createSandbox(files = SCRIPTS) {
 
 test('renders Markdown structure and inline / display LaTeX formulas', () => {
   const { ATTRichText } = createSandbox();
-  const html = ATTRichText.render([
-    '输入两个整数 $a,b$，输出它们的和。',
-    '',
-    '**注意**：',
-    '',
-    '1. 使用 `integer` 会爆掉',
-    '2. 行内代码 `$x$` 不解析',
-    '',
-    '$$\\sum_{i=1}^{n} a_i \\le 10^9$$',
-    '',
-    '- 列表项 \\(x^2\\)',
-  ].join('\n'));
+  const html = ATTRichText.render(
+    [
+      '输入两个整数 $a,b$，输出它们的和。',
+      '',
+      '**注意**：',
+      '',
+      '1. 使用 `integer` 会爆掉',
+      '2. 行内代码 `$x$` 不解析',
+      '',
+      '$$\\sum_{i=1}^{n} a_i \\le 10^9$$',
+      '',
+      '- 列表项 \\(x^2\\)',
+    ].join('\n'),
+  );
 
   assert.match(html, /<strong>注意<\/strong>/);
   assert.match(html, /<ol>/);
@@ -73,7 +76,7 @@ test('keeps currency, code fences and raw HTML safe', () => {
 });
 
 test('falls back to plain text when vendor libraries are unavailable', () => {
-  const { ATTRichText } = createSandbox(['public/js/rich-text.js']);
+  const { ATTRichText } = createSandbox(['public/js/core.js', 'public/js/rich-text.js']);
   const html = ATTRichText.render('第一行 $a$ <b>x</b>\n第二行');
   assert.equal(html, '<p>第一行 $a$ &lt;b&gt;x&lt;/b&gt;<br>第二行</p>');
 });

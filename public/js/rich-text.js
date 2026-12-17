@@ -10,14 +10,8 @@
   let markdownInstance;
   let markdownChecked = false;
 
-  function escapeHtml(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
+  // 复用 core.js 的唯一转义实现（index.html 保证 core.js 先于本文件加载）
+  const { escapeHtml } = root.ATTUtil;
 
   function getMarkdown() {
     if (markdownChecked) return markdownInstance;
@@ -29,8 +23,8 @@
       breaks: true,
       typographer: false,
     });
-    const renderLinkOpen = md.renderer.rules.link_open
-      || ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
+    const renderLinkOpen =
+      md.renderer.rules.link_open || ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
     md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
       tokens[idx].attrSet('target', '_blank');
       tokens[idx].attrSet('rel', 'noopener noreferrer');

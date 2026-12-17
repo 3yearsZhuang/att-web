@@ -16,6 +16,37 @@ function escapeAttr(s) {
   return escapeHtml(s);
 }
 
+// 安全 HTML 模板：html`...` 的插值默认按文本转义，只有 html`...` 返回值与 raw() 包装的受信任 HTML 才原样输出。
+// 数组会被展开（元素逐个转义/保留），null / undefined / boolean 输出空字符串；属性值同样经过转义，可安全用于双引号属性。
+class SafeHtml {
+  constructor(value) {
+    this.value = String(value);
+  }
+
+  toString() {
+    return this.value;
+  }
+}
+
+function raw(value) {
+  return value instanceof SafeHtml ? value : new SafeHtml(value ?? '');
+}
+
+function renderHtmlValue(value) {
+  if (value === null || value === undefined || value === false || value === true) return '';
+  if (value instanceof SafeHtml) return value.value;
+  if (Array.isArray(value)) return value.map(renderHtmlValue).join('');
+  return escapeHtml(value);
+}
+
+function html(strings, ...values) {
+  let result = strings[0];
+  for (let index = 0; index < values.length; index += 1) {
+    result += renderHtmlValue(values[index]) + strings[index + 1];
+  }
+  return new SafeHtml(result);
+}
+
 function safeJsonParse(value, fallback = null) {
   if (value === null || value === undefined || value === '') return fallback;
   try {
@@ -69,6 +100,9 @@ function toast(message, type) {
 window.ATTUtil = Object.freeze({
   escapeHtml,
   escapeAttr,
+  html,
+  raw,
+  SafeHtml,
   safeJsonParse,
   safeHttpUrl,
   formatTime,
