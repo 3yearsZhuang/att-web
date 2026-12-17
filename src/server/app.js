@@ -36,37 +36,38 @@ async function startApplication(overrides = {}) {
   const studyQuiz = overrides.studyQuiz || createStudyQuizService({ llmChat: overrides.llmChat || llm.llmChat });
   evaluator.setTmpDirectory(config.tmpDir);
 
-  const websocket = await startWebSocketServer({
-    ...config,
-    codeforces,
-    evaluator,
-    imageCache,
-    kouhu,
-    llm,
-    logger,
-    luogu,
-    port: config.wsPort,
-    testGenerator,
-    testStore,
-    translator,
+  const http = await startHttpServer({
+    checkForUpdates: (checkOptions) => updateChecker.check(checkOptions),
+    dataDir: config.dataDir,
+    ebookLibrary,
+    host: config.host,
+    imageDirectory: imageCache.directory,
+    port: config.httpPort,
+    publicDir: config.publicDir,
+    studyQuiz,
+    version: config.version,
+    videoLibrary,
   });
 
-  let http;
+  let websocket;
   try {
-    http = await startHttpServer({
-      checkForUpdates: (checkOptions) => updateChecker.check(checkOptions),
-      dataDir: config.dataDir,
-      ebookLibrary,
-      host: config.host,
-      imageDirectory: imageCache.directory,
-      port: config.httpPort,
-      publicDir: config.publicDir,
-      studyQuiz,
-      version: config.version,
-      videoLibrary,
+    websocket = await startWebSocketServer({
+      ...config,
+      codeforces,
+      evaluator,
+      imageCache,
+      httpPort: http.port,
+      kouhu,
+      llm,
+      logger,
+      luogu,
+      port: config.wsPort,
+      testGenerator,
+      testStore,
+      translator,
     });
   } catch (error) {
-    await websocket.close();
+    await http.close();
     throw error;
   }
 

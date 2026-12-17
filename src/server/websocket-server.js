@@ -2,6 +2,9 @@
 
 const { WebSocketServer } = require('ws');
 const { handleMessage } = require('./websocket-handler');
+const { isAllowedHostHeader, isAllowedWsOrigin } = require('./utils/request-origin');
+
+const MAX_WS_PAYLOAD_BYTES = 16 * 1024 * 1024;
 
 function send(socket, payload) {
   if (socket.readyState === 1) socket.send(JSON.stringify(payload));
@@ -10,7 +13,30 @@ function send(socket, payload) {
 function startWebSocketServer(options) {
   const clients = new Map();
   let clientId = 0;
-  const wss = new WebSocketServer({ host: options.host, port: options.port });
+  const wss = new WebSocketServer({
+    host: options.host,
+    port: options.port,
+    maxPayload: MAX_WS_PAYLOAD_BYTES,
+    // 防止任意网页通过跨站 WebSocket 连接本机服务（可触发评测/执行本地代码）
+    verifyClient(info, callback) {
+      try {
+        const hostHeader = info.req?.headers?.host || '';
+        const hostOk = isAllowedHostHeader(hostHeader, options.host);
+        const originOk = isAllowedWsOrigin(info.origin, {
+          httpPort: options.httpPort,
+          boundHost: options.host,
+        });
+        if (!hostOk || !originOk) {
+          options.logger?.warn?.('[ATT] Rejected WebSocket handshake from untrusted origin');
+          callback(false, 403, 'Forbidden');
+          return;
+        }
+        callback(true);
+      } catch {
+        callback(false, 403, 'Forbidden');
+      }
+    },
+  });
 
   wss.on('connection', (socket) => {
     const id = ++clientId;

@@ -11,6 +11,7 @@ const MAX_CHAPTER_HTML = 2 * 1024 * 1024;
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 const MAX_ASSET_COUNT = 800;
 const MAX_ASSET_TOTAL_BYTES = 120 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 5000;
 const MAX_ZIP_ENTRY_BYTES = 64 * 1024 * 1024;
 const MAX_ZIP_TOTAL_BYTES = 300 * 1024 * 1024;
 const MAX_PDF_PAGES = 4000;
@@ -374,6 +375,9 @@ function parseEpub(buffer, id) {
     throw new EbookError('EPUB 文件损坏或不是有效的压缩包');
   }
   const entries = zip.getEntries();
+  if (entries.length > MAX_ZIP_ENTRIES) {
+    throw new EbookError('EPUB 中包含过多文件，无法导入', 413);
+  }
   const zipEntries = new Map();
   let totalUncompressed = 0;
   for (const entry of entries) {
@@ -474,6 +478,7 @@ function parseEpub(buffer, id) {
     } catch {
       continue;
     }
+    if (raw.length > MAX_ZIP_ENTRY_BYTES) continue;
     let body = extractBody(raw);
     // 部分 EPUB 使用 SVG image 标签承载插图
     body = body.replace(/<image\b([^>]*)\/?>/gi, (whole, attrsRaw) => {

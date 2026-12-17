@@ -6,8 +6,20 @@ function send(socket, payload) {
   }
 }
 
+const MAX_SOURCE_CODE_LENGTH = 2 * 1024 * 1024;
+const MAX_TEST_CASES = 500;
+const MAX_BATCH_INPUTS = 500;
+
+function validateSourceCode(sourceCode) {
+  if (typeof sourceCode !== 'string') throw new Error('缺少源代码');
+  if (sourceCode.length > MAX_SOURCE_CODE_LENGTH) throw new Error('源代码过长（最多 2MB）');
+}
+
 async function handleMessage(message, socket, services, socketLLMConfig) {
   const { evaluator, kouhu, llm, logger, translator } = services;
+  if (!message || typeof message !== 'object' || Array.isArray(message) || typeof message.type !== 'string') {
+    throw new Error('无效的请求消息');
+  }
 
   switch (message.type) {
     case 'ping':
@@ -76,6 +88,10 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
       if (!message.problem || typeof message.problem !== 'object') {
         throw new Error('缺少题目信息');
       }
+      validateSourceCode(message.sourceCode);
+      if (Array.isArray(message.problem.tests) && message.problem.tests.length > MAX_TEST_CASES) {
+        throw new Error(`测试用例数量过多（最多 ${MAX_TEST_CASES} 组）`);
+      }
       const localTests = services.testStore.loadLocalTests(message.problem.id);
       const problem = localTests ? { ...message.problem, tests: localTests } : message.problem;
       logger.info?.(`[ATT] Judge: ${problem.title} (${message.language})${localTests ? ` [local testdata: ${localTests.length} cases]` : ''}`);
@@ -90,6 +106,7 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
     }
 
     case 'run': {
+      validateSourceCode(message.sourceCode);
       logger.info?.(`[ATT] Run (${message.language})`);
       const result = await evaluator.withCompiledProgram(
         message.language,
@@ -102,6 +119,8 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
 
     case 'run-batch': {
       if (!Array.isArray(message.inputs)) throw new Error('样例输入必须是数组');
+      if (message.inputs.length > MAX_BATCH_INPUTS) throw new Error(`样例数量过多（最多 ${MAX_BATCH_INPUTS} 个）`);
+      validateSourceCode(message.sourceCode);
       logger.info?.(`[ATT] Run-batch (${message.language}, ${message.inputs.length} inputs)`);
       const result = await evaluator.handleRunBatch(message.language, message.sourceCode, message.inputs);
       send(socket, {
@@ -113,6 +132,7 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
     }
 
     case 'compile': {
+      validateSourceCode(message.sourceCode);
       logger.info?.(`[ATT] Compile (${message.language})`);
       const result = await evaluator.withCompiledProgram(message.language, message.sourceCode);
       send(socket, { type: 'compile-result', id: message.id, ...result });

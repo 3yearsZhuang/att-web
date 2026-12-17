@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
 
 const { startApplication } = require('../server/app');
 
@@ -28,6 +28,33 @@ function setUpdateState(patch) {
 
 function errorMessage(error) {
   return String(error?.message || error || '未知错误');
+}
+
+// 仅允许来自本地应用页面（同源主窗口/面板窗口）的 IPC 调用
+function isTrustedSender(event, { mainOnly = false } = {}) {
+  if (!application || !event || !event.sender) return false;
+  if (mainOnly && (!mainWindow || event.sender !== mainWindow.webContents)) return false;
+  try {
+    const frame = event.senderFrame;
+    if (!frame) return false;
+    if (event.sender.mainFrame && frame !== event.sender.mainFrame) return false;
+    return new URL(frame.url).origin === new URL(application.urls.http).origin;
+  } catch {
+    return false;
+  }
+}
+
+function setupSessionSecurity() {
+  // 默认拒绝网页权限请求，仅保留复制剪贴板与全屏所需的权限
+  const allowedPermissions = new Set(['clipboard-sanitized-write', 'clipboard-write', 'fullscreen']);
+  try {
+    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+      callback(allowedPermissions.has(permission));
+    });
+    session.defaultSession.setPermissionCheckHandler((_webContents, permission) => allowedPermissions.has(permission));
+  } catch {
+    // 某些平台或测试环境下权限 API 可能不可用
+  }
 }
 
 function copyFileIfMissing(source, destination) {
@@ -63,8 +90,21 @@ function prepareUserData() {
 }
 
 function openExternalUrl(url) {
-  if (/^https?:\/\//i.test(url)) {
-    shell.openExternal(url);
+  try {
+    const parsed = new URL(String(url));
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      shell.openExternal(parsed.toString());
+    }
+  } catch {
+    // 忽略非法 URL
+  }
+}
+
+function isSameOriginUrl(targetUrl, windowOrigin) {
+  try {
+    return new URL(String(targetUrl)).origin === windowOrigin;
+  } catch {
+    return false;
   }
 }
 
@@ -87,6 +127,10 @@ function createMainWindow(url) {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      nodeIntegrationInWorker: false,
+      webviewTag: false,
+      allowRunningInsecureContent: false,
       preload: path.join(__dirname, 'preload.js'),
       sandbox: true,
     },
@@ -115,7 +159,7 @@ function createMainWindow(url) {
     return { action: 'deny' };
   });
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
-    if (new URL(targetUrl).origin !== windowOrigin) {
+    if (!isSameOriginUrl(targetUrl, windowOrigin)) {
       event.preventDefault();
       openExternalUrl(targetUrl);
     }
@@ -155,6 +199,10 @@ function createPanelWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      nodeIntegrationInWorker: false,
+      webviewTag: false,
+      allowRunningInsecureContent: false,
       preload: path.join(__dirname, 'preload.js'),
       sandbox: true,
     },
@@ -171,7 +219,7 @@ function createPanelWindow() {
     return { action: 'deny' };
   });
   panelWindow.webContents.on('will-navigate', (event, targetUrl) => {
-    if (new URL(targetUrl).origin !== windowOrigin) {
+    if (!isSameOriginUrl(targetUrl, windowOrigin)) {
       event.preventDefault();
       openExternalUrl(targetUrl);
     }
@@ -188,19 +236,24 @@ function createPanelWindow() {
 }
 
 function registerPanelIpc() {
-  ipcMain.handle('att:panel-open', () => {
+  ipcMain.handle('att:panel-open', (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return { ok: false };
     createPanelWindow();
     return { ok: true };
   });
-  ipcMain.handle('att:panel-close', () => {
+  ipcMain.handle('att:panel-close', (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return { ok: false };
     if (panelWindow && !panelWindow.isDestroyed()) panelWindow.close();
     return { ok: true };
   });
-  ipcMain.handle('att:panel-is-open', () => {
+  ipcMain.handle('att:panel-is-open', (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return false;
     return Boolean(panelWindow && !panelWindow.isDestroyed());
   });
   // 主窗口 → 面板窗口：推送渲染好的面板内容
-  ipcMain.on('att:panel-sync', (_event, payload) => {
+  ipcMain.on('att:panel-sync', (event, payload) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return;
+    if (!payload || typeof payload !== 'object') return;
     if (!panelWindow || panelWindow.isDestroyed()) return;
     if (panelWindow.webContents.isDestroyed()) return;
     panelWindow.webContents.send('att:panel-render', payload);
@@ -208,23 +261,30 @@ function registerPanelIpc() {
 }
 
 function registerWindowIpc() {
-  ipcMain.handle('att:window-minimize', () => {
+  ipcMain.handle('att:window-minimize', (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return false;
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+    return true;
   });
-  ipcMain.handle('att:window-toggle-maximize', () => {
+  ipcMain.handle('att:window-toggle-maximize', (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return false;
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     if (mainWindow.isMaximized()) mainWindow.unmaximize();
     else mainWindow.maximize();
     return mainWindow.isMaximized();
   });
-  ipcMain.handle('att:window-close', () => {
+  ipcMain.handle('att:window-close', (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return false;
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+    return true;
   });
-  ipcMain.handle('att:window-is-maximized', () => {
+  ipcMain.handle('att:window-is-maximized', (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return false;
     return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized());
   });
   // 窗口透明度调节（0.3 ~ 1.0），同时作用于主窗口与面板窗口
-  ipcMain.handle('att:window-set-opacity', (_event, opacity) => {
+  ipcMain.handle('att:window-set-opacity', (event, opacity) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return false;
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     const value = Number(opacity);
     if (!Number.isFinite(value)) return false;
@@ -236,12 +296,17 @@ function registerWindowIpc() {
 }
 
 function registerUpdaterIpc() {
-  ipcMain.handle('att:update-get-state', () => updateState);
-  ipcMain.handle('att:update-check', async () => {
+  ipcMain.handle('att:update-get-state', (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return { status: 'error', message: '无权访问' };
+    return updateState;
+  });
+  ipcMain.handle('att:update-check', async (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return { status: 'error', message: '无权访问' };
     await checkForUpdates();
     return updateState;
   });
-  ipcMain.handle('att:update-install', () => {
+  ipcMain.handle('att:update-install', (event) => {
+    if (!isTrustedSender(event, { mainOnly: true })) return { ok: false, error: '无权操作' };
     if (!autoUpdater || updateState.status !== 'ready') {
       return { ok: false, error: '更新尚未下载完成，请稍候' };
     }
@@ -336,6 +401,7 @@ function setupAutoUpdater() {
 
 async function bootstrap() {
   const dataDir = prepareUserData();
+  setupSessionSecurity();
   application = await startApplication({
     dataDir,
     host: '127.0.0.1',
@@ -380,6 +446,11 @@ app.on('activate', () => {
   if (!mainWindow && application) {
     createMainWindow(application.urls.http);
   }
+});
+
+app.on('web-contents-created', (_event, contents) => {
+  // 禁止任何页面挂载 <webview> 绕过窗口安全策略
+  contents.on('will-attach-webview', (event) => event.preventDefault());
 });
 
 app.on('window-all-closed', () => app.quit());

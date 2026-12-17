@@ -47,8 +47,12 @@ function normalizeLuoguFields(problemData, fullPid) {
 }
 
 async function crawlLuoguSingle(pid) {
-    const cleanPid = pid.replace(/^[PU]\d+/, (m) => m.replace(/^[PU]/, ''));
-    const prefix = pid.match(/^[PU]/) ? pid[0] : 'P';
+    const normalizedPid = String(pid ?? '').trim().toUpperCase();
+    if (!/^[PU]?\d{1,10}$/.test(normalizedPid)) {
+        throw new Error('洛谷题号格式无效，示例：P1000');
+    }
+    const cleanPid = normalizedPid.replace(/^[PU]\d+/, (m) => m.replace(/^[PU]/, ''));
+    const prefix = normalizedPid.match(/^[PU]/) ? normalizedPid[0] : 'P';
     const fullPid = prefix + cleanPid;
     
     // 洛谷需要 cookie 才能通过 302 重定向
@@ -142,10 +146,14 @@ async function crawlLuoguSingle(pid) {
 }
 
 async function crawlLuoguProblemSet(psId) {
+    const normalizedId = String(psId ?? '').trim();
+    if (!/^\d{1,10}$/.test(normalizedId)) {
+        throw new Error('洛谷题单 ID 格式无效，请输入纯数字题单 ID');
+    }
     // 爬取题单
     const results = [];
     try {
-        const resp = await fetch(`${LG_BASE}/problemSet/${psId}?_allowApi`);
+        const resp = await fetch(`${LG_BASE}/problemSet/${normalizedId}?_allowApi`);
         if (resp.status === 200) {
             try {
                 const data = JSON.parse(resp.data);

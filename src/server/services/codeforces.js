@@ -182,6 +182,11 @@ async function crawlCodeforcesSingle(url, options = {}) {
 }
 
 async function crawlCodeforcesContest(contestId, options = {}) {
+  const normalizedContestId = String(contestId ?? '').trim();
+  if (!/^\d{1,10}$/.test(normalizedContestId)) {
+    throw new Error('Codeforces 比赛 ID 格式无效，请输入纯数字');
+  }
+  contestId = normalizedContestId;
   const problems = Array.isArray(options.problems)
     ? options.problems
     : await loadAllProblems(options.fetchJsonImpl || fetchJSON);

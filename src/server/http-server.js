@@ -7,6 +7,21 @@ const path = require('node:path');
 const { IMAGE_FILE_PATTERN, ROUTE_PREFIX } = require('./services/problem-images');
 const { StudyQuizError, extractEbookMaterial, extractVideoMaterial } = require('./services/study-quiz');
 const { VideoError, parseRangeHeader } = require('./services/videos');
+const { isAllowedHostHeader, isTrustedBrowserRequest } = require('./utils/request-origin');
+
+// 全局安全响应头：禁止被第三方站点 iframe 嵌入（防点击劫持），并收紧可连接来源。
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: http: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' ws: wss:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 
 const MIME_TYPES = {
   '.avif': 'image/avif',
@@ -373,12 +388,37 @@ function startHttpServer(options) {
   const problemFile = path.resolve(options.dataDir, 'problems.json');
   const imageDirectory = path.resolve(options.imageDirectory || path.join(options.dataDir, 'problem-images'));
   const server = http.createServer((request, response) => {
+    const hostHeader = request.headers.host;
+    // 防 DNS 重绑定：Host 必须是本机回环 / 配置绑定地址
+    if (!isAllowedHostHeader(hostHeader, options.host)) {
+      response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Forbidden');
+      return;
+    }
+    response.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+    response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    response.setHeader('Referrer-Policy', 'no-referrer');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('X-Frame-Options', 'DENY');
+
     let requestUrl;
     try {
       requestUrl = new URL(request.url, 'http://127.0.0.1');
     } catch {
       response.writeHead(400);
       response.end('Bad Request');
+      return;
+    }
+
+    // 防 CSRF / 跨站调用：状态变更请求与全部 API 只接受同源浏览器或本地无 Origin 客户端
+    const isMutation = request.method !== 'GET' && request.method !== 'HEAD';
+    const isApiRequest = requestUrl.pathname === '/api'
+      || requestUrl.pathname.startsWith('/api/')
+      || requestUrl.pathname === '/problems.json'
+      || requestUrl.pathname === '/health';
+    if ((isMutation || isApiRequest) && !isTrustedBrowserRequest(request, hostHeader)) {
+      response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Forbidden');
       return;
     }
 
@@ -489,17 +529,7 @@ function startHttpServer(options) {
           ? 'public, max-age=31536000, immutable'
           : isDocument || isProblemsFile ? 'no-cache' : 'public, max-age=3600',
         'Content-Length': stats.size,
-        'Content-Security-Policy': [
-          "default-src 'self'",
-          "script-src 'self'",
-          "style-src 'self' 'unsafe-inline'",
-          "img-src 'self' data: http: https:",
-          "font-src 'self' data:",
-          "connect-src 'self' ws: wss: http: https:",
-        ].join('; '),
         'Content-Type': MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-        'Referrer-Policy': 'no-referrer',
-        'X-Content-Type-Options': 'nosniff',
       });
       if (request.method === 'HEAD') {
         response.end();

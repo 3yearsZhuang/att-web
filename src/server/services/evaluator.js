@@ -120,6 +120,9 @@ async function withCompiledProgram(language, sourceCode, execute) {
     if (typeof sourceCode !== 'string') {
         return { error: '缺少源代码', stage: 'compile', compiled: false };
     }
+    if (sourceCode.length > 2 * 1024 * 1024) {
+        return { error: '源代码过长（最多 2MB）', stage: 'compile', compiled: false };
+    }
     const lang = LANGUAGES[language];
     const cwd = await fs.promises.mkdtemp(path.join(TMP_DIR, 'run-'));
     try {
