@@ -1,6 +1,7 @@
 node_modules/
 .temp/
 release/
+release-v*/
 dist/
 out/
 coverage/
