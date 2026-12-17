@@ -172,7 +172,7 @@ npm start
 
 纯本地练习依靠两套用例区分样例调试与提交判定。选题时会为提交保留一份原始用例快照，因此更改可见样例的期望输出只会影响「运行」。生成 AI 数据后，提交优先使用落盘文件中的完整用例。
 
-服务端为每次评测创建临时工作目录，同一批次编译一次，再顺序运行用例，完成后清理产物。Python 的编译阶段执行语法检查。编译限时 **15 秒**，单组运行限时 **5 秒**。通过判定要求进程正常退出、未超时，且实际输出与期望输出在统一换行并去除首尾空白后完全一致。题面显示的时间和内存字段用于题目信息展示，当前服务使用上述固定超时。
+服务端为每次评测创建临时工作目录，同一批次编译一次，再顺序运行用例，完成后清理产物。Python 的编译阶段执行语法检查。编译限时 **15 秒**；单组运行默认限时 **5 秒**，提交和样例运行会读取题目声明的 `time_limit`（毫秒）与 `memory_limit`（MB），并分别限制在 200ms–15s 与 64–2048MB。POSIX 下会用 `ulimit` 限制用户程序的 CPU 时间与单文件写入大小，在支持 `RLIMIT_AS` 的系统（如 Linux）上再按内存限制虚拟地址空间，Java 改用 `-Xmx` 限制堆；macOS 不支持该虚拟内存限制，Windows 只依赖墙钟超时与进程树清理。通过判定要求进程正常退出、未超时，且实际输出与期望输出在统一换行并去除首尾空白后完全一致。上述限制只是防止误用的**尽力而为**护栏，并不是安全沙箱：用户代码仍以启动服务的系统账号权限运行，请只执行可信代码。
 
 ## AI 造数据
 
@@ -210,7 +210,7 @@ AI 造数据的入口只在「爬取」页：爬取的单题没有自带样例�
 
 ### 组件与数据
 
-`public/` 使用原生 HTML、CSS 和 JavaScript。模块划分、桌面数据目录及安全边界见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。前端公共工具（HTML 转义、时长/体积格式化、安全 JSON 解析、Toast 提示等）集中在 `public/js/core.js`（暴露 `window.ATTUtil`），最先加载供各模块复用；`app.js` 负责应用主控制器与做题 / 评测，学习热力图与倒计时拆分到 `public/js/stats.js`，爬取与 AI 造数据拆分到 `public/js/crawl.js`，设置页（代码模板、LLM 接口、导入导出与重置）拆分到 `public/js/settings.js`。题面 Markdown 与 LaTeX 由 `public/js/rich-text.js` 调用 `public/vendor/` 下的 markdown-it 和 KaTeX 渲染，来源版本与许可见 [public/vendor/README.md](./public/vendor/README.md)；两个库缺失时自动退回纯文本。代码报错由 `public/js/diagnostics.js` 解析 g++/gcc、javac、Python 的编译与运行时报错，`public/js/code-errors.js` 负责在编辑器上绘制行高亮、波浪线并支持点击定位。视频播放器由 `public/js/video-player.js` 实现，服务端存储与 Range 解析位于 `src/server/services/videos.js`；学习热力图与倒计时由 `public/js/stats.js` 实现（数据保存在 `att-activity-v1` / `att-heatmap-metric` / `att-countdowns-v1`）；AI 记忆问答由 `public/js/study-quiz.js` 与服务端 `src/server/services/study-quiz.js` 实现（问答保存在 `att-quiz-v1`，`src/server/services/llm.js` 负责在 Chat Completions / Responses / Anthropic Messages 间转换文字与图片消息块）。版本更新检查由 `src/server/services/update-checker.js` 提供 `GET /api/update-check`（`force=1` 强制刷新，默认走 10 分钟缓存），`public/js/update-check.js` 负责定时轮询、更新弹窗和提示；桌面安装版还通过 `src/desktop/main.js` 与 `preload.js` 接入 `electron-updater` 自动下载，并在弹窗中提供「立即重启更新」。
+`public/` 使用原生 HTML、CSS 和 JavaScript。模块划分、桌面数据目录及安全边界见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)。前端公共工具（HTML 转义、`html` 自动转义模板、时长/体积格式化、安全 JSON 解析、Toast 提示等）集中在 `public/js/core.js`（暴露 `window.ATTUtil`），最先加载供各模块复用；`app.js` 已按职责拆分为 `app-state.js`（共享状态）、`app-store.js`（本地持久化）、`app-render.js`（HTML 渲染，动态拼装统一使用默认转义的 `html` 模板）、`app-eval.js`（WebSocket 与判题）、`app-layout.js`（侧栏 / 标题栏 / 分栏拖动 / 面板浮窗）和 `app.js`（启动与事件编排）。学习热力图与倒计时拆分到 `public/js/stats.js`，爬取与 AI 造数据拆分到 `public/js/crawl.js`，设置页（代码模板、LLM 接口、导入导出与重置）拆分到 `public/js/settings.js`。题面 Markdown 与 LaTeX 由 `public/js/rich-text.js` 调用 `public/vendor/` 下的 markdown-it 和 KaTeX 渲染，来源版本与许可见 [public/vendor/README.md](./public/vendor/README.md)；两个库缺失时自动退回纯文本。代码报错由 `public/js/diagnostics.js` 解析 g++/gcc、javac、Python 的编译与运行时报错，`public/js/code-errors.js` 负责在编辑器上绘制行高亮、波浪线并支持点击定位。视频播放器由 `public/js/video-player.js` 实现，服务端存储与 Range 解析位于 `src/server/services/videos.js`；学习热力图与倒计时由 `public/js/stats.js` 实现（数据保存在 `att-activity-v1` / `att-heatmap-metric` / `att-countdowns-v1`）；AI 记忆问答由 `public/js/study-quiz.js` 与服务端 `src/server/services/study-quiz.js` 实现（问答保存在 `att-quiz-v1`，`src/server/services/llm.js` 负责在 Chat Completions / Responses / Anthropic Messages 间转换文字与图片消息块）。版本更新检查由 `src/server/services/update-checker.js` 提供 `GET /api/update-check`（`force=1` 强制刷新，默认走 10 分钟缓存），`public/js/update-check.js` 负责定时轮询、更新弹窗和提示；桌面安装版还通过 `src/desktop/main.js` 与 `preload.js` 接入 `electron-updater` 自动下载，并在弹窗中提供「立即重启更新」。
 
 ```text
 浏览器 ── HTTP 9877 ──────► src/server ──► public/、data/problems.json
@@ -243,7 +243,7 @@ AI 造数据的入口只在「爬取」页：爬取的单题没有自带样例�
 
 已保存的 API Key 以明文写入浏览器本地存储，经 WebSocket 发送给评测服务，再由评测服务用它向所配置的模型端点认证。AI 造数据发送题面、约束及最多三组原始样例。口胡挑战发送净化后的题面、最多两组可见样例、目标语言和用户口述，不会发送隐藏测试。AI 记忆问答在生成电子书问答时只发送所选页 / 章节提取出的文字（最多约 1 万字），生成视频问答时发送所选时间段抽取的至多 8 张画面（base64 JPEG）与用户填写的补充文字；不会发送未选中的内容或原始文件。题面翻译与界面翻译在 AI 引擎下会把题面字段或界面文案发送给所配置的模型；免费引擎会把对应文本发送给 Bing / Google 公共翻译接口。爬题自动翻译只发送识别为外语的题面字段，测试用例不参与翻译。评测时，源码通过 WebSocket 交给本机服务执行。
 
-评测使用启动服务的系统账号权限，HTTP 和 WebSocket 默认监听所有网络接口。请在本机运行可信代码，并通过防火墙限制其他设备对两个端口的访问。题面里的 Markdown 图片可能加载外部 `http(s)` 地址（爬取时已下载成功的本地缓存图片除外），只应导入来源可信的题库。电子书导入接口只接受 EPUB / PDF / TXT / Markdown / HTML，会清理正文中的脚本和危险链接；视频上传接口只接受 MP4 / M4V / WebM / OGV / OGG / MOV，单文件上限 2 GB，播放流只读取 `data/videos/` 中索引记录的文件；上传接口没有登录校验，请只在可信的本机网络中使用，不要将服务直接暴露到公网。
+评测使用启动服务的系统账号权限（默认只监听 `127.0.0.1`；评测器的超时、内存与文件写入限制只是尽力而为的资源护栏，不能隔离文件系统和网络）。请在本机运行可信代码；如果通过 `ATT_HOST` 改为监听其他地址，请使用防火墙限制访问，不要直接暴露到公网。题面里的 Markdown 图片可能加载外部 `http(s)` 地址（爬取时已下载成功的本地缓存图片除外），只应导入来源可信的题库。电子书导入接口只接受 EPUB / PDF / TXT / Markdown / HTML，会清理正文中的脚本和危险链接；视频上传接口只接受 MP4 / M4V / WebM / OGV / OGG / MOV，单文件上限 2 GB，播放流只读取 `data/videos/` 中索引记录的文件；上传接口没有登录校验，请只在可信的本机网络中使用，不要将服务直接暴露到公网。
 
 ### 电子书 HTTP 接口
 
@@ -312,7 +312,7 @@ print(sum(map(int, input().split())))
 
 把第一组可见样例的期望输出改成 `999`。再次「运行」应为 `2 / 3`，再次「提交」应为 `3 / 3`。刷新后检查修改的样例和代码草稿是否保留。这个流程可同时验证连接、语言工具链、样例保存和提交用例的来源。
 
-修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式、翻译服务、报错解析、更新检查、电子书解析/接口、视频存储/流式接口、AI 记忆问答（范围提取、多模态消息转换、问答解析、接口校验）及 Python 判题回归测试。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
+修改代码后可运行 `npm run verify`。它会检查所有 JavaScript 文件、题库完整性、口胡 Skill 结构和构建资源清单，并执行测试用例解析、数据持久化、HTTP/WebSocket、口胡模式、翻译服务、报错解析、更新检查、电子书解析/接口、视频存储/流式接口、AI 记忆问答（范围提取、多模态消息转换、问答解析、接口校验）及 Python 判题回归测试。完整的代码风格门禁需要开发依赖（`ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` 可跳过 Electron 二进制下载）：`npm run lint` 运行 ESLint，`npm run format:check` 检查 Prettier 格式，`npm run format` 可自动格式化。修改 Skill 后还可以使用 `skill-creator` 附带的 `quick_validate.py` 校验目录。
 
 所有改动请走分支加 Pull Request 合入 `main`，提交信息、验证要求和分支保护见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 

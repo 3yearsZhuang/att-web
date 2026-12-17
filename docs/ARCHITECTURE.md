@@ -37,12 +37,17 @@ ATT 有两种共享同一套服务端代码的运行形态。
 
 ## 前端模块
 
-前端使用原生 HTML、CSS 和 JavaScript，按功能拆分为多个顶层脚本（共享全局词法作用域，按依赖顺序加载）。公共工具集中在 `public/js/core.js`（最先加载，暴露 `window.ATTUtil` 与全局 `escapeHtml` / `formatTime` / `formatSize` / `safeJsonParse` / `safeHttpUrl` / `showToast`），其余模块通过 `window.ATTUtil.*` 复用，避免重复实现。各模块通过 `window.ATT` 暴露的桥接方法访问当前题目、模型配置、WebSocket 消息发送和提示能力，避免直接耦合 `app.js` 内部状态。
+前端使用原生 HTML、CSS 和 JavaScript，按功能拆分为多个顶层脚本（仍是无需构建的经典脚本，共享全局词法作用域，按依赖顺序加载；完整 ES Module 迁移可后续渐进完成）。公共工具集中在 `public/js/core.js`（最先加载，暴露 `window.ATTUtil` 与全局 `escapeHtml` / `html` / `raw` / `formatTime` / `formatSize` / `safeJsonParse` / `safeHttpUrl` / `showToast`）。`html` 是默认转义的安全模板标签：插值统一按 HTML 文本转义，数组展开，仅 `html` 返回值与 `raw()` 包装的受信任 HTML（如题面 Markdown/LaTeX 渲染结果）原样输出；`app-render.js` 的全部动态拼装已迁移到该模板，其他模块继续使用 `escapeHtml`，后续可逐步收敛。各模块通过 `window.ATT` 暴露的桥接方法访问当前题目、模型配置、WebSocket 消息发送和提示能力，避免直接耦合 `app.js` 内部状态。
 
 | 模块 | 职责 |
 | --- | --- |
-| `core.js` | 公共工具（HTML 转义、格式化、安全 JSON 解析、Toast 提示） |
-| `app.js` | 应用主控制器、做题与评测、状态管理 |
+| `core.js` | 公共工具（HTML 转义、`html` / `raw` 安全模板、格式化、安全 JSON 解析、Toast 提示） |
+| `app-state.js` | 应用共享状态（题目、草稿、判题结果、待处理请求、进度等） |
+| `app-store.js` | 本地持久化（代码草稿、判题测试集、自定义样例、提交记录、导入题目） |
+| `app-render.js` | 题目列表、题面、判题结果、报错面板、样例与提交记录渲染（统一使用 `html` 模板） |
+| `app-eval.js` | WebSocket 连接、提交 / 运行 / 编译、判题消息处理与 AC/WA/TLE/CE/RE 判定 |
+| `app-layout.js` | 侧栏抽屉、无边框标题栏、快捷键、三栏拖动、面板浮窗 / 独立窗口 |
+| `app.js` | 启动初始化、选题与面板联动、事件编排与 `window.ATT` 桥接 |
 | `rich-text.js` | 题面 Markdown / LaTeX 渲染 |
 | `diagnostics.js` / `code-errors.js` | 编译/运行报错解析与编辑器行内标注 |
 | `settings.js` | 代码模板、LLM 接口配置、题库导入导出、进度重置 |
@@ -227,5 +232,5 @@ ATT 有两种共享同一套服务端代码的运行形态。
 - API Key 保存在 Chromium 的本地站点存储中。它不会被写入项目文件，但会以明文形式留在当前用户配置目录。
 - 口胡服务仅向模型发送公开题面、最多两组可见样例、目标语言和用户口述，不会发送隐藏测试数据。
 - 题面翻译与界面翻译使用 AI 引擎时会向所配置的模型发送题面字段或界面文案；使用免费引擎时会把这些文本发送给 Bing / Google 公共翻译接口。爬题自动翻译只发送识别为外语的题面字段，测试用例不参与翻译。
-- 用户源码以启动软件的系统账号运行。只应执行可信代码。
+- 用户源码以启动软件的系统账号运行。`src/server/services/evaluator.js` 只提供尽力而为的资源护栏：全平台的墙钟超时与 2MB 输出截断；编译 15 秒；单组运行采用题目 `time_limit`（200ms–15s，缺省 5 秒）与 `memory_limit`（64–2048MB）；POSIX 下通过 `/bin/sh` 的 `ulimit -t` / `ulimit -f` 限制 CPU 时间与单文件写入，在支持 `RLIMIT_AS` 的系统上限制虚拟地址空间（Java 改用 `-Xmx`），Windows 仅依赖超时与 `taskkill /T`。这些限制不是安全沙箱，无法隔离文件系统与网络访问，只应执行可信代码。
 - 更新检查只由服务端请求 GitHub 的公开接口（可附带 `GITHUB_TOKEN`），不上传任何本地数据；版本号、更新说明和下载链接均来自 GitHub API，前端用 `textContent` 或富文本渲染器展示，外链通过新窗口打开。

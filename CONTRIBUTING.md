@@ -44,12 +44,16 @@ git switch -c <类型>/<简短说明>
 
 ## 3. 本地验证
 
+运行应用只需要运行时依赖（`npm ci --omit=dev`）。提交前请安装开发依赖（`ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` 可跳过 Electron 二进制下载）并执行：
+
 ```bash
-npm ci --omit=dev
 npm run verify
+npm run lint
+npm run format:check
 ```
 
 - `npm run verify` 会依次执行 `scripts/check.js`（全部 JS 语法、必需资源文件、题库完整性与口胡 Skill 结构）和 `npm test`。
+- `npm run lint` 运行 ESLint（flat config），`npm run format:check` 检查 Prettier 格式；提交前可先运行 `npm run format` 自动格式化（当前格式范围包含 JS / JSON / YAML，不含厂商目录、HTML、CSS 与 Markdown 文档）。
 - 改了界面：在浏览器中或启动桌面端实际点一遍相关路径，再补一个针对新交互的 DOM 冒烟测试（可参考 `test/` 中的现有用例）。
 - 改了服务端消息协议：补 WebSocket 集成测试，并同步更新 `README.md` 的「WebSocket 消息」表格。
 - 改了爬题、翻译等需要外网的逻辑：至少保证不联网时也有明确报错或降级，不要在测试里依赖真实外网。
