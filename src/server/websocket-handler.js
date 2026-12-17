@@ -94,7 +94,9 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
       }
       const localTests = services.testStore.loadLocalTests(message.problem.id);
       const problem = localTests ? { ...message.problem, tests: localTests } : message.problem;
-      logger.info?.(`[ATT] Judge: ${problem.title} (${message.language})${localTests ? ` [local testdata: ${localTests.length} cases]` : ''}`);
+      logger.info?.(
+        `[ATT] Judge: ${problem.title} (${message.language})${localTests ? ` [local testdata: ${localTests.length} cases]` : ''}`,
+      );
       const result = await evaluator.handleJudge(problem, message.language, message.sourceCode);
       send(socket, {
         type: 'judge-result',
@@ -112,6 +114,7 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
         message.language,
         message.sourceCode,
         (run) => run(message.input),
+        { timeoutMs: message.timeLimitMs, memoryLimitMB: message.memoryLimitMb },
       );
       send(socket, { type: 'run-result', id: message.id, slotIndex: message.slotIndex ?? 0, ...result });
       return socketLLMConfig;
@@ -122,7 +125,10 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
       if (message.inputs.length > MAX_BATCH_INPUTS) throw new Error(`样例数量过多（最多 ${MAX_BATCH_INPUTS} 个）`);
       validateSourceCode(message.sourceCode);
       logger.info?.(`[ATT] Run-batch (${message.language}, ${message.inputs.length} inputs)`);
-      const result = await evaluator.handleRunBatch(message.language, message.sourceCode, message.inputs);
+      const result = await evaluator.handleRunBatch(message.language, message.sourceCode, message.inputs, {
+        timeoutMs: message.timeLimitMs,
+        memoryLimitMB: message.memoryLimitMb,
+      });
       send(socket, {
         type: 'run-batch-result',
         id: message.id,
@@ -278,7 +284,9 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
 
     case 'translate-page-free': {
       const targetLang = String(message.targetLang || 'zh-CN');
-      logger.info?.(`[Free] Translating ${Array.isArray(message.strings) ? message.strings.length : 0} UI strings -> ${targetLang}`);
+      logger.info?.(
+        `[Free] Translating ${Array.isArray(message.strings) ? message.strings.length : 0} UI strings -> ${targetLang}`,
+      );
       try {
         const result = await translator.translatePageStringsFree(message.strings, targetLang);
         send(socket, { type: 'translate-page-result', id: message.id, targetLang, ...result });
@@ -290,7 +298,9 @@ async function handleMessage(message, socket, services, socketLLMConfig) {
 
     case 'translate-page': {
       const targetLang = String(message.targetLang || 'zh-CN');
-      logger.info?.(`[Agent] Translating ${Array.isArray(message.strings) ? message.strings.length : 0} UI strings -> ${targetLang}`);
+      logger.info?.(
+        `[Agent] Translating ${Array.isArray(message.strings) ? message.strings.length : 0} UI strings -> ${targetLang}`,
+      );
       try {
         const config = llm.getLLMConfig(message.llmConfig, socketLLMConfig);
         const result = await translator.translatePageStringsWithLLM(config, message.strings, targetLang);
