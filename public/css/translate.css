@@ -1,5 +1,5 @@
 /* 题面翻译器 */
-.translate-toolbar { position: sticky; top: -16px; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -16px -16px 12px; padding: 10px 16px; background: rgba(15,17,23,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.translate-toolbar { position: sticky; top: -16px; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -16px -16px 12px; padding: 10px 16px; background: var(--float-bg); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
 .translate-toolbar .btn-sm { font-size: 11px; padding: 3px 9px; }
 .translate-toolbar select { background: var(--bg3); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; font-size: 11px; padding: 3px 6px; outline: none; }
 .translate-toolbar select:focus { border-color: var(--accent); }

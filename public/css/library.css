@@ -361,7 +361,7 @@
 .quiz-drawer {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw);
   display: flex; flex-direction: column; z-index: 95;
-  background: rgba(22, 26, 40, .82); backdrop-filter: blur(28px) saturate(140%); -webkit-backdrop-filter: blur(28px) saturate(140%);
+  background: var(--float-bg); backdrop-filter: blur(28px) saturate(140%); -webkit-backdrop-filter: blur(28px) saturate(140%);
   border-left: 1px solid var(--glass-border);
   box-shadow: -18px 0 50px rgba(0,0,0,.5);
   animation: quizSlideIn .18s ease-out;

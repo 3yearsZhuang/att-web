@@ -14,6 +14,19 @@ body[data-theme="deep-black"] {
   --glass-strong: rgba(21, 24, 35, .58);
   --glass-border: rgba(255, 255, 255, .07);
   --ring: 0 0 0 1px rgba(109,140,255,.22);
+  --app-bg: var(--bg);
+  --titlebar-bg: rgba(16, 19, 30, .72);
+  --hover-bg: rgba(255, 255, 255, .07);
+  --hover-bg-strong: rgba(255, 255, 255, .12);
+  --float-bg: rgba(22, 26, 40, .9);
+  --float-handle-bg: rgba(28, 32, 48, .6);
+  --modal-bg: rgba(24, 28, 44, .88);
+  --toast-bg: rgba(24, 28, 44, .86);
+  --tc-head-bg: rgba(49, 50, 68, .45);
+  --heat-empty: rgba(255, 255, 255, .055);
+  --heat-future-border: rgba(255, 255, 255, .08);
+  --chip-bg: rgba(255, 255, 255, .06);
+  --panel-header-bg: rgba(21, 24, 35, .9);
 }
 
 /* 深夜蓝 */
@@ -27,6 +40,19 @@ body[data-theme="midnight"] {
   --glass-strong: rgba(14, 20, 38, .6);
   --glass-border: rgba(255, 255, 255, .07);
   --ring: 0 0 0 1px rgba(91,140,255,.24);
+  --app-bg: var(--bg);
+  --titlebar-bg: rgba(12, 17, 32, .72);
+  --hover-bg: rgba(255, 255, 255, .07);
+  --hover-bg-strong: rgba(255, 255, 255, .12);
+  --float-bg: rgba(14, 20, 38, .92);
+  --float-handle-bg: rgba(18, 26, 48, .62);
+  --modal-bg: rgba(14, 20, 38, .9);
+  --toast-bg: rgba(14, 20, 38, .88);
+  --tc-head-bg: rgba(24, 34, 60, .45);
+  --heat-empty: rgba(255, 255, 255, .055);
+  --heat-future-border: rgba(255, 255, 255, .08);
+  --chip-bg: rgba(255, 255, 255, .06);
+  --panel-header-bg: rgba(14, 20, 38, .9);
 }
 
 /* 深灰 */
@@ -40,6 +66,19 @@ body[data-theme="graphite"] {
   --glass-strong: rgba(28, 30, 35, .62);
   --glass-border: rgba(255, 255, 255, .08);
   --ring: 0 0 0 1px rgba(138,147,166,.24);
+  --app-bg: var(--bg);
+  --titlebar-bg: rgba(23, 24, 27, .72);
+  --hover-bg: rgba(255, 255, 255, .07);
+  --hover-bg-strong: rgba(255, 255, 255, .12);
+  --float-bg: rgba(28, 30, 35, .92);
+  --float-handle-bg: rgba(34, 36, 42, .64);
+  --modal-bg: rgba(28, 30, 35, .9);
+  --toast-bg: rgba(28, 30, 35, .88);
+  --tc-head-bg: rgba(44, 46, 54, .5);
+  --heat-empty: rgba(255, 255, 255, .055);
+  --heat-future-border: rgba(255, 255, 255, .08);
+  --chip-bg: rgba(255, 255, 255, .06);
+  --panel-header-bg: rgba(28, 30, 35, .9);
 }
 
 /* 浅色 */
@@ -55,4 +94,27 @@ body[data-theme="light"] {
   --shadow: 0 8px 28px rgba(0,0,0,.12);
   --shadow-lg: 0 18px 48px rgba(0,0,0,.16);
   --ring: 0 0 0 1px rgba(61,107,255,.22);
+  --app-bg: var(--bg);
+  --bg-glass: rgba(255, 255, 255, .78);
+  --titlebar-bg: rgba(255, 255, 255, .82);
+  --hover-bg: rgba(0, 0, 0, .055);
+  --hover-bg-strong: rgba(0, 0, 0, .09);
+  --float-bg: rgba(255, 255, 255, .94);
+  --float-handle-bg: rgba(240, 242, 247, .92);
+  --modal-bg: rgba(255, 255, 255, .96);
+  --toast-bg: rgba(255, 255, 255, .96);
+  --tc-head-bg: rgba(238, 240, 246, .92);
+  --heat-empty: rgba(25, 28, 36, .07);
+  --heat-future-border: rgba(25, 28, 36, .14);
+  --chip-bg: rgba(0, 0, 0, .05);
+  --panel-header-bg: rgba(255, 255, 255, .94);
+}
+
+/* 浅色主题的页面底色光晕：改用低饱和的柔和渐变，避免深色阴影叠加在浅底上 */
+body[data-theme="light"] {
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgba(61, 107, 255, .07), transparent 60%),
+    radial-gradient(900px 420px at -10% 110%, rgba(14, 143, 134, .05), transparent 60%),
+    radial-gradient(700px 500px at 50% 120%, rgba(122, 79, 208, .05), transparent 60%),
+    var(--app-bg);
 }

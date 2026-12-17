@@ -21,6 +21,8 @@
   function applyTheme(theme) {
     if (!THEMES.includes(theme)) theme = DEFAULT_THEME;
     document.body.setAttribute('data-theme', theme);
+    // 让滚动条 / 原生控件跟随主题（浅色主题用浅色原生控件）
+    document.documentElement.style.colorScheme = theme === 'light' ? 'light' : 'dark';
     storageSet(THEME_KEY, theme);
     // 同步主题选择控件
     const select = document.getElementById('themeSelect');

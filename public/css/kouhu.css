@@ -3,7 +3,7 @@
 }
 
 .btn.btn-kouhu {
-  color: #f3dcff;
+  color: var(--purple);
   border: 1px solid rgba(195, 155, 255, .42);
   background: linear-gradient(135deg, rgba(195, 155, 255, .18), rgba(109, 140, 255, .12));
 }
@@ -40,7 +40,7 @@
   gap: 14px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(180deg, rgba(28, 32, 48, .94), rgba(21, 24, 35, .94));
+  background: linear-gradient(180deg, var(--bg2), var(--bg));
   flex-shrink: 0;
 }
 
@@ -96,7 +96,7 @@
   flex-direction: column;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: rgba(21, 24, 35, .82);
+  background: var(--glass-strong);
   backdrop-filter: blur(20px) saturate(140%);
   -webkit-backdrop-filter: blur(20px) saturate(140%);
   box-shadow: 0 8px 26px rgba(0, 0, 0, .16);
@@ -111,7 +111,7 @@
   gap: 10px;
   padding: 8px 11px;
   border-bottom: 1px solid var(--border);
-  background: rgba(28, 32, 48, .72);
+  background: var(--bg3);
   color: var(--fg2);
   font-size: 12px;
   font-weight: 600;
@@ -193,7 +193,7 @@
   outline: 0;
   padding: 13px;
   color: var(--fg);
-  background: rgba(15, 17, 23, .74);
+  background: var(--bg);
   font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
   font-size: 13px;
   line-height: 1.72;
@@ -267,7 +267,7 @@
   gap: 8px;
   padding: 9px 11px;
   border-top: 1px solid var(--border);
-  background: rgba(28, 32, 48, .52);
+  background: var(--bg2);
 }
 
 .kouhu-report {
@@ -279,7 +279,7 @@
   border: 1px solid var(--border2);
   border-left: 3px solid var(--purple);
   border-radius: 8px;
-  background: rgba(28, 32, 48, .76);
+  background: var(--bg2);
   color: var(--fg2);
   font-size: 12px;
   line-height: 1.6;

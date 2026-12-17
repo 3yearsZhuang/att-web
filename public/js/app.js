@@ -1383,7 +1383,11 @@ function initSplitters() {
   }
 
   s1.addEventListener('mousedown', (e) => beginDrag('s1', e));
-  s2.addEventListener('mousedown', (e) => beginDrag('s2', e));
+  s2.addEventListener('mousedown', (e) => {
+    // 面板已弹出为独立窗口（内嵌面板隐藏）时，右侧分隔条不响应
+    if (document.body.classList.contains('panel-popped')) return;
+    beginDrag('s2', e);
+  });
 
   document.addEventListener('mousemove', (e) => {
     if (!dragWhich) return;
@@ -1423,6 +1427,11 @@ const PANEL_FLOAT_KEY = 'att-panel-floated';
 // 桌面端：面板是否已弹出为独立系统窗口（区别于网页端的 DOM 浮窗）
 let panelWindowOpen = false;
 
+// 面板已弹出为独立窗口时，隐藏主窗口里的内嵌面板（让出空间）
+function setPanelPopped(popped) {
+  document.body.classList.toggle('panel-popped', Boolean(popped));
+}
+
 // 把当前面板内容推送给独立窗口（桌面端）
 function syncPanelToWindow() {
   const panel = window.attDesktop?.panel;
@@ -1447,8 +1456,12 @@ function openPanelWindow() {
   const panel = window.attDesktop?.panel;
   if (panel) {
     panelWindowOpen = true;
+    setPanelPopped(true);
     panel.open().then(() => {
       syncPanelToWindow();
+    }).catch(() => {
+      panelWindowOpen = false;
+      setPanelPopped(false);
     });
   }
 }
@@ -1499,6 +1512,7 @@ function initPanelFloat() {
     if (panel.classList.contains('floated')) return;
     const rect = panel.getBoundingClientRect();
     panel.classList.add('floated');
+    document.body.classList.add('panel-floated-dom');
     const w = 460, h = 420;
     const vw = window.innerWidth, vh = window.innerHeight;
     const left = Math.max(12, Math.min(vw - w - 24, vw - rect.width - 24));
@@ -1516,6 +1530,7 @@ function initPanelFloat() {
   function embedPanel() {
     if (!panel.classList.contains('floated')) return;
     panel.classList.remove('floated');
+    document.body.classList.remove('panel-floated-dom');
     panel.style.left = '';
     panel.style.top = '';
     panel.style.width = '';
@@ -1526,11 +1541,12 @@ function initPanelFloat() {
     saveState();
   }
 
-  // 桌面端：点击弹出 → 打开独立窗口；再点 → 关闭独立窗口回嵌入
+  // 桌面端：点击弹出 → 打开独立窗口（主窗口内嵌面板隐藏）；再点 → 关闭独立窗口并恢复内嵌
   function handleFloatClick() {
     if (isDesktop) {
       if (panelWindowOpen) {
         panelWindowOpen = false;
+        setPanelPopped(false);
         window.attDesktop.panel.close();
         setFloatBtnEmbedded(false);
       } else {
@@ -1554,6 +1570,7 @@ function initPanelFloat() {
   embedBtn?.addEventListener('click', () => {
     if (isDesktop) {
       panelWindowOpen = false;
+      setPanelPopped(false);
       window.attDesktop.panel.close();
       setFloatBtnEmbedded(false);
     } else {
@@ -1563,6 +1580,7 @@ function initPanelFloat() {
   closeBtn?.addEventListener('click', () => {
     if (isDesktop) {
       panelWindowOpen = false;
+      setPanelPopped(false);
       window.attDesktop.panel.close();
       setFloatBtnEmbedded(false);
     } else {
@@ -1570,10 +1588,11 @@ function initPanelFloat() {
     }
   });
 
-  // 桌面端：监听独立窗口关闭事件（用户点了窗口上的 ×），回到嵌入态
+  // 桌面端：监听独立窗口关闭事件（用户点了窗口上的 ×），主窗口恢复内嵌面板
   if (isDesktop && window.attDesktop.panel.onWindowClosed) {
     window.attDesktop.panel.onWindowClosed(() => {
       panelWindowOpen = false;
+      setPanelPopped(false);
       setFloatBtnEmbedded(false);
     });
   }
@@ -1613,6 +1632,17 @@ function initPanelFloat() {
   panel.addEventListener('mouseup', () => {
     if (!isDesktop && panel.classList.contains('floated')) saveState();
   });
+
+  // 桌面端：若页面重载时独立面板窗口仍开着，保持「已弹出」状态（主窗口内嵌面板隐藏）
+  if (isDesktop && typeof window.attDesktop.panel.isOpen === 'function') {
+    window.attDesktop.panel.isOpen().then((open) => {
+      if (!open) return;
+      panelWindowOpen = true;
+      setPanelPopped(true);
+      setFloatBtnEmbedded(true);
+      syncPanelToWindow();
+    }).catch(() => {});
+  }
 
   restoreState();
 }

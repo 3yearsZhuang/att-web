@@ -27,6 +27,7 @@
     }
     if (payload.theme) {
       document.body.setAttribute('data-theme', payload.theme);
+      document.documentElement.style.colorScheme = payload.theme === 'light' ? 'light' : 'dark';
     }
     if (typeof payload.samplesHtml === 'string') {
       $('samplesBody').innerHTML = payload.samplesHtml;

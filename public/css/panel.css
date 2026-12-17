@@ -5,7 +5,7 @@ body.panel-window {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--app-bg, #0f1117);
+  background: var(--app-bg, var(--bg, #0f1117));
   color: var(--fg);
   font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   font-size: 13px;
@@ -21,7 +21,7 @@ body.panel-window {
   flex-shrink: 0;
   -webkit-app-region: drag;
   border-bottom: 1px solid var(--glass-border, var(--border));
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--bg2);
 }
 .panel-win-title {
   font-size: 12.5px;
@@ -57,7 +57,7 @@ body.panel-window {
 .panel-tabs {
   display: flex;
   border-bottom: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg2);
   flex-shrink: 0;
 }
 .panel-tab {
@@ -96,7 +96,7 @@ body.panel-window {
   gap: 8px;
   padding: 7px 10px;
   margin: -8px -8px 8px;
-  background: rgba(21, 24, 35, 0.9);
+  background: var(--panel-header-bg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
@@ -115,9 +115,9 @@ body.panel-window {
 /* 滚动条 */
 .panel-content::-webkit-scrollbar { width: 8px; }
 .panel-content::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--border2);
   border-radius: 4px;
 }
 .panel-content::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--fg3);
 }
