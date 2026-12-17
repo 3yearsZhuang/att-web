@@ -92,7 +92,8 @@ async function handleEbookRequest(request, response, requestUrl, library) {
   const method = request.method;
   const pathname = requestUrl.pathname;
   const headOnly = method === 'HEAD';
-  const sendJson = (statusCode, payload, extraHeaders) => writeJson(response, statusCode, payload, extraHeaders, headOnly);
+  const sendJson = (statusCode, payload, extraHeaders) =>
+    writeJson(response, statusCode, payload, extraHeaders, headOnly);
   if (!library) {
     sendJson(503, { ok: false, error: '电子书服务不可用' });
     return;
@@ -183,7 +184,8 @@ async function handleEbookRequest(request, response, requestUrl, library) {
     sendJson(404, { ok: false, error: 'Not Found' });
   } catch (error) {
     const status = ebookErrorStatus(error);
-    const message = status >= 500 ? '电子书操作失败，请稍后重试' : (error.message || '电子书操作失败');
+    // 5xx 默认隐藏内部细节；只透出显式标记 expose 的可操作提示（例如缺少解析组件时的安装指引）。
+    const message = status >= 500 && !error?.expose ? '电子书操作失败，请稍后重试' : error.message || '电子书操作失败';
     sendJson(status, { ok: false, error: message });
   }
 }
@@ -192,7 +194,8 @@ async function handleVideoRequest(request, response, requestUrl, library) {
   const method = request.method;
   const pathname = requestUrl.pathname;
   const headOnly = method === 'HEAD';
-  const sendJson = (statusCode, payload, extraHeaders) => writeJson(response, statusCode, payload, extraHeaders, headOnly);
+  const sendJson = (statusCode, payload, extraHeaders) =>
+    writeJson(response, statusCode, payload, extraHeaders, headOnly);
   if (!library) {
     sendJson(503, { ok: false, error: '视频服务不可用' });
     return;
@@ -311,7 +314,8 @@ async function handleVideoRequest(request, response, requestUrl, library) {
 }
 
 async function handleStudyQuizRequest(request, response, requestUrl, options) {
-  const sendJson = (statusCode, payload, extraHeaders) => writeJson(response, statusCode, payload, extraHeaders, request.method === 'HEAD');
+  const sendJson = (statusCode, payload, extraHeaders) =>
+    writeJson(response, statusCode, payload, extraHeaders, request.method === 'HEAD');
   if (requestUrl.pathname !== '/api/study-quiz') {
     sendJson(404, { ok: false, error: 'Not Found' });
     return;
@@ -412,10 +416,11 @@ function startHttpServer(options) {
 
     // 防 CSRF / 跨站调用：状态变更请求与全部 API 只接受同源浏览器或本地无 Origin 客户端
     const isMutation = request.method !== 'GET' && request.method !== 'HEAD';
-    const isApiRequest = requestUrl.pathname === '/api'
-      || requestUrl.pathname.startsWith('/api/')
-      || requestUrl.pathname === '/problems.json'
-      || requestUrl.pathname === '/health';
+    const isApiRequest =
+      requestUrl.pathname === '/api' ||
+      requestUrl.pathname.startsWith('/api/') ||
+      requestUrl.pathname === '/problems.json' ||
+      requestUrl.pathname === '/health';
     if ((isMutation || isApiRequest) && !isTrustedBrowserRequest(request, hostHeader)) {
       response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('Forbidden');
@@ -424,7 +429,8 @@ function startHttpServer(options) {
 
     if (requestUrl.pathname === '/api/study-quiz') {
       handleStudyQuizRequest(request, response, requestUrl, options).catch(() => {
-        if (!response.headersSent) writeJson(response, 500, { ok: false, error: 'AI 问答生成失败，请稍后重试' }, {}, request.method === 'HEAD');
+        if (!response.headersSent)
+          writeJson(response, 500, { ok: false, error: 'AI 问答生成失败，请稍后重试' }, {}, request.method === 'HEAD');
         else response.destroy();
       });
       return;
@@ -432,7 +438,8 @@ function startHttpServer(options) {
 
     if (requestUrl.pathname === '/api/ebooks' || requestUrl.pathname.startsWith('/api/ebooks/')) {
       handleEbookRequest(request, response, requestUrl, options.ebookLibrary).catch(() => {
-        if (!response.headersSent) writeJson(response, 500, { ok: false, error: '电子书操作失败' }, {}, request.method === 'HEAD');
+        if (!response.headersSent)
+          writeJson(response, 500, { ok: false, error: '电子书操作失败' }, {}, request.method === 'HEAD');
         else response.destroy();
       });
       return;
@@ -440,7 +447,8 @@ function startHttpServer(options) {
 
     if (requestUrl.pathname === '/api/videos' || requestUrl.pathname.startsWith('/api/videos/')) {
       handleVideoRequest(request, response, requestUrl, options.videoLibrary).catch(() => {
-        if (!response.headersSent) writeJson(response, 500, { ok: false, error: '视频操作失败' }, {}, request.method === 'HEAD');
+        if (!response.headersSent)
+          writeJson(response, 500, { ok: false, error: '视频操作失败' }, {}, request.method === 'HEAD');
         else response.destroy();
       });
       return;
@@ -527,7 +535,9 @@ function startHttpServer(options) {
       response.writeHead(200, {
         'Cache-Control': isProblemImage
           ? 'public, max-age=31536000, immutable'
-          : isDocument || isProblemsFile ? 'no-cache' : 'public, max-age=3600',
+          : isDocument || isProblemsFile
+            ? 'no-cache'
+            : 'public, max-age=3600',
         'Content-Length': stats.size,
         'Content-Type': MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
       });

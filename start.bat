@@ -19,20 +19,33 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-:: Check ws module
-if not exist "node_modules\ws" (
-    echo   Installing dependencies...
-    call npm install ws --no-audit --no-fund
-    if %errorlevel% neq 0 (
-        echo   [ERROR] Failed to install dependencies.
-        pause
-        exit /b 1
-    )
+:: Check runtime dependencies. The server loads adm-zip, pdfjs-dist, @napi-rs/canvas and ws at startup,
+:: so installing only ws is not enough. Prefer the lockfile (npm ci); fall back to npm install when it is absent.
+if not exist "node_modules\ws" goto :install_deps
+if not exist "node_modules\adm-zip" goto :install_deps
+if not exist "node_modules\pdfjs-dist" goto :install_deps
+goto :deps_ready
+
+:install_deps
+echo   Installing runtime dependencies (this may take a few minutes)...
+if exist "package-lock.json" (
+    call npm ci --omit=dev --no-audit --no-fund
+) else (
+    call npm install --omit=dev --no-audit --no-fund
+)
+if %errorlevel% neq 0 (
+    echo   [ERROR] Failed to install dependencies.
+    echo   Please run "npm ci --omit=dev" in this directory and check the error above.
+    pause
+    exit /b 1
 )
 
-:: Stop any old server instance, so double-click always loads the latest code
+:deps_ready
+
+:: Stop an old ATT server instance only. Match the command line of the listening process,
+:: so other unrelated Node services are never terminated.
 echo   Checking for old server instance...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "foreach ($port in 9876,9877) { $c = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { $p = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq 'node') { Write-Host ('   Old server PID ' + $p.Id + ' stopped.'); Stop-Process -Id $p.Id -Force } } }; Start-Sleep -Milliseconds 400"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "foreach ($port in 9876,9877) { $c = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $c.OwningProcess) -ErrorAction SilentlyContinue; if ($p -and $p.Name -eq 'node.exe' -and $p.CommandLine -match 'server\.js') { Write-Host ('   Old ATT server PID ' + $p.ProcessId + ' stopped.'); Stop-Process -Id $p.ProcessId -Force } } }; Start-Sleep -Milliseconds 400"
 
 :: Start server (WebSocket:9876 + HTTP:9877)
 echo   Starting server (WebSocket:9876 + Web:9877)...
